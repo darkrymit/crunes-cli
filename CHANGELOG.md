@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.5] - 2026-12-03
+
+### Fixed
+- **GitHub plugin downloads**: Use `git clone --depth=1` first with `archive/HEAD.tar.gz` fallback instead of unauthenticated `api.github.com` tarball requests, avoiding 60 req/hr IP rate limits
+
+---
+
 ## [0.14.4] - 2026-11-28
 
 ### Performance
