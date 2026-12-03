@@ -44,10 +44,17 @@ export function classifySource(source) {
   return { type: 'npm', resolved: source }
 }
 
-async function downloadGitHub(repoUrl, destDir) {
-  // Download default branch tarball from GitHub API
-  const apiUrl = repoUrl.replace('https://github.com/', 'https://api.github.com/repos/') + '/tarball'
-  const res = await fetch(apiUrl, { headers: { 'User-Agent': 'crunes-cli' } })
+export async function downloadGitHub(repoUrl, destDir) {
+  try {
+    await downloadGit(`${repoUrl}.git`, destDir)
+    return
+  } catch {
+    // Clean partial clone state before tarball fallback (e.g. git missing or clone failed)
+    await fs.rm(destDir, { recursive: true, force: true })
+    await fs.mkdir(destDir, { recursive: true })
+  }
+  const archiveUrl = `${repoUrl}/archive/HEAD.tar.gz`
+  const res = await fetch(archiveUrl, { headers: { 'User-Agent': 'crunes-cli' } })
   if (!res.ok) throw new Error(`Failed to download ${repoUrl}: HTTP ${res.status}`)
   const buf = Buffer.from(await res.arrayBuffer())
   const tarPath = path.join(destDir, 'plugin.tar.gz')
