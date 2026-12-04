@@ -539,7 +539,7 @@ export function buildProgram() {
 
   marketplace
     .command('remove <url>')
-    .description('Remove a marketplace source URL')
+    .description('Remove a marketplace, given its name or source URL')
     .action(async (url) => {
       const { handler } = await import('../marketplace/commands/remove.js')
       await handler({ url })
@@ -564,7 +564,7 @@ export function buildProgram() {
 
   marketplace
     .command('update [url]')
-    .description('Refresh cached marketplace data (all sources if no URL given)')
+    .description('Refresh cached marketplace data, given a name or source URL (all marketplaces if none given)')
     .action(async (url) => {
       const { handler } = await import('../marketplace/commands/update.js')
       await handler({ url })

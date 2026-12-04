@@ -11,12 +11,12 @@ export async function handler({ url }) {
         console.log('No marketplaces configured.')
         return
       }
-      for (const source of sources) {
+      for (const { name } of sources) {
         try {
-          await updateMarketplace(source)
-          console.log(`Updated: ${source}`)
+          await updateMarketplace(name)
+          console.log(`Updated: ${name}`)
         } catch (err) {
-          console.error(`Warning: could not update "${source}": ${err.message}`)
+          console.error(`Warning: could not update "${name}": ${err.message}`)
         }
       }
     }

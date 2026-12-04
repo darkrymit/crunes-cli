@@ -171,17 +171,31 @@ export async function addMarketplace(source) {
   return name
 }
 
-export async function removeMarketplace(name) {
+// marketplaces.json is keyed by name, but `remove` and `update` are often given the source the marketplace
+// was added by (`owner/repo`, `github:owner/repo`, a local path); either finds the same entry.
+function findMarketplaceName(data, nameOrSource) {
+  if (data.marketplaces[nameOrSource]) return nameOrSource
+  const want = classifyMarketplaceSource(nameOrSource)
+  for (const [name, entry] of Object.entries(data.marketplaces)) {
+    const have = classifyMarketplaceSource(entry.source)
+    if (have.type === want.type && have.resolved === want.resolved) return name
+  }
+  return null
+}
+
+export async function removeMarketplace(nameOrSource) {
   const data = await loadMarketplaces()
-  if (!data.marketplaces[name]) throw new Error(`Marketplace "${name}" is not configured.`)
+  const name = findMarketplaceName(data, nameOrSource)
+  if (!name) throw new Error(`Marketplace "${nameOrSource}" is not configured.`)
   delete data.marketplaces[name]
   await saveMarketplaces(data)
   await fs.rm(getMarketplaceCacheDir(name), { recursive: true, force: true }).catch(() => {})
 }
 
-export async function updateMarketplace(name) {
+export async function updateMarketplace(nameOrSource) {
   const data = await loadMarketplaces()
-  if (!data.marketplaces[name]) throw new Error(`Marketplace "${name}" is not configured.`)
+  const name = findMarketplaceName(data, nameOrSource)
+  if (!name) throw new Error(`Marketplace "${nameOrSource}" is not configured.`)
   const entry = data.marketplaces[name]
   const classified = classifyMarketplaceSource(entry.source)
 
