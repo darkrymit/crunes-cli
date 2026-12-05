@@ -55,6 +55,18 @@ function isLocalPath(source) {
   return source.startsWith('.') || source.startsWith('/') || source.startsWith('~') || /^[A-Za-z]:[/\\]/.test(source)
 }
 
+export async function fetchMarketplaceViaGit(gitUrl) {
+  const tmp = path.join(os.tmpdir(), `crunes-marketplace-git-${Date.now()}`)
+  try {
+    await execFileAsync('git', ['clone', '--depth=1', '--filter=blob:none', '--sparse', gitUrl, tmp])
+    await execFileAsync('git', ['-C', tmp, 'sparse-checkout', 'set', '.crunes-plugin'])
+    const raw = await fs.readFile(path.join(tmp, '.crunes-plugin', 'marketplace.json'), 'utf8')
+    return JSON.parse(raw)
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
 /**
  * Download marketplace.json from a remote source. Does not cache.
  */
@@ -62,8 +74,12 @@ async function downloadMarketplaceJson(classified) {
   if (classified.type === 'github') {
     const url = `https://raw.githubusercontent.com/${classified.resolved}/HEAD/.crunes-plugin/marketplace.json`
     const res = await fetch(url, { headers: { 'User-Agent': 'crunes-cli' } })
-    if (!res.ok) throw new Error(`Failed to fetch marketplace from GitHub (${classified.resolved}): HTTP ${res.status}`)
-    return res.json()
+    if (res.ok) return res.json()
+    try {
+      return await fetchMarketplaceViaGit(`https://github.com/${classified.resolved}.git`)
+    } catch {
+      throw new Error(`Failed to fetch marketplace from GitHub (${classified.resolved}): HTTP ${res.status}`)
+    }
   }
 
   if (classified.type === 'http') {

@@ -3,7 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { handler as updateHandler } from '../../src/marketplace/commands/update.js'
-import { updateMarketplace, removeMarketplace } from '../../src/marketplace/marketplace.js'
+import { addMarketplace, updateMarketplace, removeMarketplace, fetchMarketplaceViaGit } from '../../src/marketplace/marketplace.js'
+import { execFileSync } from 'node:child_process'
 
 let store, localMkt
 
@@ -58,5 +59,26 @@ describe('marketplace update', () => {
   it('still rejects a marketplace that is neither a configured name nor source', async () => {
     await expect(updateMarketplace('nobody/nothing')).rejects.toThrow(/is not configured/)
     await expect(removeMarketplace('missing')).rejects.toThrow(/is not configured/)
+  })
+
+  it('fetches marketplace.json via sparse git clone when GitHub raw fetch returns 404', async () => {
+    const srcRepo = path.join(path.dirname(localMkt), 'git-mkt')
+    mkdirSync(path.join(srcRepo, '.crunes-plugin'), { recursive: true })
+    writeFileSync(path.join(srcRepo, '.crunes-plugin', 'marketplace.json'), JSON.stringify({
+      format: '1',
+      name: 'priv-mkt',
+      plugins: [],
+    }))
+    execFileSync('git', ['init', '-b', 'main'], { cwd: srcRepo })
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: srcRepo })
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: srcRepo })
+    execFileSync('git', ['add', '.crunes-plugin/marketplace.json'], { cwd: srcRepo })
+    execFileSync('git', ['commit', '-m', 'init'], { cwd: srcRepo })
+
+    const parsed = await fetchMarketplaceViaGit(srcRepo)
+    expect(parsed.name).toBe('priv-mkt')
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 404 })
+    await expect(addMarketplace('nonexistent-owner-xyz/nonexistent-repo-xyz')).rejects.toThrow(/HTTP 404/)
   })
 })
