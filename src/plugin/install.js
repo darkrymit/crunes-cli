@@ -90,7 +90,7 @@ async function downloadNpm(packageName, destDir) {
  * @param {{ marketplaceName?: string, pluginName?: string }} provenance
  */
 export async function installPlugin(source, projectDir, provenance = {}, options = {}) {
-  const { yes = false, global = false } = options
+  const { yes = false, global = false, enable = true } = options
   if (!provenance.marketplaceName) {
     throw new Error('Direct installs are not allowed. Use: crunes plugin install <marketplace>@<plugin>')
   }
@@ -129,7 +129,7 @@ export async function installPlugin(source, projectDir, provenance = {}, options
     const registry = await loadRegistry()
     const existing = registry.plugins?.[pluginKey]
     if (existing) {
-      return await updatePlugin(pluginKey, stagingDir, pluginJson, projectDir, type === 'local', provenance, { yes, global })
+      return await updatePlugin(pluginKey, stagingDir, pluginJson, projectDir, type === 'local', provenance, { yes, global, enable })
     }
 
     const isLocal = type === 'local'
@@ -158,7 +158,7 @@ export async function installPlugin(source, projectDir, provenance = {}, options
     }
 
     await registerPlugin({ name, version, path: isLocal ? stagingDir : cacheDir, cacheDir, local: isLocal, consentedPermissions, ...provenance })
-    await setEnabled(projectDir, pluginKey, true, global)
+    if (enable) await setEnabled(projectDir, pluginKey, true, global)
 
     return { installed: true, name: pluginKey, version }
   } finally {
@@ -169,7 +169,7 @@ export async function installPlugin(source, projectDir, provenance = {}, options
 }
 
 async function updatePlugin(pluginKey, newPluginDir, newPluginJson, projectDir, isLocal, provenance = {}, options = {}) {
-  const { yes = false, global = false } = options
+  const { yes = false, global = false, enable = true } = options
   const registry = await loadRegistry()
   const existing = registry.plugins[pluginKey]
   if (!existing) throw new Error(`Plugin "${pluginKey}" is not installed.`)
@@ -201,7 +201,7 @@ async function updatePlugin(pluginKey, newPluginDir, newPluginJson, projectDir, 
   }
 
   await registerPlugin({ name, version, path: isLocal ? newPluginDir : cacheDir, cacheDir, local: isLocal, consentedPermissions, ...provenance })
-  await setEnabled(projectDir, pluginKey, true, global)
+  if (enable) await setEnabled(projectDir, pluginKey, true, global)
   return { installed: true, name: pluginKey, version, updated: true }
 }
 

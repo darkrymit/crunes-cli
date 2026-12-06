@@ -50,7 +50,7 @@ export async function handler({ name, projectRoot, configRoot }) {
     }
 
     try {
-      const result = await installPlugin(resolvedSource, configRoot ?? projectRoot, provenance)
+      const result = await installPlugin(resolvedSource, configRoot ?? projectRoot, provenance, { enable: false })
       if (result.installed) {
         output.log.success(`Updated ${pluginName}@${result.version}`)
       } else {

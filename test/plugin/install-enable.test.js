@@ -57,4 +57,15 @@ describe('installPlugin enabling', () => {
     await install(false)
     expect(existsSync(path.join(project, '.crunes'))).toBe(false)
   })
+
+  it('leaves project and global configs untouched on update when enable is false', async () => {
+    await install(true)
+    const projCrunes = path.join(project, '.crunes')
+    mkdirSync(projCrunes, { recursive: true })
+    const projConfigPath = path.join(projCrunes, 'config.json')
+    writeFileSync(projConfigPath, JSON.stringify({ runes: {} }))
+    await installPlugin(source, project, { ...provenance, version: '1.0.1' }, { yes: true, enable: false })
+    expect(JSON.parse(readFileSync(projConfigPath, 'utf8'))).toEqual({ runes: {} })
+    expect(readGlobal()).toEqual({ runes: {}, plugins: { 'mkt@plug': true } })
+  })
 })
