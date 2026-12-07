@@ -66,7 +66,7 @@ function spawnViaShim(command, args, { outPath, errPath, env, cwd, shell }) {
     ['-NoProfile', '-NonInteractive', '-Command', psCommand],
     // Falling back to process.env matters: spreading an undefined env would hand the job
     // an environment with no PATH.
-    { encoding: 'utf8', env: { ...(env ?? process.env), CRUNES_JOB_SPEC: spec } }
+    { encoding: 'utf8', windowsHide: true, env: { ...(env ?? process.env), CRUNES_JOB_SPEC: spec } }
   )
   if (!parseInt((res.stdout ?? '').trim(), 10)) {
     throw new Error(`Failed to launch job: ${(res.stderr || res.stdout || '').trim() || 'shim did not start'}`)
@@ -88,8 +88,70 @@ function spawnViaShim(command, args, { outPath, errPath, env, cwd, shell }) {
   throw new Error('Job launcher did not report a pid')
 }
 
+const shQuote = s => `'${String(s).replace(/'/g, `'\\''`)}'`
+const toPosix = p => String(p).replace(/\\/g, '/')
+
+// Launching Git Bash via Start-Process/launch.mjs (detached: true = DETACHED_PROCESS) leaves
+// bash.exe console-less, so MSYS2 spawns child node.exe with a visible conhost window.
+// CreateProcessW with CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP (0x08000200) and
+// bInheritHandles = FALSE gives bash.exe an invisible console that children inherit silently
+// without inheriting parent stdio pipes.
+const WIN_CREATE_PROC_PS = `
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class CrunesWinProc {
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+  public struct STARTUPINFO {
+    public int cb; public string lpReserved; public string lpDesktop; public string lpTitle;
+    public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+    public short wShowWindow, cbReserved2; public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+  }
+  [StructLayout(LayoutKind.Sequential)]
+  public struct PROCESS_INFORMATION {
+    public IntPtr hProcess, hThread; public int dwProcessId, dwThreadId;
+  }
+  [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
+  public static extern bool CreateProcessW(string app, string cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, IntPtr dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+  [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+}
+"@
+$si = New-Object CrunesWinProc+STARTUPINFO
+$si.cb = [System.Runtime.InteropServices.Marshal]::SizeOf($si)
+$pi = New-Object CrunesWinProc+PROCESS_INFORMATION
+$ok = [CrunesWinProc]::CreateProcessW($env:CRUNES_WIN_APP, $env:CRUNES_WIN_CMD, [IntPtr]::Zero, [IntPtr]::Zero, $false, 0x08000200, [IntPtr]::Zero, [IntPtr]::Zero, [ref]$si, [ref]$pi)
+if ($ok) { $null = [CrunesWinProc]::CloseHandle($pi.hThread); $null = [CrunesWinProc]::CloseHandle($pi.hProcess); $pi.dwProcessId }
+else { throw "CreateProcessW failed: $([System.Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
+`
+
+function spawnPosixShellViaCreateProcess(command, args, { outPath, errPath, env, cwd, shell }) {
+  const fullCmd = args.length > 0 ? `${command} ${args.map(shQuote).join(' ')}` : command
+  const cdPart = cwd ? `cd ${shQuote(toPosix(cwd))} && ` : ''
+  const script = `exec >${shQuote(toPosix(outPath))} 2>${shQuote(toPosix(errPath))} </dev/null; ${cdPart}${fullCmd}`
+  const app = String(shell)
+  const cmdLine = `"${app}" -c "eval \\"$CRUNES_JOB_SCRIPT\\""`
+
+  const res = spawnSync(
+    'powershell',
+    ['-NoProfile', '-NonInteractive', '-Command', WIN_CREATE_PROC_PS],
+    {
+      encoding: 'utf8',
+      windowsHide: true,
+      env: { ...(env ?? process.env), CRUNES_WIN_APP: app, CRUNES_WIN_CMD: cmdLine, CRUNES_JOB_SCRIPT: script },
+    }
+  )
+  const pid = parseInt((res.stdout ?? '').trim().split(/\r?\n/).pop(), 10)
+  if (!Number.isInteger(pid) || pid <= 0) {
+    throw new Error(`Failed to launch job: ${(res.stderr || res.stdout || '').trim() || 'CreateProcessW did not return a pid'}`)
+  }
+  return { pid }
+}
+
 export function spawnDetachedJob(command, args = [], { outPath, errPath, env, cwd, shell = false } = {}) {
   if (process.platform === 'win32') {
+    if (typeof shell === 'string' && !/cmd(\.exe)?$/i.test(shell)) {
+      return spawnPosixShellViaCreateProcess(command, args, { outPath, errPath, env, cwd, shell })
+    }
     return spawnViaShim(command, args, { outPath, errPath, env, cwd, shell })
   }
 

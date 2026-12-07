@@ -115,7 +115,7 @@ export async function handler({ projectRoot = process.cwd() } = {}) {
     anyFailed = true
   }
 
-  const versionResult = spawnSync('crunes', ['--version'], { encoding: 'utf8', shell: true })
+  const versionResult = spawnSync('crunes', ['--version'], { encoding: 'utf8', shell: true, windowsHide: true })
   if (versionResult.status === 0) {
     output.success(`crunes ${versionResult.stdout.trim()} in PATH`)
   } else {
