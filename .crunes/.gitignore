@@ -5,7 +5,8 @@ project.local.json
 # run logs
 logs/
 
-# local caches, databases, and schema cache (gitignored by default)
+# local caches, databases, schema cache and job logs (gitignored by default)
 caches/
 schemas/
 sqlite/
+jobs/
