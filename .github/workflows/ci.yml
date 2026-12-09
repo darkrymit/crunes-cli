@@ -20,7 +20,8 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
+      # --ignore-scripts prevents node-gyp from masking missing prebuilds on Node ABI bumps
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
       - run: node dist/cli.js --help

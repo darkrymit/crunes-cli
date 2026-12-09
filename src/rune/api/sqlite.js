@@ -1,19 +1,10 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { resolvePath } from './utils.js'
 import { PermissionError } from '../permissions/permissions.js'
 
-async function loadDatabase() {
-  try {
-    const { default: Database } = await import('better-sqlite3')
-    return Database
-  } catch {
-    throw new Error(
-      'better-sqlite3 is not installed.\n' +
-      'Run: npm install -g better-sqlite3'
-    )
-  }
-}
+const bindArgs = (params) => (Array.isArray(params) ? params : [params])
 
 const SQLITE_SCOPES = {
   '@global-plugin-sqlite': 'global-plugin',
@@ -45,41 +36,41 @@ function isGranted(check) {
 
 // Opening is already a disk operation: it creates the file and sets its journal mode. Without a
 // write grant the file is opened read-only, which leaves a database another program owns alone.
-function openDatabase(Database, dbPath, checkRead, checkWrite) {
+function openDatabase(dbPath, checkRead, checkWrite) {
   if (isGranted(checkWrite)) {
     mkdirSync(path.dirname(dbPath), { recursive: true })
-    const db = new Database(dbPath)
-    db.pragma('journal_mode = WAL')
+    const db = new DatabaseSync(dbPath)
+    db.exec('PRAGMA journal_mode = WAL')
     return db
   }
   checkRead()
   if (!existsSync(dbPath)) throw new Error(`sqlite.open: no database at ${dbPath}, and creating one needs a sqlite.write grant`)
-  return new Database(dbPath, { readonly: true, fileMustExist: true })
+  return new DatabaseSync(dbPath, { readOnly: true })
 }
 
-function makeHandle(Database, dbPath, checkRead, checkWrite, connections) {
-  const db = openDatabase(Database, dbPath, checkRead, checkWrite)
+function makeHandle(dbPath, checkRead, checkWrite, connections) {
+  const db = openDatabase(dbPath, checkRead, checkWrite)
   connections.push(db)
   return {
     query(sql, params = []) {
       if (checkRead) checkRead()
-      return db.prepare(sql).all(params)
+      return db.prepare(sql).all(...bindArgs(params))
     },
     get(sql, params = []) {
       if (checkRead) checkRead()
-      return db.prepare(sql).get(params) ?? null
+      return db.prepare(sql).get(...bindArgs(params)) ?? null
     },
     exec(sql, params = []) {
       if (checkWrite) checkWrite()
-      const info = db.prepare(sql).run(params)
-      return { changes: info.changes, lastInsertRowid: Number(info.lastInsertRowid) }
+      const info = db.prepare(sql).run(...bindArgs(params))
+      return { changes: Number(info.changes), lastInsertRowid: Number(info.lastInsertRowid) }
     },
     run(sql) {
       if (checkWrite) checkWrite()
       db.exec(sql)
     },
     close() {
-      if (db.open) {
+      if (db.isOpen) {
         db.close()
         const idx = connections.indexOf(db)
         if (idx !== -1) connections.splice(idx, 1)
@@ -93,7 +84,6 @@ export function createSqliteUtils(dir, checkPermission, { pluginId = null, store
 
   return {
     async openHandle(location, name = 'default') {
-      const Database = await loadDatabase()
       if (name.includes('/') || name.includes('\\')) {
         throw new TypeError('sqlite name must not contain path separators — use a flat name like "branch-main" instead of "branch/main"')
       }
@@ -103,11 +93,11 @@ export function createSqliteUtils(dir, checkPermission, { pluginId = null, store
       const tokenValue = `${location}::${name}`
       const checkRead  = checkPermission ? () => checkPermission('sqlite.read',  tokenValue) : null
       const checkWrite = checkPermission ? () => checkPermission('sqlite.write', tokenValue) : null
-      return makeHandle(Database, dbPath, checkRead, checkWrite, connections)
+      return makeHandle(dbPath, checkRead, checkWrite, connections)
     },
     dispose() {
       for (const db of connections) {
-        try { if (db.open) db.close() } catch {}
+        try { if (db.isOpen) db.close() } catch {}
       }
       connections.length = 0
     },

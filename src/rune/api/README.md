@@ -20,7 +20,7 @@ The `utils` object injected into every rune at runtime. `index.js` assembles the
 - **vars.js** — Static key/value vars injected per-rune from project config: `read(key, fallback)`, `has(key)`.
 - **archive.js** — Compression: `unzip`, `zip`, `untar`, `tar`, `zipStream`, `unzipStream`, `tarStream`, `untarStream`.
 - **cache.js** — Persistent key-value cache (JSON files on disk): `openHandle(location, name)` → `{ set, get, delete, clear }`. Exposed to runes as `cache.open(...)`.
-- **sqlite.js** — SQLite databases via `better-sqlite3`: `openHandle(location, name)` → `{ query, get, exec, close }`. `dispose()` closes all open handles. Exposed to runes as `sqlite.open(...)`.
+- **sqlite.js** — SQLite databases via `node:sqlite`: `openHandle(location, name)` → `{ query, get, exec, close }`. `dispose()` closes all open handles. Exposed to runes as `sqlite.open(...)`.
 - **db.js** — Permission-gated external database client: `connect(connectionString)` → driver with `query`, `get`, `exec`, `close`. Supports PostgreSQL (`PostgresDriver`) and MySQL (`MySqlDriver`). `dispose()` closes all connections. Exposed to runes as `db.connect(...)`.
 - **codec.js** — Encoding/decoding utilities: `toHex`, `fromHex`, `toBase64`, `fromBase64`, `fromUtf8`, `toUtf8`. Exposed to runes as `codec`.
 - **crypto.js** — Cryptographic utilities: `hash`, `hashAsHex`, `hashAsBase64`, `hmac`, `hmacAsHex`, `hmacAsBase64`, `encrypt`, `decrypt`, `uuid`, `randomHex`, `randomBase64`, `randomBytesFn`.

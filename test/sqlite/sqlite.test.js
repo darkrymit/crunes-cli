@@ -149,11 +149,11 @@ describe('sqlite index — management operations', () => {
 
   // querySqliteDb
   it('querySqliteDb returns rows from a SQLite database', async () => {
-    const Database = (await import('better-sqlite3')).default
+    const { DatabaseSync } = await import('node:sqlite')
     const { mkdir: mk } = await import('node:fs/promises')
     const dbPath = join(tmp, 'sqlite', 'plugins', PLUGIN_ID, 'notes.sqlite')
     await mk(join(tmp, 'sqlite', 'plugins', PLUGIN_ID), { recursive: true })
-    const db = new Database(dbPath)
+    const db = new DatabaseSync(dbPath)
     db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, val TEXT)")
     db.exec("INSERT INTO t VALUES (1, 'hello')")
     db.close()
@@ -165,11 +165,11 @@ describe('sqlite index — management operations', () => {
   })
 
   it('querySqliteDb returns empty array when no rows match', async () => {
-    const Database = (await import('better-sqlite3')).default
+    const { DatabaseSync } = await import('node:sqlite')
     const { mkdir: mk } = await import('node:fs/promises')
     const dbPath = join(tmp, 'sqlite', 'plugins', PLUGIN_ID, 'empty.sqlite')
     await mk(join(tmp, 'sqlite', 'plugins', PLUGIN_ID), { recursive: true })
-    const db = new Database(dbPath)
+    const db = new DatabaseSync(dbPath)
     db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY)")
     db.close()
     await upsertSqliteDb(dbPath, { scope: 'global-plugin', projectId: null, pluginId: PLUGIN_ID, location: '@global-plugin-sqlite', name: 'empty' })

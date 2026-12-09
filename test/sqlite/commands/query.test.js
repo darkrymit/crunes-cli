@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mkdtemp, rm, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import Database from 'better-sqlite3'
+import { DatabaseSync } from 'node:sqlite'
 import { upsertSqliteDb, loadSqliteDbs } from '../../../src/sqlite/index.js'
 import { handler } from '../../../src/sqlite/commands/query.js'
 
@@ -24,7 +24,7 @@ describe('sqlite query handler', () => {
   async function makeDb() {
     const dbPath = join(tmp, 'sqlite', 'plugins', PLUGIN_ID, 'notes.sqlite')
     await mkdir(join(tmp, 'sqlite', 'plugins', PLUGIN_ID), { recursive: true })
-    const db = new Database(dbPath)
+    const db = new DatabaseSync(dbPath)
     db.exec('CREATE TABLE t (id INTEGER PRIMARY KEY, val TEXT)')
     db.exec("INSERT INTO t VALUES (1, 'hello')")
     db.close()

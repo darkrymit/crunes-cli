@@ -1,20 +1,9 @@
 import { readFile, readdir, writeFile, mkdir, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { getSqliteBasePath, getSqliteJsonPath, getLocalBase } from '../store/index.js'
 import { storageKey } from '../store/storage-key.js'
-
-async function loadDatabase() {
-  try {
-    const { default: Database } = await import('better-sqlite3')
-    return Database
-  } catch {
-    throw new Error(
-      'better-sqlite3 is not installed.\n' +
-      'Run: npm install -g better-sqlite3'
-    )
-  }
-}
 
 export function getSqlitePluginDir(pluginId) {
   return path.join(getSqliteBasePath(), 'plugins', pluginId)
@@ -103,11 +92,10 @@ export async function deleteSqliteDb(id) {
 }
 
 export async function querySqliteDb(id, sql) {
-  const Database = await loadDatabase()
   const data = await loadSqliteDbs()
   const key = resolveKey(id, data.databases)
   const { path: dbPath } = data.databases[key]
-  const db = new Database(dbPath, { readonly: true })
+  const db = new DatabaseSync(dbPath, { readOnly: true })
   try {
     return db.prepare(sql).all()
   } finally {

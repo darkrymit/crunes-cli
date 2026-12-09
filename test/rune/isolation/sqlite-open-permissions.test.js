@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import Database from 'better-sqlite3'
+import { DatabaseSync } from 'node:sqlite'
 import { runRuneInIsolate } from '../../../src/rune/isolation/runner.js'
 import { setupCrunesTest } from '../../../src/test/index.js'
 
@@ -25,8 +25,8 @@ const hash = f => createHash('sha1').update(readFileSync(f)).digest('hex')
 
 function makeForeign(journal) {
   const file = join(root, 'foreign.db')
-  const db = new Database(file)
-  db.pragma(`journal_mode = ${journal}`)
+  const db = new DatabaseSync(file)
+  db.exec(`PRAGMA journal_mode = ${journal}`)
   db.exec('CREATE TABLE t (v TEXT, b BLOB)')
   db.prepare('INSERT INTO t VALUES (?, ?)').run('hello', Buffer.from([1, 2, 255]))
   return { file, db }
