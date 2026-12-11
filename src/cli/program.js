@@ -10,6 +10,21 @@ export function buildProgram() {
     .description('CLI tool for managing context runes')
     .version('0.14.10', '-v, --version')
     .enablePositionalOptions()
+    .showSuggestionAfterError(true)
+    .exitOverride((err) => {
+      if (err.code === 'commander.helpDisplayed' || err.code === 'commander.version') {
+        process.exit(0)
+      }
+      if (
+        err.code?.startsWith('commander.unknown') ||
+        err.code?.startsWith('commander.missing') ||
+        err.code === 'commander.excessArguments' ||
+        err.code === 'commander.invalidArgument'
+      ) {
+        process.exit(2)
+      }
+      process.exit(err.exitCode ?? 1)
+    })
     .option('-y, --yes', 'assume yes to all prompts and skip interactive mode (also auto-detected in non-TTY environments)')
     .option('-p, --plain', 'plain output: no colors, no box-drawing, plain symbols — optimised for AI/pipe use')
     .option('--cwd <path>', 'project root to use instead of the current working directory')
@@ -38,7 +53,7 @@ export function buildProgram() {
     .command('run [args...]')
     .description('Run a rune and output the result.')
     .addHelpText('after',
-      '\nImportant: Global flags (e.g. --cwd) MUST appear before the "run" command.\n\n' +
+      '\nGlobal flags (e.g. --cwd, -p) may appear anywhere before the rune key.\n\n' +
       'Syntax:\n' +
       '  [run-flags] <key> [rune-args...]\n\n' +
       'Command flags:\n' +
@@ -277,7 +292,7 @@ export function buildProgram() {
   cache
     .command('list')
     .description('List cache buckets for the current project')
-    .option('-p, --plugin [pluginId]', 'filter to plugin-related buckets; pass a value to match a specific plugin')
+    .option('--plugin [pluginId]', 'filter to plugin-related buckets; pass a value to match a specific plugin')
     .action(async (opts) => {
       const { handler } = await import('../cache/commands/list.js')
       await handler({ projectDir: projectRoot(), plugin: opts.plugin })
@@ -286,7 +301,7 @@ export function buildProgram() {
   cache
     .command('clear <id>')
     .description('Remove expired keys from a cache bucket')
-    .option('-p, --plugin [pluginId]', 'filter to plugin-related buckets')
+    .option('--plugin [pluginId]', 'filter to plugin-related buckets')
     .action(async (id, opts) => {
       const { handler } = await import('../cache/commands/clear.js')
       await handler({ id, projectDir: projectRoot(), plugin: opts.plugin })
@@ -295,7 +310,7 @@ export function buildProgram() {
   cache
     .command('delete <id>')
     .description('Delete a cache bucket directory and deregister it')
-    .option('-p, --plugin [pluginId]', 'filter to plugin-related buckets')
+    .option('--plugin [pluginId]', 'filter to plugin-related buckets')
     .action(async (id, opts) => {
       const { handler } = await import('../cache/commands/delete.js')
       await handler({ id, projectDir: projectRoot(), yes: !!program.opts().yes, plugin: opts.plugin })
@@ -304,7 +319,7 @@ export function buildProgram() {
   cache
     .command('unset <id> <key>')
     .description('Remove a single key from a cache bucket')
-    .option('-p, --plugin [pluginId]', 'filter to plugin-related buckets')
+    .option('--plugin [pluginId]', 'filter to plugin-related buckets')
     .action(async (id, key, opts) => {
       const { handler } = await import('../cache/commands/unset.js')
       await handler({ id, key, projectDir: projectRoot(), plugin: opts.plugin })
@@ -335,7 +350,7 @@ export function buildProgram() {
   sqlite
     .command('list')
     .description('List all registered SQLite databases')
-    .option('-p, --plugin [pluginId]', 'filter to plugin-related databases; pass a value to match a specific plugin')
+    .option('--plugin [pluginId]', 'filter to plugin-related databases; pass a value to match a specific plugin')
     .action(async (opts) => {
       const { handler } = await import('../sqlite/commands/list.js')
       await handler({ projectDir: projectRoot(), plugin: opts.plugin })
@@ -344,7 +359,7 @@ export function buildProgram() {
   sqlite
     .command('delete <id>')
     .description('Delete a SQLite database file and deregister it')
-    .option('-p, --plugin [pluginId]', 'filter to plugin-related databases')
+    .option('--plugin [pluginId]', 'filter to plugin-related databases')
     .action(async (id, opts) => {
       const { handler } = await import('../sqlite/commands/delete.js')
       await handler({ id, yes: !!program.opts().yes, projectDir: projectRoot(), plugin: opts.plugin })
@@ -353,7 +368,7 @@ export function buildProgram() {
   sqlite
     .command('query <id> <sql>')
     .description('Run a SQL query against a registered SQLite database (readonly)')
-    .option('-p, --plugin [pluginId]', 'filter to plugin-related databases')
+    .option('--plugin [pluginId]', 'filter to plugin-related databases')
     .action(async (id, sql, opts) => {
       const { handler } = await import('../sqlite/commands/query.js')
       await handler({ id, sql, projectDir: projectRoot(), plugin: opts.plugin })

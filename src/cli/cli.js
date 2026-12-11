@@ -8,6 +8,7 @@ if (process.env.CRUNES_NO_TIMEOUT === '1') {
   }
 }
 import { buildProgram } from './program.js'
+import { hoistGlobalFlags, closestMatch } from './argv.js'
 
 const program = buildProgram()
 
@@ -28,6 +29,8 @@ process.on('unhandledRejection', (reason) => {
   process.exit(1)
 })
 
+process.argv = hoistGlobalFlags(process.argv)
+
 // -v is contextual: acts as --verbose when a command is present, --version when used alone
 const hasCommand = process.argv.length > 2 && !process.argv[2].startsWith('-')
 if (hasCommand) {
@@ -38,7 +41,7 @@ if (hasCommand) {
 // Commander resolves --help against the root program before it rejects an unknown
 // command, so `crunes nosuch --help` printed the root help and exited 0 — which reads
 // as "nosuch exists". Reject the unknown name first, whatever follows it.
-// Global flags may precede the command, and two of them take a value.
+// Global flags have already been hoisted to the front.
 const VALUED_GLOBALS = new Set(['--cwd', '--ccd'])
 let cmdIdx = 2
 while (cmdIdx < process.argv.length && process.argv[cmdIdx].startsWith('-')) {
@@ -54,8 +57,10 @@ if (cmdIdx < process.argv.length) {
   }
   if (!known.has(name)) {
     console.error(`error: unknown command '${name}'`)
+    const suggestion = closestMatch(name, [...known])
+    if (suggestion) console.error(`\nDid you mean ${suggestion}?`)
     console.error(`Run 'crunes --help' for a list of commands.`)
-    process.exit(1)
+    process.exit(2)
   }
 }
 

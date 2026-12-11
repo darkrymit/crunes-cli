@@ -4,8 +4,10 @@ import { permissionHint } from './denial-hint.js'
 import { renderSection } from '../../shared/render.js'
 import { output, isVerbose } from '../../shared/output.js'
 import { isGlobMatch } from '../../shared/match.js'
+import { closestMatch } from '../../cli/argv.js'
 
 const VALID_FORMATS = new Set(['text', 'json', 'jsonl'])
+const RUN_FLAGS = ['--format', '-s', '--section', '--cwd', '--ccd', '-p', '--plain', '-y', '--yes', '--verbose']
 
 function emitError(format, { code, message, hint }) {
   output.error(message)
@@ -51,7 +53,9 @@ export function parseRunArgs(argv) {
       sections = tok.slice(3).split(',').map(s => s.trim()).filter(Boolean)
       i++
     } else if (tok.startsWith('-')) {
-      usageExit(`Unknown option or misplaced flag: "${tok}"`)
+      const suggestion = closestMatch(tok.split('=')[0], RUN_FLAGS)
+      const hint = suggestion ? ` Did you mean "${suggestion}"?` : ''
+      usageExit(`Unknown option or misplaced flag: "${tok}".${hint}`)
     } else {
       break
     }
