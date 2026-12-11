@@ -248,22 +248,6 @@ describe('formatRuneIndex', () => {
     expect(formatRuneIndex(SCHEMA, { ...META, repl: null })).not.toContain('REPL commands:')
   })
 
-  it('renders the batch allow list when includeBatch is true', () => {
-    expect(formatRuneIndex(SCHEMA, META)).toContain('allow: m, kb')
-  })
-
-  it('says batching is unavailable, not denied, when batch is null and includeBatch is true', () => {
-    const out = formatRuneIndex(SCHEMA, { ...META, batch: null })
-    expect(out).toContain('(no batch block declared — this rune cannot appear in a -b batch)')
-    // "not permitted" read as a permission failure rather than an absent declaration.
-    expect(out).not.toContain('not permitted')
-  })
-
-  it('omits the batch section entirely when includeBatch is false', () => {
-    const out = formatRuneIndex(SCHEMA, { ...META, includeBatch: false })
-    expect(out).not.toContain('Batch:')
-  })
-
   it('renders the drill-down footer', () => {
     expect(formatRuneIndex(SCHEMA, META)).toContain('Drill down: crunes docs rune release <command>')
   })

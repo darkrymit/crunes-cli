@@ -4,7 +4,7 @@ import { loadConfig } from '../../core/config.js'
 import { formatSection } from '../../shared/render.js'
 import { output, isVerbose } from '../../shared/output.js'
 import { parseArgs } from '../api/args-parser.js'
-import { parseSegment } from './run.js'
+import { parseRunArgs } from './run.js'
 import { permissionHint } from './denial-hint.js'
 import { describeConfigLayers } from '../resolver.js'
 import { tailStdin } from '../../job/stdin-tail.js'
@@ -84,22 +84,7 @@ export function resolveCommandEvent(event, commandsSchema) {
 }
 
 export function parseReplArgs(argv) {
-  let format = 'text'
-  let i = 0
-
-  while (i < argv.length) {
-    const tok = argv[i]
-    if (tok === '--format' && i + 1 < argv.length) {
-      format = argv[i + 1]; i += 2
-    } else if (tok.startsWith('--format=')) {
-      format = tok.slice(9); i++
-    } else {
-      break
-    }
-  }
-
-  const { key, sections, runeArgs } = parseSegment(argv.slice(i))
-  return { key, sections, runeArgs, format }
+  return parseRunArgs(argv)
 }
 
 export async function handler({

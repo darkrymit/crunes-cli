@@ -250,13 +250,12 @@ describe('docs rune handler — plugin runes', () => {
       expect(out()).not.toContain('Runs status')
     })
 
-    it('renders an alias under its own key with its vars and batch block', async () => {
-      await writeConfig({ t: { plugin: 'my-org@tool:tool', vars: { enable: ['deploy'] }, batch: { allow: ['deploy*'] } } })
+    it('renders an alias under its own key with its vars', async () => {
+      await writeConfig({ t: { plugin: 'my-org@tool:tool', vars: { enable: ['deploy'] } } })
       await docs('t')
       expect(out()).toContain('Rune: t — Plugin tool')
       expect(out()).toContain('Runs deploy')
       expect(out()).not.toContain('Runs status')
-      expect(out()).toContain('allow: deploy*')
     })
 
     it('an alias without vars falls back to the override of the rune it names', async () => {

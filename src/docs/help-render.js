@@ -166,7 +166,7 @@ export function formatCommandPage(node, meta) {
 
 /**
  * Index page for one rune: the full command tree as names-only full paths,
- * plus rune-level options/positionals, REPL commands, and (host only) batch.
+ * plus rune-level options/positionals and REPL commands.
  */
 export function formatRuneIndex(schema, meta) {
   const key = meta?.key ?? 'rune'
@@ -223,19 +223,6 @@ export function formatRuneIndex(schema, meta) {
     for (const c of replCommands) lines.push(row(`/${c.name}`, c.description))
   }
 
-  if (meta?.includeBatch === true) {
-    lines.push('')
-    lines.push('Batch:')
-    if (!meta.batch) {
-      lines.push('  (no batch block declared — this rune cannot appear in a -b batch)')
-    } else {
-      const allow = meta.batch.allow ?? []
-      const deny = meta.batch.deny ?? []
-      lines.push(`  allow: ${allow.length ? allow.join(', ') : '(none)'}`)
-      if (deny.length) lines.push(`  deny:  ${deny.join(', ')}`)
-    }
-  }
-
   if (commands.length > 0) {
     lines.push('')
     lines.push(`Drill down: crunes docs rune ${key} <command>`)
@@ -249,7 +236,7 @@ export const GLOBAL_PAD = 50
 
 /**
  * Index of every resolvable rune with its names-only run-command tree.
- * REPL commands and batch blocks are deliberately excluded — including them
+ * REPL commands are deliberately excluded — including them
  * would reintroduce the flooding this page exists to replace.
  */
 export function formatGlobalIndex(entries) {

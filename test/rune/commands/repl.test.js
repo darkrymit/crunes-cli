@@ -218,8 +218,8 @@ describe('parseReplArgs — bracket syntax', () => {
     })
   })
 
-  it('parses -s in bracket', () => {
-    expect(parseReplArgs(['myrepl[-s foo]'])).toMatchObject({
+  it('parses -s before key', () => {
+    expect(parseReplArgs(['-s', 'foo', 'myrepl'])).toMatchObject({
       key: 'myrepl',
       sections: ['foo'],
       runeArgs: [],

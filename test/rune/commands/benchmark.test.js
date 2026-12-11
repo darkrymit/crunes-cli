@@ -47,27 +47,14 @@ describe('parseBenchArgs', () => {
     expect(result.segments[0].runeArgs).toEqual(['--warmup'])
   })
 
-  it('per-rune --runs in bracket overrides global', () => {
-    const result = parseBenchArgs(['--runs', '3', 'api[--runs 5]'])
-    expect(result.segments[0].runs).toBe(5)
+  it('passes -s before key to sections', () => {
+    expect(parseBenchArgs(['-s', 'foo', 'api']).segments[0].sections).toEqual(['foo'])
   })
 
-  it('global --runs applies to segments without per-rune override', () => {
-    const result = parseBenchArgs(['-b', '--runs', '3', 'api[--runs 5]', '+', 'other'])
-    expect(result.segments[0].runs).toBe(5)
-    expect(result.segments[1].runs).toBe(3)
-  })
-
-  it('-s in bracket sets sections', () => {
-    expect(parseBenchArgs(['api[-s foo]']).segments[0].sections).toEqual(['foo'])
-  })
-
-  it('batch mode splits on +', () => {
-    const result = parseBenchArgs(['-b', 'api[--runs 5]', 'arg1', '+', 'other'])
-    expect(result.isBatch).toBe(true)
-    expect(result.segments).toHaveLength(2)
-    expect(result.segments[0]).toMatchObject({ key: 'api', runs: 5, runeArgs: ['arg1'] })
-    expect(result.segments[1]).toMatchObject({ key: 'other', runs: 1 })
+  it('does not split on + — passes + as runeArg', () => {
+    const result = parseBenchArgs(['api', 'arg1', '+', 'other'])
+    expect(result.segments).toHaveLength(1)
+    expect(result.segments[0]).toMatchObject({ key: 'api', runs: 1, runeArgs: ['arg1', '+', 'other'] })
   })
 
   it('does not intercept --help — passes to runeArgs', () => {

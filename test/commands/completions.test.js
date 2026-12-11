@@ -105,7 +105,7 @@ describe('resolveCompletions — other subcommands', () => {
   })
 
   it('completes --format value for run (text, jsonl)', () => {
-    expect(resolveCompletions(['crunes', 'run', 'release', '--format', ''], program)).toEqual(['text', 'jsonl'])
+    expect(resolveCompletions(['crunes', 'run', 'release', '--format', ''], program)).toEqual(['text', 'json', 'jsonl'])
   })
 
   it('completes --format value for create (tree, markdown)', () => {

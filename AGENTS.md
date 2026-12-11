@@ -9,7 +9,7 @@
 Before brainstorming, planning, or touching any code:
 
 1. **Get Live Codebase Context via Context Runes** — Scope the `m` rune to the modules relevant to the task and the `kb` rune to matching entries; avoid loading all modules unless the task spans the full codebase. Re-run crunes at any point if exploration reveals additional dependencies.
-   * *Structural map + KB in one shot:* `crunes -p run -b m rune + kb rune`
+   * *Structural map + KB in one shot:* `crunes -p run m rune && crunes -p run kb rune`
    * *`@utils` API reference (always prefer over reading source):* `crunes -p docs utils <ns>` e.g. `crunes -p docs utils ws http`
    * *Full ecosystem handbook (for broad context):* `crunes -p docs intro`
 2. **Read the Self-Contained CLI Instructions** — Familiarize yourself with the sandboxed environment constraints, module mapping, and local testing workflows described in this file.
@@ -97,7 +97,7 @@ Our primary documentation is the `crunes-cli` knowledge bundle at `docs/kb/crune
 - **List what exists:** `crunes -p run kb list`
 - **Read a document:** `crunes -p run kb read modules/rune` (the `.md` is optional)
 - **Retrieve structural map:** `crunes -p run m <module>` (e.g., `m rune`)
-- **Batch both context maps in one shot:** `crunes -p run -b m rune + kb read modules/rune`
+- **Chain both context maps in one shot:** `crunes -p run m rune && crunes -p run kb read modules/rune`
 - **Audit links:** `crunes -p run kb broken --all` and `kb dead --all`
 - **Fallback (Crunes offline):** Refer to `docs/kb/crunes-cli/index.md` manually.
 

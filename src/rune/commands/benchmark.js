@@ -2,7 +2,6 @@ import { performance } from 'node:perf_hooks'
 import chalk from 'chalk'
 import { loadConfig } from '../../core/config.js'
 import { runRune } from '../resolver.js'
-import { parseBracketKey, joinBracketTokens } from './run.js'
 import { output } from '../../shared/output.js'
 
 const FAST_MS  = 200
@@ -34,75 +33,44 @@ function labelColour(l, plain) {
 }
 
 export function parseBenchArgs(argv) {
-  let globalRuns = 1
-  let globalWarmup = false
-  let allowBatch = false
-  let failFast = false
+  let runs = 1
+  let warmup = false
+  let sections = null
   let format = 'text'
   let i = 0
 
   while (i < argv.length) {
     const tok = argv[i]
     if (tok === '--runs' && i + 1 < argv.length) {
-      globalRuns = parseInt(argv[i + 1], 10); i += 2
+      runs = parseInt(argv[i + 1], 10); i += 2
     } else if (tok.startsWith('--runs=')) {
-      globalRuns = parseInt(tok.slice(7), 10); i++
+      runs = parseInt(tok.slice(7), 10); i++
     } else if (tok === '--warmup') {
-      globalWarmup = true; i++
-    } else if (tok === '-b' || tok === '--batch') {
-      allowBatch = true; i++
-    } else if (tok === '--fail-fast') {
-      failFast = true; i++
+      warmup = true; i++
     } else if (tok === '--format' && i + 1 < argv.length) {
       format = argv[i + 1]; i += 2
     } else if (tok.startsWith('--format=')) {
       format = tok.slice(9); i++
+    } else if ((tok === '-s' || tok === '--section') && i + 1 < argv.length) {
+      sections = tok === '-s' || tok === '--section' ? argv[i + 1].split(',').map(s => s.trim()).filter(Boolean) : null
+      i += 2
+    } else if (tok.startsWith('--section=')) {
+      sections = tok.slice(10).split(',').map(s => s.trim()).filter(Boolean); i++
+    } else if (tok.startsWith('-s=')) {
+      sections = tok.slice(3).split(',').map(s => s.trim()).filter(Boolean); i++
     } else {
       break
     }
   }
 
-  const rawSegments = []
-  let current = []
-  for (const tok of argv.slice(i)) {
-    if (allowBatch && tok === '+') {
-      rawSegments.push(current)
-      current = []
-    } else {
-      current.push(tok)
-    }
+  const key = argv[i] ?? null
+  const runeArgs = argv.slice(i + 1)
+  return {
+    segments: [{ key, runs, warmup, sections, runeArgs }],
+    format,
+    globalRuns: runs,
+    globalWarmup: warmup,
   }
-  rawSegments.push(current)
-
-  const segments = rawSegments.map(rawSeg => {
-    const seg = joinBracketTokens(rawSeg)
-    const { key, bracketArgs } = parseBracketKey(seg[0] ?? '')
-    let runs = globalRuns
-    let warmup = globalWarmup
-    let sections = null
-    let j = 0
-    while (j < bracketArgs.length) {
-      const tok = bracketArgs[j]
-      if (tok === '--runs' && j + 1 < bracketArgs.length) {
-        runs = parseInt(bracketArgs[j + 1], 10); j += 2
-      } else if (tok.startsWith('--runs=')) {
-        runs = parseInt(tok.slice(7), 10); j++
-      } else if (tok === '--warmup') {
-        warmup = true; j++
-      } else if ((tok === '--section' || tok === '-s') && j + 1 < bracketArgs.length) {
-        sections = bracketArgs[j + 1].split(',').map(s => s.trim()).filter(Boolean); j += 2
-      } else if (tok.startsWith('--section=')) {
-        sections = tok.slice(10).split(',').map(s => s.trim()).filter(Boolean); j++
-      } else if (tok.startsWith('-s=')) {
-        sections = tok.slice(3).split(',').map(s => s.trim()).filter(Boolean); j++
-      } else {
-        j++
-      }
-    }
-    return { key: key || null, runs, warmup, sections, runeArgs: seg.slice(1) }
-  })
-
-  return { segments, format, failFast, isBatch: allowBatch, globalRuns, globalWarmup }
 }
 
 export async function handler({

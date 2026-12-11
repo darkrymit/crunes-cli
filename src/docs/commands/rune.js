@@ -37,7 +37,7 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
   const resolved = pluginMatch ?? autoMatch ?? aliasMatch
   if (!localEntry && !resolved) return null
 
-  let runeFile, replFile = null, relativePath, basePerms, projectPerms, vars, pluginOpts = {}, displayName, displayDescription, batch
+  let runeFile, replFile = null, relativePath, basePerms, projectPerms, vars, pluginOpts = {}, displayName, displayDescription
   let native = null, runs = null
 
   if (resolved) {
@@ -64,8 +64,6 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
     }
     displayName = localEntry?.name ?? runeDef.name ?? runeKey
     displayDescription = localEntry?.description ?? runeDef.description ?? null
-    const batchBlock = localEntry ? localEntry.batch : runeDef.batch
-    batch = batchBlock != null ? { allow: batchBlock.allow ?? [], deny: batchBlock.deny ?? [] } : null
   } else {
     const desc = describeRunBlock(localEntry, configRoot)
     replFile = blockModule(localEntry, 'repl', configRoot)
@@ -89,7 +87,6 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
     vars = localEntry.vars ?? {}
     displayName = localEntry.name ?? key
     displayDescription = localEntry.description ?? null
-    batch = localEntry.batch != null ? { allow: localEntry.batch.allow ?? [], deny: localEntry.batch.deny ?? [] } : null
   }
 
   const runEffective = computeEffectivePermissions(basePerms, projectPerms, 'run')
@@ -115,7 +112,7 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
   }
 
   const passThrough = native != null && schema == null && schemaError == null
-  return { key, name: displayName, description: displayDescription, relativePath, runs, passThrough, schema, schemaError, repl, batch }
+  return { key, name: displayName, description: displayDescription, relativePath, runs, passThrough, schema, schemaError, repl }
 }
 
 /** `[{ path, description }]` — the index shape, deliberately without option detail. */
@@ -215,7 +212,6 @@ export async function handler({ key, path = [], format = 'text', projectRoot = p
         examples: (docs.schema?.commands ?? []).length === 0 ? (docs.schema?.examples ?? []) : [],
         commands: commandRows(docs.schema?.commands),
         repl: docs.repl ? { commands: docs.repl.commandsSchema?.commands ?? [] } : null,
-        batch: docs.batch,
       }, null, 2) + '\n')
     } else {
       process.stdout.write(formatRuneIndex(docs.schema, {
@@ -226,8 +222,6 @@ export async function handler({ key, path = [], format = 'text', projectRoot = p
         runs: docs.runs,
         passThrough: docs.passThrough,
         repl: docs.repl ? { commands: docs.repl.commandsSchema?.commands ?? [] } : null,
-        batch: docs.batch,
-        includeBatch: true,
       }) + '\n')
     }
     return

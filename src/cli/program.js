@@ -36,30 +36,26 @@ export function buildProgram() {
 
   program
     .command('run [args...]')
-    .description('Run one or more runes and output the result.')
+    .description('Run a rune and output the result.')
     .addHelpText('after',
       '\nImportant: Global flags (e.g. --cwd) MUST appear before the "run" command.\n\n' +
       'Syntax:\n' +
-      '  [run-flags] <key>[-s s1,s2] [rune-args...]\n' +
-      '  -b [run-flags] <key1>[-s s1] [rune-args1] + <key2>[-s s2] [rune-args2]\n\n' +
+      '  [run-flags] <key> [rune-args...]\n\n' +
       'Command flags:\n' +
-      '  -b, --batch          enable batching multiple runes with +\n' +
-      '  --format text|jsonl  output format (default: text)\n' +
-      '  --fail-fast          stop on first error\n\n' +
-      'Per-rune bracket flags (inside key[...]):\n' +
-      '  -s, --section s1,s2  filter output sections for this rune\n\n' +
+      '  --format text|json|jsonl  output format (default: text)\n' +
+      '  -s, --section s1,s2       filter output sections (globs supported)\n\n' +
       'Key prefixes:\n' +
-      '  project:name         resolve from project config only\n' +
-      '  plugin:name          resolve directly from an enabled plugin\n' +
-      '  name                 auto-resolve: project config first, then plugins\n\n' +
+      '  project:name              resolve from project config only\n' +
+      '  plugin:name               resolve directly from an enabled plugin\n' +
+      '  name                      auto-resolve: project config first, then plugins\n\n' +
       'For rune argument documentation: crunes docs rune <key>'
     )
     .allowUnknownOption()
     .passThroughOptions()
     .action(async (args, _opts, _command) => {
       const { handler, parseRunArgs } = await import('../rune/commands/run.js')
-      const { segments, format, failFast, isBatch } = parseRunArgs(args)
-      await handler({ segments, format, failFast, isBatch, projectRoot: projectRoot(), configRoot: configRoot() })
+      const { key, sections, runeArgs, format } = parseRunArgs(args)
+      await handler({ key, sections, runeArgs, format, projectRoot: projectRoot(), configRoot: configRoot() })
     })
 
   program
@@ -213,17 +209,12 @@ export function buildProgram() {
     .addHelpText('after',
       '\nImportant: Global flags (e.g. --cwd) MUST appear before the "bench" command.\n\n' +
       'Syntax:\n' +
-      '  [--runs <n>] [--warmup] <key>[--runs <n>] [--warmup] [-s s1,s2] [rune-args...]\n\n' +
+      '  [--runs <n>] [--warmup] [-s s1,s2] <key> [rune-args...]\n\n' +
       'Command flags:\n' +
-      '  -b, --batch          enable batching multiple runes with +\n' +
-      '  --format text|jsonl  output format (default: text)\n' +
-      '  --fail-fast          stop on first error\n' +
-      '  --runs <n>           default number of runs for all runes (default: 1)\n' +
-      '  --warmup             default warmup run for all runes\n\n' +
-      'Per-rune bracket flags (inside key[...]):\n' +
-      '  --runs <n>           override run count for this rune\n' +
-      '  --warmup             override warmup for this rune\n' +
-      '  -s, --section s1,s2  filter output sections for this rune'
+      '  --runs <n>           number of runs (default: 1)\n' +
+      '  --warmup             warmup run before timing\n' +
+      '  -s, --section s1,s2  filter output sections\n' +
+      '  --format text|jsonl  output format (default: text)'
     )
     .allowUnknownOption()
     .passThroughOptions()

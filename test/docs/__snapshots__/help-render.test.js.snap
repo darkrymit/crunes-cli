@@ -52,8 +52,5 @@ Commands:
 REPL commands:
   /reload                  Reload the rune
 
-Batch:
-  allow: m, kb
-
 Drill down: crunes docs rune release <command>"
 `;
