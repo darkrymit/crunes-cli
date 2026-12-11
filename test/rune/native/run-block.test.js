@@ -195,8 +195,8 @@ describe('runRunBlock — structured output', () => {
     } finally {
       process.stdout.write = write
     }
-    expect(written).toContain('plain one\n')
-    expect(written).toContain('## summary\nS')
+    expect(written).toBe('plain one\nS\n\nplain two\n')
+    expect(written).not.toContain('## summary')
     expect(written).not.toContain('## details')
   })
 })

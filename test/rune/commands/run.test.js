@@ -234,7 +234,7 @@ describe('handler — progressive streaming and console logs', () => {
     vi.spyOn(process.stderr, 'write').mockImplementation(s => { stderrWritten += s })
     await handler({ key: 'docs', format: 'text' })
     expect(stderrWritten).toBe('hello\n')
-    expect(stdoutWritten).toBe('## sec1\nc1\n\n')
+    expect(stdoutWritten).toBe('c1\n\n')
   })
 
   it('filters progressive JSONL section events when section filter is present', async () => {

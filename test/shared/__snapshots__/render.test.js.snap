@@ -1,7 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`renderSection > matches snapshot for a full markdown section 1`] = `
+exports[`renderSection > matches snapshot for a titled markdown section 1`] = `
 "## Overview
-[generated: true]
 **Hello world**"
 `;

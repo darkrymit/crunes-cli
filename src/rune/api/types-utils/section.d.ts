@@ -1,16 +1,26 @@
 /** Create and emit context sections from a rune */
 declare namespace section {
+  export type SectionData =
+    | { type: 'markdown'; content: string }
+    | { type: 'text'; content: string }
+    | { type: 'tree'; root: { name: string; description: string; children?: any[] } }
+    | { type: 'table'; columns: string[]; rows: unknown[][] }
+    | { type: 'kv'; pairs: [string, unknown][] }
+    | { type: 'list'; items: string[] }
+    | { type: 'code'; content: string; lang?: string }
+    | { type: 'json'; value: unknown };
+
   /**
    * Creates a section object to be returned or emitted by a rune.
    *
-   * @param name   Unique section identifier used for filtering.
-   * @param data   Section payload: `{ type: 'markdown', content: string }` or `{ type: 'tree', root: object }`.
-   * @param opts   Optional metadata: `title` (display label) and `attrs` (key/value attributes).
+   * @param name   Unique section identifier used for filtering and JSON/JSONL output.
+   * @param data   Section payload (`markdown`, `text`, `tree`, `table`, `kv`, `list`, `code`, or `json`).
+   * @param opts   Optional metadata: `title` (opt-in text heading) and `attrs` (JSON/JSONL attributes).
    * @returns A section object ready to be returned or passed to `emit`.
    */
   export function create(
     name: string,
-    data: { type: 'markdown'; content: string } | { type: 'tree'; root: object },
+    data: SectionData,
     opts?: { title?: string; attrs?: Record<string, string> }
   ): RuneSection
 

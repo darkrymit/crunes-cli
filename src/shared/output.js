@@ -6,10 +6,17 @@ export let isVerbose = false;
 
 export function isPlain() { return _plain; }
 
+export function useColor() {
+  if (_plain) return false;
+  if (process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== '') return false;
+  if (process.env.CLICOLOR_FORCE !== undefined && process.env.CLICOLOR_FORCE !== '0' && process.env.CLICOLOR_FORCE !== '') return true;
+  return !!process.stdout.isTTY;
+}
+
 export function configure({ plain = false, verbose = false } = {}) {
   _plain = plain;
   isVerbose = verbose;
-  if (plain) chalk.level = 0;
+  if (!useColor()) chalk.level = 0;
 }
 
 const sym = {

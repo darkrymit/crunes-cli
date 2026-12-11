@@ -286,7 +286,17 @@ declare namespace globals {
   /** Minimal section shape created by section.create() and returned or accepted by rune APIs. */
   interface RuneSection {
     name: string
-    data: { type: string; content?: string; root?: object }
+    data: {
+      type: string
+      content?: string
+      root?: object
+      columns?: string[]
+      rows?: unknown[][]
+      pairs?: [string, unknown][]
+      items?: string[]
+      lang?: string
+      value?: unknown
+    }
     title?: string
     attrs?: Record<string, string>
   }
