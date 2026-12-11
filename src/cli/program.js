@@ -212,10 +212,11 @@ export function buildProgram() {
   program
     .command('doctor')
     .description('Verify environment and project setup')
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .option('-p, --plain', 'plain output: no colors, no box-drawing, plain symbols — optimised for AI/pipe use')
-    .action(async () => {
+    .action(async (opts) => {
       const { handler } = await import('./commands/doctor.js')
-      await handler({ projectRoot: projectRoot() })
+      await handler({ format: opts.format, projectRoot: projectRoot() })
     })
 
   program
@@ -261,9 +262,10 @@ export function buildProgram() {
   jobs
     .command('list')
     .description('List background jobs for the current project')
-    .action(async () => {
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
+    .action(async (opts) => {
       const { handler } = await import('../job/commands/list.js')
-      await handler({ projectDir: projectRoot() })
+      await handler({ format: opts.format, projectDir: projectRoot() })
     })
 
   jobs
@@ -281,9 +283,10 @@ export function buildProgram() {
     .command('explain <cmd>')
     .description('Show the command positions and redirect targets a command resolves to')
     .option('-s, --shell <mode>', "force a shell mode: 'bash' or 'cmd'")
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (cmd, opts) => {
       const { handler } = await import('../rune/commands/shell-explain.js')
-      await handler({ cmd, shellMode: opts.shell })
+      await handler({ cmd, shellMode: opts.shell, format: opts.format })
     })
 
   // Cache management commands
@@ -293,9 +296,10 @@ export function buildProgram() {
     .command('list')
     .description('List cache buckets for the current project')
     .option('--plugin [pluginId]', 'filter to plugin-related buckets; pass a value to match a specific plugin')
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (opts) => {
       const { handler } = await import('../cache/commands/list.js')
-      await handler({ projectDir: projectRoot(), plugin: opts.plugin })
+      await handler({ projectDir: projectRoot(), plugin: opts.plugin, format: opts.format })
     })
 
   cache
@@ -351,9 +355,10 @@ export function buildProgram() {
     .command('list')
     .description('List all registered SQLite databases')
     .option('--plugin [pluginId]', 'filter to plugin-related databases; pass a value to match a specific plugin')
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (opts) => {
       const { handler } = await import('../sqlite/commands/list.js')
-      await handler({ projectDir: projectRoot(), plugin: opts.plugin })
+      await handler({ projectDir: projectRoot(), plugin: opts.plugin, format: opts.format })
     })
 
   sqlite
@@ -372,6 +377,68 @@ export function buildProgram() {
     .action(async (id, sql, opts) => {
       const { handler } = await import('../sqlite/commands/query.js')
       await handler({ id, sql, projectDir: projectRoot(), plugin: opts.plugin })
+    })
+
+  const configCmd = program.command('config').description('Read and update crunes configuration')
+
+  configCmd
+    .command('get <path>')
+    .description('Read a config value by dotted path')
+    .option('--layer <layer>', 'config layer: global, project, or local')
+    .option('--show-origin', 'show the layer and file each value came from')
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
+    .action(async (dotPath, opts) => {
+      const { getHandler } = await import('../core/commands/config.js')
+      await getHandler({ path: dotPath, layer: opts.layer, showOrigin: !!opts.showOrigin, format: opts.format, configRoot: configRoot() })
+    })
+
+  configCmd
+    .command('set <path> <value>')
+    .description('Set a config value (JSON or string) at a dotted path')
+    .option('--layer <layer>', 'config layer: global, project, or local', 'project')
+    .action(async (dotPath, value, opts) => {
+      const { setHandler } = await import('../core/commands/config.js')
+      await setHandler({ path: dotPath, value, layer: opts.layer, configRoot: configRoot() })
+    })
+
+  configCmd
+    .command('unset <path>')
+    .description('Remove a config key by dotted path')
+    .option('--layer <layer>', 'config layer: global, project, or local', 'project')
+    .action(async (dotPath, opts) => {
+      const { unsetHandler } = await import('../core/commands/config.js')
+      await unsetHandler({ path: dotPath, layer: opts.layer, configRoot: configRoot() })
+    })
+
+  configCmd
+    .command('list')
+    .description('List config entries')
+    .option('--layer <layer>', 'config layer: global, project, or local')
+    .option('--show-origin', 'show layer file paths')
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
+    .action(async (opts) => {
+      const { listHandler } = await import('../core/commands/config.js')
+      await listHandler({ layer: opts.layer, showOrigin: !!opts.showOrigin, format: opts.format, configRoot: configRoot() })
+    })
+
+  configCmd
+    .command('allow <rune> <grant>')
+    .description('Append a permission grant to a rune')
+    .option('--repl', 'target the repl block instead of run')
+    .option('--layer <layer>', 'config layer: global, project, or local', 'project')
+    .action(async (rune, grant, opts) => {
+      const { grantHandler } = await import('../core/commands/config.js')
+      await grantHandler({ rune, grant, kind: 'allow', repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
+    })
+
+  configCmd
+    .command('deny <rune> <grant>')
+    .description('Append a permission deny rule to a rune')
+    .option('--repl', 'target the repl block instead of run')
+    .option('--layer <layer>', 'config layer: global, project, or local', 'project')
+    .action(async (rune, grant, opts) => {
+      const { grantHandler } = await import('../core/commands/config.js')
+      await grantHandler({ rune, grant, kind: 'deny', repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
     })
 
   program
@@ -554,18 +621,20 @@ export function buildProgram() {
   marketplace
     .command('list')
     .description('List configured marketplace sources')
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .option('-p, --plain', 'plain output: no colors, no box-drawing, plain symbols — optimised for AI/pipe use')
-    .action(async () => {
+    .action(async (opts) => {
       const { handler } = await import('../marketplace/commands/list.js')
-      await handler()
+      await handler({ format: opts.format })
     })
 
   marketplace
     .command('search <query>')
     .description('Search for plugins across configured marketplace sources')
-    .action(async (query) => {
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
+    .action(async (query, opts) => {
       const { handler } = await import('../marketplace/commands/search.js')
-      await handler({ query })
+      await handler({ query, format: opts.format })
     })
 
   marketplace

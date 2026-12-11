@@ -27,8 +27,14 @@ export function explain({ cmd, shellMode }) {
   }
 }
 
-export async function handler({ cmd, shellMode }) {
+export async function handler({ cmd, shellMode, format = 'text' }) {
   const r = explain({ cmd, shellMode })
+
+  if (format === 'json') {
+    process.stdout.write(JSON.stringify(r, null, 2) + '\n')
+    if (r.refusal) process.exitCode = 1
+    return
+  }
 
   console.log(`shell: ${r.shell}`)
   console.log()

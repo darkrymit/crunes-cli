@@ -5,7 +5,7 @@ import { validateConfig, mergeConfigs, coercePlugins, enabledPluginKeys, absolut
 const abs = p => path.resolve(p).replace(/\\/g, '/')
 
 describe('validateConfig', () => {
-  it('ignores a top-level permissions map (not a supported shape)', () => {
+  it('rejects unknown top-level keys with allowed list', () => {
     const config = {
       permissions: {
         "my-rune": {
@@ -13,7 +13,11 @@ describe('validateConfig', () => {
         }
       }
     }
-    expect(() => validateConfig(config)).not.toThrow()
+    expect(() => validateConfig(config)).toThrow('unknown key "permissions"')
+  })
+
+  it('suggests closest key on unknown top-level typo', () => {
+    expect(() => validateConfig({ runse: {} })).toThrow('Did you mean "runes"')
   })
 
   it('throws error if local runes permissions block is flat (non-scoped)', () => {
@@ -242,13 +246,13 @@ describe('plugins as a boolean map', () => {
 })
 
 describe('validateConfig with fileNames', () => {
-  it('does not throw on a top-level permissions map regardless of file name', () => {
+  it('includes fileName on unknown top-level key error', () => {
     const config = {
       permissions: {
         "my-rune": { allow: ["fs.read:src/**"] }
       }
     }
-    expect(() => validateConfig(config, 'config.local.json')).not.toThrow()
+    expect(() => validateConfig(config, 'config.local.json')).toThrow('config.local.json: config has unknown key "permissions"')
   })
 
   it('still throws with correct filename for a malformed nested runes[key].permissions block', () => {

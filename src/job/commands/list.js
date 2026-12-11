@@ -4,9 +4,20 @@ function pad(str, len) {
   return String(str ?? '-').padEnd(len)
 }
 
-export async function handler({ projectDir }) {
+export async function handler({ projectDir, format = 'text' }) {
   await cleanJobs(projectDir)
   const jobs = await listJobs(projectDir)
+
+  if (format === 'json') {
+    process.stdout.write(JSON.stringify(jobs.map(r => ({
+      id: r.id,
+      runeKey: r.runeKey ?? null,
+      spawnedBy: r.spawnedBy ?? null,
+      status: isAlive(r.pid) ? 'alive' : 'dead',
+      startedAt: r.startedAt,
+    })), null, 2) + '\n')
+    return
+  }
 
   if (jobs.length === 0) {
     console.log('No background jobs.')

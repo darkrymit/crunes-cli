@@ -9,12 +9,17 @@ function applyPluginFilter(buckets, plugin) {
   return buckets.filter(b => pluginScopes.has(b.scope) && b.pluginId === plugin)
 }
 
-export async function handler({ projectDir, plugin }) {
+export async function handler({ projectDir, plugin, format = 'text' }) {
   const [local, global] = await Promise.all([
     listLocalCacheBuckets(projectDir),
     listCacheBuckets(),
   ])
   let buckets = applyPluginFilter([...local, ...global], plugin)
+
+  if (format === 'json') {
+    process.stdout.write(JSON.stringify(buckets, null, 2) + '\n')
+    return
+  }
 
   if (buckets.length === 0) {
     console.log('No cache buckets.')

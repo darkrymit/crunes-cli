@@ -3,6 +3,21 @@ import { join, resolve } from 'node:path'
 import { getStorePath } from '../store/index.js'
 import { isPathCommand } from '../shared/command.js'
 import { isInlineSchema, normaliseJsonSchema } from '../rune/native/schema.js'
+import { closestMatch } from '../cli/argv.js'
+
+const TOP_LEVEL_KEYS = ['format', 'runes', 'plugins', 'templates', 'marketplaces', '$schema']
+const RUNE_ENTRY_KEYS = ['run', 'args', 'repl', 'name', 'description', 'vars', 'plugin']
+const TEMPLATE_ENTRY_KEYS = ['path', 'plugin', 'name', 'description', 'permissions']
+
+function assertKnownKeys(obj, allowed, where, fileName) {
+  for (const k of Object.keys(obj)) {
+    if (!allowed.includes(k)) {
+      const suggestion = closestMatch(k, allowed)
+      const hint = suggestion ? ` Did you mean "${suggestion}"?` : ` Allowed: ${allowed.join(', ')}.`
+      throw new Error(`${fileName}: ${where} has unknown key "${k}".${hint}`)
+    }
+  }
+}
 
 function isObject(item) {
   return item && typeof item === 'object' && !Array.isArray(item)
@@ -153,6 +168,7 @@ function isPluginReference(runeKey, entry) {
  */
 function validateEntry(runeKey, entry, fileName, partial) {
   const at = `runes["${runeKey}"]`
+  assertKnownKeys(entry, RUNE_ENTRY_KEYS, at, fileName)
 
   if (isPluginReference(runeKey, entry)) {
     if (entry.plugin == null) {
@@ -235,6 +251,10 @@ export function validateMergedRunBlocks(config, label = 'config') {
 }
 
 export function validateConfig(config, fileName = 'config.json') {
+  if (isObject(config)) {
+    assertKnownKeys(config, TOP_LEVEL_KEYS, 'config', fileName)
+  }
+
   if (config.runes && typeof config.runes === 'object') {
     for (const [runeKey, entry] of Object.entries(config.runes)) {
       if (!isObject(entry)) continue
@@ -242,6 +262,12 @@ export function validateConfig(config, fileName = 'config.json') {
         throw new Error(`${fileName}: runes["${runeKey}"] uses unsupported legacy fields (path / permissions); declare a run block instead.`)
       }
       validateEntry(runeKey, entry, fileName, true)
+    }
+  }
+
+  if (config.templates && isObject(config.templates)) {
+    for (const [tplKey, entry] of Object.entries(config.templates)) {
+      if (isObject(entry)) assertKnownKeys(entry, TEMPLATE_ENTRY_KEYS, `templates["${tplKey}"]`, fileName)
     }
   }
 

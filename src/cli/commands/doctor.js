@@ -104,47 +104,54 @@ export function collectLayerWarnings({ global = {}, project = {} } = {}) {
   return warnings
 }
 
-export async function handler({ projectRoot = process.cwd() } = {}) {
+export async function handler({ format = 'text', projectRoot = process.cwd() } = {}) {
   let anyFailed = false
+  const checks = []
+  const warnings = []
+  const jsonMode = format === 'json'
+  const record = (ok, level, message) => {
+    checks.push({ ok, level, message })
+    if (!jsonMode) output[level](message)
+  }
 
   const major = parseInt(process.versions.node.split('.')[0], 10)
   if (major >= 22) {
-    output.success(`Node.js v${process.versions.node}`)
+    record(true, 'success', `Node.js v${process.versions.node}`)
   } else {
-    output.error(`Node.js v${process.versions.node} — requires >= 22`)
+    record(false, 'error', `Node.js v${process.versions.node} — requires >= 22`)
     anyFailed = true
   }
 
   const versionResult = spawnSync('crunes', ['--version'], { encoding: 'utf8', shell: true, windowsHide: true })
   if (versionResult.status === 0) {
-    output.success(`crunes ${versionResult.stdout.trim()} in PATH`)
+    record(true, 'success', `crunes ${versionResult.stdout.trim()} in PATH`)
   } else {
-    output.warn('crunes not found globally in PATH (you can still run it locally or via npx)')
+    record(true, 'warn', 'crunes not found globally in PATH (you can still run it locally or via npx)')
   }
 
   let config
   try {
     config = loadConfig(projectRoot)
   } catch (err) {
-    output.error(`Config: ${err.message}`)
+    record(false, 'error', `Config: ${err.message}`)
     anyFailed = true
   }
 
   if (config) {
     const runeCount = Object.keys(config.runes ?? {}).length
     if (config.format !== undefined && !KNOWN_FORMATS.has(String(config.format))) {
-      output.error(`Config format "${config.format}" not recognised by this CLI version`)
+      record(false, 'error', `Config format "${config.format}" not recognised by this CLI version`)
       anyFailed = true
     } else {
-      output.success(`Config valid — ${runeCount} rune${runeCount === 1 ? '' : 's'} registered`)
+      record(true, 'success', `Config valid — ${runeCount} rune${runeCount === 1 ? '' : 's'} registered`)
     }
     for (const { ok, message } of checkRunBlockRunes(config, projectRoot)) {
-      if (ok) output.success(message)
-      else { output.error(message); anyFailed = true }
+      if (ok) record(true, 'success', message)
+      else { record(false, 'error', message); anyFailed = true }
     }
     for (const { ok, message } of await checkPluginNativeTrust(config)) {
-      if (ok) output.success(message)
-      else { output.info(message) }
+      if (ok) record(true, 'success', message)
+      else record(true, 'info', message)
     }
   }
 
@@ -154,21 +161,26 @@ export async function handler({ projectRoot = process.cwd() } = {}) {
   try { globalRaw = readRawConfig(globalPath) } catch { /* reported by loadConfig above */ }
 
   if (process.env.CRUNES_NO_GLOBAL === '1') {
-    output.warn('Global config skipped (CRUNES_NO_GLOBAL=1)')
+    record(true, 'warn', 'Global config skipped (CRUNES_NO_GLOBAL=1)')
   } else if (globalRaw) {
-    output.success(`Global config found at ${globalPath}`)
+    record(true, 'success', `Global config found at ${globalPath}`)
   } else {
-    output.info(`No global config at ${globalPath}`)
+    record(true, 'info', `No global config at ${globalPath}`)
   }
 
   let projectRaw = null
   try { projectRaw = readRawConfig(getConfigPath({ configRoot: projectRoot })) } catch { /* ditto */ }
   if (!projectRaw) {
-    output.info('No project config — crunes runs rootless here, writing no local state')
+    record(true, 'info', 'No project config — crunes runs rootless here, writing no local state')
   }
 
   for (const warning of collectLayerWarnings({ global: globalRaw ?? {}, project: projectRaw ?? {} })) {
-    output.warn(warning)
+    warnings.push(warning)
+    if (!jsonMode) output.warn(warning)
+  }
+
+  if (jsonMode) {
+    process.stdout.write(JSON.stringify({ ok: !anyFailed, checks, warnings }, null, 2) + '\n')
   }
 
   if (anyFailed) {

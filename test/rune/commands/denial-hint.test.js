@@ -8,15 +8,15 @@ describe('permissionHint', () => {
     expect(permissionHint('TypeError: md.list is not a function', CTX)).toBeNull()
   })
 
-  it('names the config path for the denied grant', () => {
+  it('names the config allow command for the denied grant', () => {
     const out = permissionHint("'fs.read:package.json' is not permitted.", CTX)
-    expect(out).toContain('"runes": { "inventory": { "permissions": { "run": { "allow": ["fs.read:package.json"] } } } }')
+    expect(out).toContain("crunes config allow inventory 'fs.read:package.json'")
     expect(out).toContain('project config (/p/.crunes)')
   })
 
-  it('uses the lifecycle it was given', () => {
+  it('passes --repl when lifecycle is repl', () => {
     const out = permissionHint("'fs.read:x' is not permitted.", { ...CTX, lifecycle: 'repl' })
-    expect(out).toContain('"permissions": { "repl": { "allow": ["fs.read:x"] } }')
+    expect(out).toContain("crunes config allow inventory 'fs.read:x' --repl")
     expect(out).toContain('neither inherits from the other')
   })
 
@@ -28,7 +28,7 @@ describe('permissionHint', () => {
   it('warns that fs.glob grants are matched exactly', () => {
     const out = permissionHint("'fs.glob:./**/*.js' is not permitted.", CTX)
     expect(out).toContain('match the pattern string exactly')
-    expect(out).toContain('"allow": ["fs.glob:./**/*.js"]')
+    expect(out).toContain("crunes config allow inventory 'fs.glob:./**/*.js'")
   })
 
   it('does not offer a grant for an unscannable command', () => {
@@ -39,6 +39,6 @@ describe('permissionHint', () => {
 
   it('keeps a value containing a colon intact', () => {
     const out = permissionHint("'http.fetch:GET::**/q/health' is not permitted.", CTX)
-    expect(out).toContain('"allow": ["http.fetch:GET::**/q/health"]')
+    expect(out).toContain("crunes config allow inventory 'http.fetch:GET::**/q/health'")
   })
 })

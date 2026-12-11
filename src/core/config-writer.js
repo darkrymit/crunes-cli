@@ -4,8 +4,10 @@ import path from 'node:path'
 import { getStorePath } from '../store/index.js'
 import { coercePlugins } from './config.js'
 
-export function getConfigPath({ configRoot, global = false } = {}) {
-  if (global) return path.join(getStorePath(), 'config.json')
+export function getConfigPath({ configRoot, global = false, local = false, layer } = {}) {
+  const resolvedLayer = layer ?? (global ? 'global' : local ? 'local' : 'project')
+  if (resolvedLayer === 'global') return path.join(getStorePath(), 'config.json')
+  if (resolvedLayer === 'local') return path.join(configRoot, '.crunes', 'config.local.json')
   return path.join(configRoot, '.crunes', 'config.json')
 }
 

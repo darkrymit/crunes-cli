@@ -29,11 +29,12 @@ export function permissionHint(message, { key, lifecycle = 'run', configLayers }
 
   const [, capability, value] = m
   const token = `${capability}:${value}`
+  const replFlag = lifecycle === 'repl' ? ' --repl' : ''
   const lines = [
     '',
-    `  Add the grant to the rune's entry in the config that declares it:`,
+    `  Grant this permission with:`,
     '',
-    `    "runes": { "${key}": { "permissions": { "${lifecycle}": { "allow": ["${token}"] } } } }`,
+    `    crunes config allow ${key} '${token}'${replFlag}`,
     '',
     `  Looked in: ${configLayers}.`,
   ]

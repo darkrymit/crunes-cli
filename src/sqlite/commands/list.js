@@ -9,12 +9,17 @@ function applyPluginFilter(dbs, plugin) {
   return dbs.filter(d => pluginScopes.has(d.scope) && d.pluginId === plugin)
 }
 
-export async function handler({ projectDir, plugin }) {
+export async function handler({ projectDir, plugin, format = 'text' }) {
   const [local, global] = await Promise.all([
     listLocalSqliteDbs(projectDir),
     listSqliteDbs(),
   ])
   let dbs = applyPluginFilter([...local, ...global], plugin)
+
+  if (format === 'json') {
+    process.stdout.write(JSON.stringify(dbs, null, 2) + '\n')
+    return
+  }
 
   if (dbs.length === 0) { console.log('No SQLite databases.'); return }
 
