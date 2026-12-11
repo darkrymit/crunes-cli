@@ -3,11 +3,6 @@
     "release": {
       "name": "Release Automator",
       "description": "Bump package versions, update changelogs, synchronize lockfiles, compile bundles, and tag Git releases automatically.",
-      "batch": {
-        "allow": [
-          "info*"
-        ]
-      },
       "run": {
         "command": ".crunes/runes/release.rune.js",
         "permissions": {
@@ -39,11 +34,6 @@
     "m": {
       "name": "Module Structural Context",
       "description": "Live structural context (README and file tree) for modules.",
-      "batch": {
-        "allow": [
-          "*"
-        ]
-      },
       "run": {
         "command": ".crunes/runes/m.rune.js",
         "permissions": {
@@ -112,11 +102,6 @@
               "dot"
             ]
           }
-        ]
-      },
-      "batch": {
-        "allow": [
-          "*"
         ]
       }
     }
