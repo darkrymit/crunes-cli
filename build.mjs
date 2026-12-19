@@ -1,5 +1,5 @@
 import * as esbuild from 'esbuild'
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 
 const inputs = new Set()
@@ -74,7 +74,25 @@ for (const file of await readdir(API_DIR)) {
   if (CREATE_REQUIRE_LINE.test(source)) for (const [, spec] of source.matchAll(LAZY_REQUIRE)) lazyLibraries.add(spec)
 }
 
-for (const dir of ['dist/chunks', 'dist/vendor']) {
+// Database drivers load through `import()`, for the same reason.
+const DRIVERS = ['pg', 'mysql2/promise']
+for (const spec of DRIVERS) lazyLibraries.add(spec)
+
+// The same for the data behind `crunes docs`, and the drivers, in the one-file program.
+const loadApartPlugin = {
+  name: 'load-apart',
+  setup(build) {
+    build.onResolve({ filter: /\/generated\/[^/]+\.json$/ }, args => {
+      const file = args.path.split('/').at(-1)
+      mkdirSync('dist/docs-data', { recursive: true })
+      copyFileSync(`src/docs/generated/${file}`, `dist/docs-data/${file}`)
+      return { path: `./docs-data/${file}`, external: true }
+    })
+    build.onResolve({ filter: new RegExp(`^(${DRIVERS.join('|')})$`) }, args => ({ path: `#vendor/${vendorName(args.path)}`, external: true }))
+  },
+}
+
+for (const dir of ['dist/chunks', 'dist/vendor', 'dist/docs-data']) {
   try { rmSync(dir, { recursive: true, force: true }) } catch {}
 }
 
@@ -89,19 +107,22 @@ recordInputs(await esbuild.build({
   metafile: true,
 }))
 
+// One CommonJS file: esbuild then runs each module, and loads each Node module, on first use. As
+// ES modules split in chunks, finding some 40 files and preparing Node's http module took a third
+// of a small rune's time.
 recordInputs(await esbuild.build({
   entryPoints: ['src/cli/cli.js'],
   bundle: true,
   platform: 'node',
-  format: 'esm',
-  outdir: 'dist',
-  splitting: true,
-  chunkNames: 'chunks/[name]-[hash]',
-  external: ['isolated-vm', '@aws-sdk/client-s3', 'esbuild', 'comment-json', '@earendil-works/pi-tui'],
-  inject: ['./require-shim.js'],
-  plugins: [embedIsolateSourcesPlugin, vendorLazyRequiresPlugin],
+  format: 'cjs',
+  outfile: 'dist/crunes.cjs',
+  external: ['isolated-vm', 'esbuild', 'comment-json', '@earendil-works/pi-tui'],
+  define: { 'import.meta.url': '__fileUrl' },
+  banner: { js: 'const __fileUrl = require("node:url").pathToFileURL(__filename).href' },
+  plugins: [embedIsolateSourcesPlugin, vendorLazyRequiresPlugin, loadApartPlugin],
   metafile: true,
 }))
+copyFileSync('src/cli/launcher.js', 'dist/cli.js')
 
 recordInputs(await esbuild.build({
   entryPoints: {

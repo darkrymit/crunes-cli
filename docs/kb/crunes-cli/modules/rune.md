@@ -40,7 +40,7 @@ The expansion has one deliberate exception: a `./**` pattern does not emit its b
 
 ## Child processes, not in-process calls
 
-`rune.exec`, `rune.spawn` and `rune.job.start` always spawn a child with its own isolate and its own permission context. They never run in-process.
+A called rune always has its own isolate and its own permission context. `rune.exec` of a sandboxed rune runs it inside the same crunes, because starting another one took about ten times as long as a small rune itself; its result is exactly what `crunes run --format jsonl` would have given. Everything that needs standard streams of its own starts a child crunes: a script rune, `repl`, `stdin`, `rune.spawn` and `rune.job.start`. What is given up is the process boundary: a called rune that crashes Node itself takes its caller with it.
 
 Without `repl: true` the child is `crunes run <key>` and needs `rune.run:<key>`; with it the child is `crunes repl <key>` and needs `rune.repl:<key>`. The two are distinct grants because a session is a materially larger thing to hand out than a single call.
 

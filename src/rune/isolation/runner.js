@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn as spawnProcess } from 'node:child_process'
+import { Readable } from 'node:stream'
 import { createUtils } from '../api/index.js'
 import { getAutoPermits } from '../api/utils.js'
 import { createOsInfo } from '../api/os.js'
@@ -27,7 +28,7 @@ import { parseArgs } from '../api/args-parser.js'
 import { RuneSession } from '../api/rune.js'
 import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
 import { withTimeLimit, DEFAULT_BUSY_LIMIT_MS } from './time-limit.js'
-import { RuneTimeoutError } from '../../core/errors.js'
+import { RuneStoppedError, RuneTimeoutError } from '../../core/errors.js'
 
 const __isolationDir = path.dirname(fileURLToPath(import.meta.url))
 
@@ -104,6 +105,16 @@ export function resolveRuneExecCwd(projectDir, cwdOpt, checkPermission) {
   }
   if (checkPermission) checkPermission('fs.read', cwdOpt)
   return resolved
+}
+
+/** Whether rune.exec can run this rune inside this process instead of starting another crunes. */
+async function canRunHere(dir, runeKey) {
+  if (typeof runeKey !== 'string' || runeKey.startsWith('-')) return false
+  const [{ loadConfig }, { runsInSandbox }] = await Promise.all([import('../../core/config.js'), import('../resolver.js')])
+  let config
+  // An unreadable config is reported by the run itself.
+  try { config = loadConfig(dir) } catch { return true }
+  return runsInSandbox(config, runeKey, dir).catch(() => false)
 }
 
 async function injectUtils(isolate, context, utils, _runeCallback, vars, projectDir, checkPermission, sections, onEvent, runeContext, memoryMb) {
@@ -464,6 +475,13 @@ async function injectUtils(isolate, context, utils, _runeCallback, vars, project
       checkPermission('rune.run', runeKey)
     }
     const targetCwd = resolveRuneExecCwd(projectDir, opts?.cwd, checkPermission)
+    if (!repl && opts?.stdin == null && await canRunHere(targetCwd, runeKey)) {
+      const { runCaptured } = await import('../commands/run.js')
+      const controller = new AbortController()
+      const running = runCaptured({ key: runeKey, runeArgs: args ?? [], projectRoot: targetCwd, signal: controller.signal })
+      const untrack = utils.trackStop(() => { controller.abort(); return running.catch(() => {}) })
+      return running.finally(untrack)
+    }
     const cliPath = process.argv[1]
     const cliArgs = repl
       ? [cliPath, '--cwd', targetCwd, 'repl', '--format', 'jsonl', runeKey, ...(args ?? [])]
@@ -1505,6 +1523,8 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
   onEvent = null,
   instanceId = '1',
   runtime = null,
+  // Set when another rune called this one in the same process: { signal } stops it with its caller.
+  nested = null,
 } = {}) {
   const wrappedOnEvent = onEvent ? (event) => onEvent({ ...event, instanceId, rune: runeKey }) : null
   const augmented = {
@@ -1517,7 +1537,11 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
       .catch(() => {})
   }
   const checkPermission = makePermissionChecker(augmented, { dir: projectDir, pluginId, pluginDir })
-  const { utils, dispose } = createUtils(projectDir, checkPermission, pluginDir ?? null, augmented, vars, sections, pluginId, undefined, { allowStdin: lifecycle === 'run' })
+  const { utils, dispose } = createUtils(projectDir, checkPermission, pluginDir ?? null, augmented, vars, sections, pluginId, undefined, {
+    allowStdin: lifecycle === 'run',
+    // The caller's standard input is the caller's.
+    stdin: nested ? Readable.from([]) : undefined,
+  })
 
   if (isVerbose) console.error(`[crunes:debug] creating Isolate...`)
   const isolate = new ivm.Isolate({ memoryLimit: isolateMemoryMb })
@@ -1665,10 +1689,11 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
       isolate,
       runeKey,
       limitMs: isolateTimeoutMs,
-      busyMs: process.env.CRUNES_NO_TIMEOUT ? null : DEFAULT_BUSY_LIMIT_MS,
+      busyMs: nested || process.env.CRUNES_NO_TIMEOUT ? null : DEFAULT_BUSY_LIMIT_MS,
+      signal: nested?.signal,
     })
   } catch (err) {
-    timedOut = err instanceof RuneTimeoutError
+    timedOut = err instanceof RuneTimeoutError || err instanceof RuneStoppedError
     throw err
   } finally {
     try {
@@ -1706,6 +1731,8 @@ export async function runPluginRune(pluginDir, pluginCacheDir, runeKey, pluginJs
     runeKey,
     onEvent:          opts.onEvent ?? null,
     instanceId:       opts.instanceId ?? '1',
+    runtime:          opts.runtime ?? null,
+    nested:           opts.nested ?? null,
   })
 }
 
@@ -1986,7 +2013,7 @@ export async function getReplSchema(runeFile, effective, args, projectDir, {
 /**
  * Compute effective permissions and run a plugin rune. Convenience wrapper for core.js.
  */
-export async function executePluginRune({ pluginDir, pluginCacheDir, runeKey, pluginJson, projectPerms, projectVars = {}, args, projectDir, opts, runeCallback, sections, lifecycle = 'run', onEvent = null, instanceId = '1', runtime = null }) {
+export async function executePluginRune({ pluginDir, pluginCacheDir, runeKey, pluginJson, projectPerms, projectVars = {}, args, projectDir, opts, runeCallback, sections, lifecycle = 'run', onEvent = null, instanceId = '1', runtime = null, nested = null }) {
   const runePerms     = scopedPermissions(pluginJson.runes[runeKey]) ?? {}
   const at            = `runes["${runeKey}"]`
   const effectiveVars = expandVars(overlay(pluginJson.runes[runeKey]?.vars, projectVars, `${at}.vars`), { where: at })
@@ -2001,6 +2028,7 @@ export async function executePluginRune({ pluginDir, pluginCacheDir, runeKey, pl
     onEvent,
     instanceId,
     runtime,
+    nested,
   })
 }
 

@@ -35,15 +35,16 @@ export function createSectionUtils(patterns) {
   }
 }
 
-export function createUtils(dir, checkPermission = null, pluginDir = null, permissions = { allow: [], deny: [] }, vars = {}, requestedSections = null, pluginId = null, projectName = undefined, { allowStdin = true } = {}) {
+export function createUtils(dir, checkPermission = null, pluginDir = null, permissions = { allow: [], deny: [] }, vars = {}, requestedSections = null, pluginId = null, projectName = undefined, { allowStdin = true, stdin = undefined } = {}) {
   const fs     = createFsUtils(dir, checkPermission, pluginDir, pluginId)
   const sqlite = createSqliteUtils(dir, checkPermission, { pluginId, projectName })
   // Commands and runes this one waits for; a rune stopped by its time limit takes them with it.
   const children = new Set()
-  const trackChild = child => {
-    children.add(child)
-    child.on('close', () => children.delete(child))
+  const trackStop = stop => {
+    children.add(stop)
+    return () => children.delete(stop)
   }
+  const trackChild = child => child.on('close', trackStop(() => killProcessTree(child, 'SIGKILL')))
   let _ws
   let _db
   let _archive
@@ -83,13 +84,14 @@ export function createUtils(dir, checkPermission = null, pluginDir = null, permi
       return _db ??= createDbUtils(dir, checkPermission)
     },
     notify:  createNotifyUtils(checkPermission),
-    stdin:   createStdinUtils({ allowStdin }),
+    stdin:   createStdinUtils({ allowStdin, stream: stdin }),
     trackChild,
+    trackStop,
   }
   return {
     utils,
     dispose: async ({ killChildren = false } = {}) => {
-      const stopped = killChildren ? [...children].map(child => killProcessTree(child, 'SIGKILL')) : []
+      const stopped = killChildren ? [...children].map(stop => stop()) : []
       sqlite.dispose()
       if (_ws) _ws.dispose()
       utils.http.disposeServers()

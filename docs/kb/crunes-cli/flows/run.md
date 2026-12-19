@@ -91,6 +91,6 @@ A script rune run alone goes further: crunes captures nothing, and the script's 
 
 ## The JSONL format is also a wire protocol
 
-`--format jsonl` is not only for humans piping output. It is what `rune.exec` parses when one rune calls another as a child process, so the same render path serves interactive streaming and inter-rune communication.
+`--format jsonl` is not only for humans piping output. It is also what `rune.exec` returns when one rune calls another, whether that ran inside this process or as a child, so the same path serves interactive streaming and inter-rune communication.
 
-Child spawns receive `CRUNES_NO_TIMEOUT=1`, which lifts the 30-second limit on computing for the child; the parent's own limit still covers it. A `timeout` the child declares itself applies either way.
+A child process receives `CRUNES_NO_TIMEOUT=1`, and a rune called inside this process is marked `nested`. Either lifts the 30-second limit on computing for the child; the parent's own limit still covers it. A `timeout` the child declares itself applies either way.

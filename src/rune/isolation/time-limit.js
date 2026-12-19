@@ -1,4 +1,4 @@
-import { RuneTimeoutError } from '../../core/errors.js'
+import { RuneStoppedError, RuneTimeoutError } from '../../core/errors.js'
 
 /** Without a time limit of its own, a rune may keep the processor busy this long without a pause. */
 export const DEFAULT_BUSY_LIMIT_MS = 30_000
@@ -13,21 +13,27 @@ const BUSY_SHARE = 0.8
  * busyMs  — only computing without a pause counts, so a rune may wait as long as it needs but an
  *           endless loop still ends. V8's own timeout covers a loop only until the first `await`,
  *           which is why the isolate's processor time is watched here.
+ * signal  — stops the rune because the one that called it was stopped.
  *
  * The caller disposes the isolate afterwards; that is what stops code still running in it.
  */
-export async function withTimeLimit(work, { isolate, runeKey = null, limitMs = null, busyMs = null }) {
+export async function withTimeLimit(work, { isolate, runeKey = null, limitMs = null, busyMs = null, signal = null }) {
   const running = work()
-  if (limitMs == null && busyMs == null) return running
+  if (limitMs == null && busyMs == null && !signal) return running
   // Once the limit has won, the isolate is disposed under the work, which then rejects unheard.
   running.catch(() => {})
 
   let timer
+  let onAbort
   const passed = new Promise((_, reject) => {
+    onAbort = () => reject(new RuneStoppedError(runeKey))
+    if (signal?.aborted) onAbort()
+    signal?.addEventListener('abort', onAbort)
     if (limitMs != null) {
       timer = setTimeout(() => reject(new RuneTimeoutError(runeKey, limitMs)), limitMs)
       return
     }
+    if (busyMs == null) return
     let busyFor = 0
     let lastCpu = isolate.cpuTime
     let lastWall = performance.now()
@@ -46,5 +52,6 @@ export async function withTimeLimit(work, { isolate, runeKey = null, limitMs = n
     return await Promise.race([running, passed])
   } finally {
     clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
   }
 }

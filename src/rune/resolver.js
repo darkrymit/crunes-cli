@@ -6,7 +6,7 @@ import { computeEffectivePermissions } from './permissions/permissions.js'
 import { CircularRuneError } from '../core/errors.js'
 import { enabledPluginKeys, getRune, normaliseRune } from '../core/config.js'
 import { getLocalBase, getStorePath } from '../store/index.js'
-import { runRunBlock } from './native/run-block.js'
+import { describeRunBlock, runRunBlock } from './native/run-block.js'
 import { scopedPermissions, blockModule, blockOf } from '../core/rune-entry.js'
 import { overlay } from '../core/extend.js'
 import { expandVars } from '../core/placeholders.js'
@@ -107,8 +107,29 @@ async function runPluginMatch({ match, pluginJson, projectPerms, projectVars, ke
     onEvent: opts.onEvent ?? null,
     instanceId,
     runtime: opts.runtime ?? null,
+    nested: opts.nested ?? null,
   })
   return normaliseResult(result)
+}
+
+/**
+ * Whether a key names a sandboxed rune, which can run inside this process, and not a script or
+ * program, which needs standard streams of its own. An unknown key counts: running it reports it.
+ */
+export async function runsInSandbox(config, key, configDir) {
+  const ofPlugin = match => loadPluginJson(match.pluginDir).then(({ runes }) => !runes?.[match.runeKey] || !isNativeRune(runes[match.runeKey]))
+  const localOnly = key.startsWith('project:')
+  if (localOnly) key = key.slice(8)
+  const match = localOnly ? null : await resolvePluginRune(config, key)
+  if (match) return ofPlugin(match)
+  const entry = getRune(config, key)
+  if (entry?.plugin) {
+    const alias = await resolvePluginRune(config, entry.plugin)
+    return alias ? ofPlugin(alias) : true
+  }
+  if (entry) return describeRunBlock(entry, configDir).runtime === 'isolate'
+  const found = localOnly ? null : await resolveRuneFromPlugins(config, key)
+  return found ? ofPlugin(found) : true
 }
 
 export async function runRune(dir, config, key, args, opts = {}, _callStack = []) {

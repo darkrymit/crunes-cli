@@ -10,11 +10,20 @@ import { closestMatch } from '../../cli/argv.js'
 const VALID_FORMATS = new Set(['text', 'json', 'jsonl'])
 const RUN_FLAGS = ['--format', '-s', '--section', '--cwd', '--ccd', '-p', '--plain', '-y', '--yes', '--verbose']
 
-function emitError(format, { code, message, hint }) {
-  output.error(message)
-  if (hint) console.error(`hint: ${hint}`)
+/** Where a run writes and how it ends: this process, or for a rune another rune called, its result. */
+const PROCESS_IO = {
+  out: text => process.stdout.write(text),
+  err: text => process.stderr.write(text),
+  report: (level, message) => output[level](message),
+  exit: code => process.exit(code),
+  exitLater: code => { process.exitCode = code },
+}
+
+function emitError(io, format, { code, message, hint }) {
+  io.report('error', message)
+  if (hint) io.err(`hint: ${hint}\n`)
   if (format === 'json' || format === 'jsonl') {
-    process.stdout.write(JSON.stringify({
+    io.out(JSON.stringify({
       type: 'error',
       code,
       message,
@@ -71,9 +80,41 @@ export function parseRunArgs(argv) {
   return { key, sections, runeArgs, format }
 }
 
-function writeSection(section) {
+function writeSection(io, section) {
   const rendered = renderSection(section)
-  if (rendered) process.stdout.write(`${rendered}\n\n`)
+  if (rendered) io.out(`${rendered}\n\n`)
+}
+
+class CapturedExit extends Error {
+  constructor(code) { super(`exit ${code}`); this.code = code }
+}
+
+/**
+ * Run a sandboxed rune for another rune, inside this process. The result is what starting
+ * `crunes run --format jsonl` would have given: the same text, sections and exit status.
+ * `signal` stops it.
+ */
+export async function runCaptured({ key, runeArgs, projectRoot, signal }) {
+  let stdout = '', stderr = '', exitCode = 0
+  const sections = []
+  const io = {
+    out: text => {
+      stdout += text
+      const event = JSON.parse(text)
+      if (event.type === 'section') sections.push(event.section)
+    },
+    err: text => { stderr += text },
+    report: (level, message) => { stderr += `${level === 'error' ? '✗' : '⚠'} ${message}\n` },
+    exit: code => { throw new CapturedExit(code) },
+    exitLater: code => { exitCode = code },
+  }
+  try {
+    await handler({ key, runeArgs, projectRoot, format: 'jsonl', io, nested: { signal } })
+  } catch (err) {
+    if (!(err instanceof CapturedExit)) throw err
+    exitCode = err.code
+  }
+  return { sections, stdout, stderr, exitCode, ok: exitCode === 0 }
 }
 
 export async function handler({
@@ -83,34 +124,36 @@ export async function handler({
   format = process.env.CRUNES_FORMAT || 'text',
   projectRoot = process.cwd(),
   configRoot = projectRoot,
+  io = PROCESS_IO,
+  nested = null,
 } = {}) {
   if (!VALID_FORMATS.has(format)) {
-    emitError(format, {
+    emitError(io, format, {
       code: 'USAGE_ERROR',
       message: `Invalid format "${format}". Expected: text, json, jsonl.`,
     })
-    process.exit(2)
+    io.exit(2)
   }
 
   if (!key) {
-    emitError(format, {
+    emitError(io, format, {
       code: 'USAGE_ERROR',
       message: 'Missing required argument: <rune>',
       hint: 'crunes list',
     })
-    process.exit(2)
+    io.exit(2)
   }
 
   let config
   try {
     config = loadConfig(configRoot)
   } catch (err) {
-    emitError(format, {
+    emitError(io, format, {
       code: 'CONFIG_ERROR',
       message: `Config unreadable: ${err.message}`,
       hint: CONFIG_HINT,
     })
-    process.exit(1)
+    io.exit(1)
   }
 
   const direct = format === 'text'
@@ -127,7 +170,8 @@ export async function handler({
       instanceId: '1',
       direct,
       stdin: 'inherit',
-      runtime: { lifecycle: 'run', format, plain: isPlain(), isTTY: !!process.stdout.isTTY },
+      nested,
+      runtime: { lifecycle: 'run', format, plain: !nested && isPlain(), isTTY: !nested && !!process.stdout.isTTY },
       onEvent(event) {
         const { type, level, message, meta, section, rune } = event
         if (format === 'jsonl') {
@@ -135,7 +179,7 @@ export async function handler({
             if (sectionFilter && !isGlobMatch(section.name, sectionFilter)) return
             printedSections.add(section)
           }
-          process.stdout.write(JSON.stringify({
+          io.out(JSON.stringify({
             type,
             rune,
             ...(type === 'section' ? { instance: '1' } : {}),
@@ -150,13 +194,13 @@ export async function handler({
           if (format === 'json') {
             collectedSections.push(section)
           } else {
-            writeSection(section)
+            writeSection(io, section)
           }
         } else {
           const attrsStr = meta && Object.keys(meta).length > 0
             ? ' ' + Object.entries(meta).map(([k, v]) => `[${k}: ${v}]`).join(' ')
             : ''
-          process.stderr.write(`${message ?? ''}${attrsStr}\n`)
+          io.err(`${message ?? ''}${attrsStr}\n`)
         }
       },
     })
@@ -164,8 +208,8 @@ export async function handler({
     if (isVerbose) console.error(`[crunes:debug] Rune "${key}" completed with ${sections?.length ?? 0} sections`)
   } catch (err) {
     if (err instanceof RuneTimeoutError) {
-      emitError(format, { code: 'TIMEOUT', message: err.message })
-      process.exit(TIMEOUT_STATUS)
+      emitError(io, format, { code: 'TIMEOUT', message: err.message })
+      io.exit(TIMEOUT_STATUS)
     }
     const msg = isVerbose ? (err.stack || err.message) : err.message
     const hint = permissionHint(err.message, {
@@ -173,23 +217,23 @@ export async function handler({
       lifecycle: 'run',
       configLayers: describeConfigLayers(configRoot ?? projectRoot),
     })
-    emitError(format, {
+    emitError(io, format, {
       code: 'RUN_FAILED',
       message: `Rune "${key}" failed: \n${msg}${hint ?? ''}`,
     })
-    process.exit(1)
+    io.exit(1)
   }
 
-  if (sections?.directExitCode !== undefined) return process.exit(sections.directExitCode)
+  if (sections?.directExitCode !== undefined) return io.exit(sections.directExitCode)
 
   if (!sections) {
     const available = Object.keys(config.runes ?? {}).join(', ') || '(none)'
-    emitError(format, {
+    emitError(io, format, {
       code: 'UNKNOWN_RUNE',
       message: `Unknown key: "${key}". Available: ${available}. Looked in: ${describeConfigLayers(configRoot ?? projectRoot)}.`,
       hint: 'crunes list',
     })
-    process.exit(1)
+    io.exit(1)
   }
 
   const filtered = sectionFilter
@@ -200,7 +244,7 @@ export async function handler({
     const alreadyPrinted = Array.from(printedSections).some(p => p.name === sect.name)
     if (!alreadyPrinted) {
       if (format === 'jsonl') {
-        process.stdout.write(JSON.stringify({
+        io.out(JSON.stringify({
           type: 'section',
           rune: key,
           instance: '1',
@@ -209,7 +253,7 @@ export async function handler({
       } else if (format === 'json') {
         collectedSections.push(sect)
       } else {
-        writeSection(sect)
+        writeSection(io, sect)
       }
       printedSections.add(sect)
     }
@@ -217,12 +261,12 @@ export async function handler({
 
   if (sectionFilter && printedSections.size === 0 && sections.length > 0) {
     const available = sections.map(s => s.name).join(', ')
-    output.warn(`No sections matched "${sectionFilter.join(', ')}". Available: ${available}`)
+    io.report('warn', `No sections matched "${sectionFilter.join(', ')}". Available: ${available}`)
   }
 
   if (format === 'json') {
-    process.stdout.write(JSON.stringify({ rune: key, sections: collectedSections }, null, 2) + '\n')
+    io.out(JSON.stringify({ rune: key, sections: collectedSections }, null, 2) + '\n')
   }
 
-  if ([...sections, ...printedSections].some(s => s?.attrs?.error === 'usage')) process.exitCode = 2
+  if ([...sections, ...printedSections].some(s => s?.attrs?.error === 'usage')) io.exitLater(2)
 }

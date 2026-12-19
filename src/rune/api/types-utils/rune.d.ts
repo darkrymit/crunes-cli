@@ -90,8 +90,8 @@ declare namespace rune {
 
 
   /**
-   * Calls another rune as a subprocess and awaits completion.
-   * Hard process boundary — safe for cross-author/plugin rune composition.
+   * Calls another rune and awaits completion.
+   * It runs in a sandbox of its own with its own permissions, inside the same crunes; a script rune, `repl` or `stdin` starts another crunes.
    * Requires `rune.run:<key>` permission (or `rune.repl:<key>` when `repl: true`).
    * `*` matches any characters (e.g. `rune.run:myplugin:*`).
    *
