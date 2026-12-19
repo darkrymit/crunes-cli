@@ -91,11 +91,11 @@ export async function runTuiRepl({
   const baseAutocomplete = new CombinedAutocompleteProvider(slashCommands, process.cwd())
   if (session.complete) {
     editor.setAutocompleteProvider({
-      async getSuggestions(lines, cursorLine, cursorCol) {
+      async getSuggestions(lines, cursorLine, cursorCol, options) {
         const line = lines[cursorLine] ?? ''
         const before = line.slice(0, cursorCol)
         if (before.startsWith('/')) {
-          return baseAutocomplete.getSuggestions(lines, cursorLine, cursorCol)
+          return baseAutocomplete.getSuggestions(lines, cursorLine, cursorCol, options)
         }
         const tokens = before.length === 0 ? [''] : before.trimStart().split(/\s+/)
         if (before.length > 0 && before.endsWith(' ')) tokens.push('')
@@ -103,7 +103,7 @@ export async function runTuiRepl({
         try {
           const raw = await session.complete(tokens)
           const items = normalizeCompletionItems(raw)
-            .filter(item => item.name.startsWith(partial))
+            .filter(item => item.name.toLowerCase().startsWith(partial.toLowerCase()))
             .map(item => ({ value: item.name, label: item.name, description: item.description }))
           return items.length ? { items, prefix: partial } : null
         } catch {
