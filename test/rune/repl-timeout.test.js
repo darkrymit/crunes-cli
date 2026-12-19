@@ -1,0 +1,66 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { loadConfig } from '../../src/core/config.js'
+import { validatePluginJson } from '../../src/plugin/manifest.js'
+import { resolveRuneEntry } from '../../src/rune/resolver.js'
+
+const KEY = 'mp@p:shell'
+const manifest = repl => ({
+  format: '1', name: 'p', version: '1.0.0',
+  runes: { shell: { run: 'src/index.rune.js', repl: { command: 'src/index.rune.js', ...repl } } },
+})
+
+describe('repl.timeout', () => {
+  let dir, prevStore
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'crunes-repl-timeout-'))
+    prevStore = process.env.CRUNES_STORE
+    process.env.CRUNES_STORE = join(dir, 'store')
+    mkdirSync(join(dir, 'store'))
+    mkdirSync(join(dir, '.crunes'))
+    mkdirSync(join(dir, 'plugin', '.crunes-plugin'), { recursive: true })
+    writeFileSync(join(dir, 'store', 'plugins.json'), JSON.stringify({ format: '1', plugins: { 'mp@p': { path: join(dir, 'plugin') } } }))
+  })
+
+  afterEach(() => {
+    if (prevStore === undefined) delete process.env.CRUNES_STORE
+    else process.env.CRUNES_STORE = prevStore
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  async function timeoutOf(key, { plugin, runes = {} }) {
+    writeFileSync(join(dir, 'plugin', '.crunes-plugin', 'plugin.json'), JSON.stringify(manifest(plugin)))
+    writeFileSync(join(dir, '.crunes', 'config.json'), JSON.stringify({ runes, plugins: { 'mp@p': true } }))
+    return (await resolveRuneEntry(dir, loadConfig(dir), key)).timeout
+  }
+
+  it('comes from the plugin, by full or bare key', async () => {
+    expect(await timeoutOf(KEY, { plugin: { timeout: 30 } })).toBe(30)
+    expect(await timeoutOf('shell', { plugin: { timeout: 30 } })).toBe(30)
+    expect(await timeoutOf(KEY, { plugin: {} })).toBeUndefined()
+  })
+
+  it('is overridden by the project, by full or bare key', async () => {
+    const runes = { [KEY]: { repl: { timeout: 5 } } }
+    expect(await timeoutOf(KEY, { plugin: { timeout: 30 }, runes })).toBe(5)
+    expect(await timeoutOf('shell', { plugin: { timeout: 30 }, runes })).toBe(5)
+  })
+
+  it('comes from the entry of a project rune', async () => {
+    const runes = { mine: { run: 'm.rune.js', repl: { command: 'm.rune.js', timeout: 7 } } }
+    expect(await timeoutOf('mine', { plugin: {}, runes })).toBe(7)
+  })
+
+  it('must be a positive number of seconds, in a config and in a manifest', async () => {
+    await expect(timeoutOf(KEY, { plugin: {}, runes: { [KEY]: { repl: { timeout: '5' } } } })).rejects.toThrow(/repl\.timeout must be a number of seconds/)
+    await expect(timeoutOf('m', { plugin: {}, runes: { m: { run: 'm.rune.js', repl: { command: 'm.rune.js', timeout: 0 } } } })).rejects.toThrow(/repl\.timeout/)
+    expect(() => validatePluginJson(manifest({ timeout: -1 }))).toThrow(/repl\.timeout must be a number of seconds/)
+  })
+
+  it('run.timeout stays unavailable to a plugin override', async () => {
+    await expect(timeoutOf(KEY, { plugin: {}, runes: { [KEY]: { run: { timeout: 5 } } } })).rejects.toThrow(/unknown field "timeout"/)
+  })
+})

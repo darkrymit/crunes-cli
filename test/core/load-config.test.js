@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { loadConfig, ROOTLESS, LAYER } from '../../src/core/config.js'
+import { ensureProjectIdentity } from '../../src/project/index.js'
 
 let dir, store, prevStore, prevNoGlobal
 
@@ -122,5 +123,18 @@ describe('loadConfig — extending a list instead of rewriting it', () => {
     expect(() => loadConfig(dir)).toThrow(/config\.json: runes\["r"\]\.run\.permissions has both "allow" and "allow\+"/)
     writeProject(dir, rune({ allow: [] }, { 'l-': ['/(/'] }))
     expect(() => loadConfig(dir)).toThrow(/config\.json: runes\["r"\]\.vars/)
+  })
+})
+
+describe('loadConfig — the project name', () => {
+  it('accepts the top-level name that labels the project', async () => {
+    writeProject(dir, { name: 'my-app', runes: {} })
+    expect(loadConfig(dir).name).toBe('my-app')
+    expect((await ensureProjectIdentity(dir)).alias).toBe('my-app')
+  })
+
+  it('still refuses a top-level key nothing reads', () => {
+    writeProject(dir, { nmae: 'my-app', runes: {} })
+    expect(() => loadConfig(dir)).toThrow(/unknown key "nmae".*"name"/)
   })
 })

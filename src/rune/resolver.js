@@ -7,7 +7,7 @@ import { CircularRuneError } from '../core/errors.js'
 import { enabledPluginKeys, getRune, normaliseRune } from '../core/config.js'
 import { getLocalBase, getStorePath } from '../store/index.js'
 import { runRunBlock } from './native/run-block.js'
-import { scopedPermissions, blockModule } from '../core/rune-entry.js'
+import { scopedPermissions, blockModule, blockOf } from '../core/rune-entry.js'
 import { overlay } from '../core/extend.js'
 import { expandVars } from '../core/placeholders.js'
 
@@ -190,7 +190,8 @@ function normaliseResult(result) {
 }
 
 /**
- * Resolve a rune key to an entry object with a createReplSession() method.
+ * Resolve a rune key to an entry object with a createReplSession() method and the REPL's
+ * per-input `timeout` in seconds, if one is set.
  * Throws if the key cannot be resolved.
  */
 export async function resolveRuneEntry(projectDir, config, key, configDir = projectDir) {
@@ -209,6 +210,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
       vars
     )
     return {
+      timeout: blockOf(config.runes?.[`${pluginKey}:${runeKey}`], 'repl')?.timeout ?? blockOf(pluginJson.runes[runeKey], 'repl')?.timeout,
       async createReplSession(args, opts = {}) {
         const { getPluginRunePath, runRuneInRepl } = await import('./isolation/runner.js')
         const runeFile = getPluginRunePath(pluginDir, runeKey, pluginJson, 'repl')
@@ -238,6 +240,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
     const vars = expandVars(entry.vars, { where: `runes["${key}"]` })
     const effective = computeEffectivePermissions(scopedPermissions(entry) ?? {}, undefined, 'repl', vars)
     return {
+      timeout: blockOf(entry, 'repl').timeout,
       async createReplSession(args, opts = {}) {
         const { runRuneInRepl } = await import('./isolation/runner.js')
         return runRuneInRepl(runeFile, effective, args, projectDir, {
@@ -267,6 +270,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
       vars
     )
     return {
+      timeout: blockOf(config.runes?.[`${pluginKey}:${runeKey}`], 'repl')?.timeout ?? blockOf(pluginJson.runes[runeKey], 'repl')?.timeout,
       async createReplSession(args, opts = {}) {
         const { getPluginRunePath, runRuneInRepl } = await import('./isolation/runner.js')
         const runeFile = getPluginRunePath(pluginDir, runeKey, pluginJson, 'repl')

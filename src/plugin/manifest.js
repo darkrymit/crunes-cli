@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { isInlineSchema, normaliseJsonSchema } from '../rune/native/schema.js'
 import { assertPlaceholders, usesEnv } from '../core/placeholders.js'
+import { assertSeconds } from '../core/config.js'
 
 const PLUGIN_JSON_RELATIVE = '.crunes-plugin/plugin.json'
 
@@ -17,7 +18,7 @@ const ISOLATE_MODULE = /\.rune\.m?js$/i
 const ARGS_FILE = /\.(rune\.m?js|json)$/i
 const RUNE_BLOCK_KEYS = {
   run: ['command', 'argv', 'permissions', 'output', 'pass', 'timeout'],
-  repl: ['command', 'permissions'],
+  repl: ['command', 'permissions', 'timeout'],
 }
 
 export function validatePluginJson(json, pluginDir = null) {
@@ -40,6 +41,7 @@ export function validatePluginJson(json, pluginDir = null) {
       if (typeof block.command !== 'string' || block.command === '') throw new Error(`${at}: ${mode}.command must be a non-empty string`)
       const isolate = ISOLATE_MODULE.test(block.command)
       if (mode === 'repl' && !isolate) throw new Error(`${at}: repl.command must be a *.rune.js module in the plugin`)
+      if (mode === 'repl') assertSeconds(block.timeout, `${at}: repl.timeout`)
       const perms = block.permissions
       if (perms != null && !isolate) {
         throw new Error(`${at}: ${mode}.permissions — "${block.command}" runs natively with full access, so grants would not apply to it`)

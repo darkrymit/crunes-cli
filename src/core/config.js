@@ -7,7 +7,7 @@ import { closestMatch } from '../cli/argv.js'
 import { assertOperators, fold, settle } from './extend.js'
 import { assertPlaceholders } from './placeholders.js'
 
-const TOP_LEVEL_KEYS = ['format', 'runes', 'plugins', 'templates', 'marketplaces', '$schema']
+const TOP_LEVEL_KEYS = ['format', 'name', 'runes', 'plugins', 'templates', 'marketplaces', '$schema']
 const RUNE_ENTRY_KEYS = ['run', 'args', 'repl', 'name', 'description', 'vars', 'plugin']
 const TEMPLATE_ENTRY_KEYS = ['path', 'plugin', 'name', 'description', 'permissions']
 
@@ -168,6 +168,13 @@ function validateBlockShape(where, block, allowedKeys, fileName) {
   return block
 }
 
+/** An optional duration setting: absent, or a positive number of seconds. */
+export function assertSeconds(value, at) {
+  if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value) && value > 0)) {
+    throw new Error(`${at} must be a number of seconds greater than 0`)
+  }
+}
+
 /** A plugin alias (`plugin`) or an override keyed `marketplace@plugin:rune`: it grants, it names no handler. */
 function isPluginReference(runeKey, entry) {
   const runCommand = typeof entry.run === 'string' ? entry.run : entry.run?.command
@@ -199,8 +206,9 @@ function validateEntry(runeKey, entry, fileName, partial) {
     }
     for (const name of ['run', 'repl']) {
       if (entry[name] == null) continue
-      const b = validateBlockShape(`${at}.${name}`, entry[name], ['command', 'permissions'], fileName)
-      if (b.command !== undefined) throw new Error(`${fileName}: ${at}.${name} — a plugin rune's handler comes from the plugin; this entry may only grant permissions`)
+      const b = validateBlockShape(`${at}.${name}`, entry[name], name === 'repl' ? REPL_BLOCK_KEYS : ['command', 'permissions'], fileName)
+      if (b.command !== undefined) throw new Error(`${fileName}: ${at}.${name} — a plugin rune's handler comes from the plugin; this entry may only grant permissions and set vars or repl.timeout`)
+      if (name === 'repl') assertSeconds(b.timeout, `${fileName}: ${at}.repl.timeout`)
     }
     if (entry.args != null) throw new Error(`${fileName}: ${at}.args — a plugin rune's schema comes from the plugin`)
     return
@@ -225,9 +233,7 @@ function validateEntry(runeKey, entry, fileName, partial) {
     if (runIsIsolate) throw new Error(`${fileName}: ${at}.run.output — an isolate module returns sections itself; output applies to native handlers`)
   }
 
-  if (run?.timeout !== undefined && !(typeof run.timeout === 'number' && Number.isFinite(run.timeout) && run.timeout > 0)) {
-    throw new Error(`${fileName}: ${at}.run.timeout must be a number of seconds greater than 0`)
-  }
+  assertSeconds(run?.timeout, `${fileName}: ${at}.run.timeout`)
   if (run?.pass !== undefined) {
     if (run.pass !== 'raw' && run.pass !== 'mapped') throw new Error(`${fileName}: ${at}.run.pass must be "raw" or "mapped"`)
     if (runIsIsolate) throw new Error(`${fileName}: ${at}.run.pass — an isolate module receives parsed arguments itself; pass applies to native handlers`)
@@ -258,6 +264,7 @@ function validateEntry(runeKey, entry, fileName, partial) {
     if (repl.command !== undefined && !ISOLATE_MODULE.test(repl.command)) {
       throw new Error(`${fileName}: ${at}.repl.command must be a *.rune.js module — a REPL runs in the isolate`)
     }
+    assertSeconds(repl.timeout, `${fileName}: ${at}.repl.timeout`)
   }
 }
 

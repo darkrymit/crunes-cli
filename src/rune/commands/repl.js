@@ -144,7 +144,7 @@ export async function handler({
 
   const instanceId = '1'
   const jsonlMode = format === 'jsonl'
-  const inputTimeoutMs = (config.runes?.[key]?.repl?.timeout ?? 0) * 1000
+  const inputTimeoutMs = (runeEntry.timeout ?? 0) * 1000
   let activeId = null
   let customSectionWriter = null
 
