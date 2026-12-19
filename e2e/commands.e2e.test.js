@@ -1,0 +1,133 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { makeProject, runeEntry, runePath } from './helpers.js'
+
+let project
+afterEach(() => project?.cleanup())
+
+const GREET = `import { rune } from '@utils'
+console.error('code read')
+export async function args(b) { return b.option('--name <name>', 'Who to greet', 'you') }
+export async function run(args) {
+  return rune.guard(args) ?? 'Hello ' + args.name
+}`
+const greeter = () => makeProject({
+  '.crunes/config.json': { runes: { greet: runeEntry('greet') } },
+  [runePath('greet')]: GREET,
+})
+
+describe('run', () => {
+  it('exits 2 for an option the rune does not have, and says so', () => {
+    project = greeter()
+    const wrong = project.run(['run', 'greet', '--nmae', 'Ada'])
+    expect(wrong.code, wrong.report).toBe(2)
+    expect(wrong.stdout).toContain('[Unknown option]** --nmae')
+    expect(project.run(['run', '--format', 'json', 'greet', '--nmae', 'Ada']).code).toBe(2)
+
+    const right = project.run(['run', 'greet', '--name', 'Ada'])
+    expect(right.code, right.report).toBe(0)
+    expect(right.stdout).toContain('Hello Ada')
+  })
+
+  it("reads a new rune's code once, and its help works on that first run", () => {
+    project = greeter()
+    const first = project.run(['run', 'greet', '--help'])
+    expect(first.code, first.report).toBe(0)
+    expect(first.stdout).toContain('--name <name>')
+    expect(first.stderr.match(/code read/g)).toHaveLength(1)
+  })
+
+  it('points at the broken config file instead of suggesting a new one', () => {
+    project = makeProject({ '.crunes/config.json': '{ "runes": { }' })
+    const result = project.run(['run', 'greet'])
+    expect(result.code, result.report).toBe(1)
+    expect(result.stderr).toContain('config.json is invalid JSON')
+    expect(result.stderr).toContain('crunes doctor')
+    expect(result.stderr).not.toContain('crunes init')
+  })
+})
+
+describe('list', () => {
+  it('prints an empty JSON list when there are no runes', () => {
+    project = makeProject({ '.crunes/config.json': { runes: {} } })
+    const result = project.run(['list', '--format', 'json'])
+    expect(result.code, result.report).toBe(0)
+    expect(JSON.parse(result.stdout)).toEqual([])
+  })
+})
+
+describe('bench', () => {
+  it('measures a rune as a user starts it', () => {
+    project = greeter()
+    const result = project.run(['bench', '--runs', '2', '--format', 'json', 'greet'])
+    expect(result.code, result.report).toBe(0)
+    const report = JSON.parse(result.stdout)
+    expect(report).toMatchObject({ rune: 'greet', runs: 2 })
+    // Starting Node alone takes longer than this; timing only the rune's own code took less.
+    expect(report.averageMs).toBeGreaterThan(40)
+  })
+
+  it('fails for an unknown rune, a failing rune and a wrong option', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { broken: runeEntry('broken') } },
+      [runePath('broken')]: 'export async function run() { throw new Error("no luck") }',
+    })
+    const unknown = project.run(['bench', 'nosuch'])
+    expect(unknown.code, unknown.report).toBe(1)
+    expect(unknown.stderr).toContain('Unknown key: "nosuch"')
+    expect(unknown.stdout).not.toContain('fast')
+
+    const broken = project.run(['bench', 'broken'])
+    expect(broken.code, broken.report).toBe(1)
+    expect(broken.stderr).toContain('no luck')
+
+    expect(project.run(['bench', '--bogus', 'broken']).code).toBe(2)
+    expect(project.run(['bench']).code).toBe(2)
+  })
+})
+
+describe('config allow', () => {
+  it('adds a very wide or misspelled permission, and warns about it', () => {
+    project = greeter()
+    const allowed = () => JSON.parse(readFileSync(path.join(project.dir, '.crunes/config.json'), 'utf8')).runes.greet.run.permissions.allow
+
+    const wide = project.run(['config', 'allow', 'greet', 'shell.run:*'])
+    expect(wide.code, wide.report).toBe(0)
+    expect(wide.stderr).toContain('lets this rune run any command on this computer')
+
+    const misspelled = project.run(['config', 'allow', 'greet', 'fs.raed:src/**'])
+    expect(misspelled.code, misspelled.report).toBe(0)
+    expect(misspelled.stderr).toContain('Did you mean "fs.read"?')
+
+    const narrow = project.run(['config', 'allow', 'greet', 'fs.read:src/**'])
+    expect(narrow.stderr).toBe('')
+    expect(allowed()).toEqual(['shell.run:*', 'fs.raed:src/**', 'fs.read:src/**'])
+  })
+})
+
+describe('template apply', () => {
+  it('replaces an existing rune only when told to', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { mine: { ...runeEntry('mine'), name: 'Mine' } }, templates: { fresh: { path: '.crunes/templates/fresh' } } },
+      [runePath('mine')]: 'export async function run() { return "my own work" }',
+      '.crunes/templates/fresh/src/index.rune.js': 'export async function run() { return "from the template" }',
+    })
+    const refused = project.run(['template', 'apply', 'fresh', '--as', 'mine'])
+    expect(refused.code, refused.report).toBe(1)
+    expect(refused.stderr).toContain('Already there')
+    expect(project.run(['run', 'mine']).stdout).toContain('my own work')
+
+    const replaced = project.run(['-y', 'template', 'apply', 'fresh', '--as', 'mine'])
+    expect(replaced.code, replaced.report).toBe(0)
+    expect(project.run(['run', 'mine']).stdout).toContain('from the template')
+  })
+})
+
+describe('doctor', () => {
+  it('prints no warning from Node itself', () => {
+    project = greeter()
+    const result = project.run(['doctor'])
+    expect(result.stderr).not.toMatch(/DEP\d+|DeprecationWarning/)
+  })
+})

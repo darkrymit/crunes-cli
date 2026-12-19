@@ -3,6 +3,7 @@ declare namespace http {
   /**
    * Makes an HTTP request. Requires `http.fetch:<METHOD>::<url>` permission. In the URL, `*` matches within a path segment and `**` matches across segments (e.g. `http.fetch:GET::https://api.example.com/**`).
    * Aligns with the Web Fetch API. Also available as the global `fetch()`.
+   * Fails when the server has not started to answer after 30 seconds; a download that has started continues. To set your own limit, pass `signal: AbortSignal.timeout(ms)`.
    * @param input Request URL string or Request object
    * @param init Request options
    */

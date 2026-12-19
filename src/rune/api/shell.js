@@ -10,12 +10,16 @@ const ANSI_RE = /\x1b\[[0-9;]*m/g
  * Kill a child and its descendants. On Windows a shell sits between us and the
  * real program, so proc.kill() would terminate only the shell and orphan the
  * grandchild.
+ *
+ * Returns a promise for when that is done. Await it before exiting: on Windows the kill is a
+ * process of its own, which ends unfinished when this one does.
  */
-export function killProcessTree(proc, signal) {
+export async function killProcessTree(proc, signal) {
   if (!proc || proc.pid === undefined) return
   if (process.platform === 'win32') {
     try {
-      spawn('taskkill', ['/pid', String(proc.pid), '/t', '/f'], { windowsHide: true })
+      const kill = spawn('taskkill', ['/pid', String(proc.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true })
+      await new Promise(resolve => { kill.on('error', resolve); kill.on('close', resolve) })
       return
     } catch {
       proc.kill()
@@ -148,7 +152,7 @@ export class ShellSession {
   }
 }
 
-export function createShellUtils(dir, checkPermission) {
+export function createShellUtils(dir, checkPermission, { trackChild = () => {} } = {}) {
   const activeSessions = new Set()
 
   async function exec(cmd, { throw: shouldThrow = true, trim = true, timeout = 30000, env, stdin, binary = false, shell: shellMode } = {}) {
@@ -163,6 +167,8 @@ export function createShellUtils(dir, checkPermission) {
         windowsHide: true,
         env: env ? { ...process.env, ...env } : process.env,
       })
+
+      trackChild(proc)
 
       let stdoutParts = []
       let stdout = ''

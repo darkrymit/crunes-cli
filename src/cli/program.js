@@ -221,7 +221,7 @@ export function buildProgram() {
 
   program
     .command('bench [args...]')
-    .description('Time rune execution and report fast, ok, or slow.')
+    .description('Time a rune as you would run it, start-up included: fast, ok, or slow.')
     .addHelpText('after',
       '\nImportant: Global flags (e.g. --cwd) MUST appear before the "bench" command.\n\n' +
       'Syntax:\n' +
@@ -230,19 +230,13 @@ export function buildProgram() {
       '  --runs <n>           number of runs (default: 1)\n' +
       '  --warmup             warmup run before timing\n' +
       '  -s, --section s1,s2  filter output sections\n' +
-      '  --format text|jsonl  output format (default: text)'
+      '  --format text|json   output format (default: text)'
     )
     .allowUnknownOption()
     .passThroughOptions()
     .action(async (args, _opts, _command) => {
       const { handler, parseBenchArgs } = await import('../rune/commands/benchmark.js')
-      const parsed = parseBenchArgs(args)
-      if (!parsed.segments[0]?.key) {
-        const { output } = await import('../shared/output.js')
-        output.error('Missing required argument: <rune>')
-        process.exit(1)
-      }
-      await handler({ ...parsed, plain: !!program.opts().plain, projectRoot: projectRoot(), configRoot: configRoot() })
+      await handler({ ...parseBenchArgs(args), plain: !!program.opts().plain, projectRoot: projectRoot(), configRoot: configRoot() })
     })
 
   program

@@ -26,8 +26,24 @@ import { expandVars } from '../../core/placeholders.js'
 import { parseArgs } from '../api/args-parser.js'
 import { RuneSession } from '../api/rune.js'
 import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
+import { withTimeLimit, DEFAULT_BUSY_LIMIT_MS } from './time-limit.js'
+import { RuneTimeoutError } from '../../core/errors.js'
 
 const __isolationDir = path.dirname(fileURLToPath(import.meta.url))
+
+/** How long a rune's own cleanup may take once it has been stopped, or a REPL input abandoned. */
+const CLEANUP_GRACE_MS = 1_000
+/** How long crunes may take to stop the commands such a rune was waiting for. */
+const STOP_GRACE_MS = 3_000
+
+/** Resolves when `work` settles, or after `ms` if that comes first; null waits for the work. */
+async function settledWithin(work, ms) {
+  const settled = Promise.resolve(work).catch(() => {})
+  if (ms == null) return settled
+  let timer
+  await Promise.race([settled, new Promise(resolve => { timer = setTimeout(resolve, ms) })])
+  clearTimeout(timer)
+}
 
 const DYNAMIC_IMPORT_RE = /\bimport\s*\(/
 
@@ -470,6 +486,7 @@ async function injectUtils(isolate, context, utils, _runeCallback, vars, project
     } else {
       child.stdin.end()
     }
+    utils.trackChild(child)
     let stdout = '', stderr = ''
     child.stdout.on('data', chunk => { stdout += chunk })
     child.stderr.on('data', chunk => { stderr += chunk })
@@ -909,6 +926,13 @@ async function injectUtils(isolate, context, utils, _runeCallback, vars, project
     streams.delete(id)
   }))
 
+  // The host's own signal for one held inside the isolate, or null when the request has none.
+  const signalFrom = async (signalListenerRef) => {
+    if (!signalListenerRef) return null
+    const ctrl = new AbortController()
+    await signalListenerRef.apply(undefined, [new ivm.Reference(() => ctrl.abort())], { arguments: { reference: true } })
+    return ctrl.signal
+  }
   setGlobal('$__utils_http_fetch', new ivm.Reference(async (urlRef, optsRef, onChunk, onEnd, onError, signalListenerRef) => {
     const url  = urlRef.copySync()
     const opts = optsRef.copySync()
@@ -935,12 +959,7 @@ async function injectUtils(isolate, context, utils, _runeCallback, vars, project
     } else if (body && typeof body === 'object' && body.type === 'Buffer') {
       body = new Uint8Array(body.data)
     }
-    let signal = null
-    if (signalListenerRef) {
-      const ctrl = new AbortController()
-      signal = ctrl.signal
-      await signalListenerRef.apply(undefined, [new ivm.Reference(() => ctrl.abort())], { arguments: { reference: true } })
-    }
+    const signal = await signalFrom(signalListenerRef)
     try {
       const res = await utils.http.fetch(url, { ...opts, headers, body, signal })
       const headerPairs = typeof res.headers?.entries === 'function'
@@ -960,7 +979,7 @@ async function injectUtils(isolate, context, utils, _runeCallback, vars, project
       await onError.apply(undefined, [err.message], { arguments: { copy: true }, result: { promise: true } })
     }
   }))
-  setGlobal('$__utils_http_body_reader', new ivm.Reference(async (urlRef, optsRef, pullChunk, onChunk, onEnd, onError) => {
+  setGlobal('$__utils_http_body_reader', new ivm.Reference(async (urlRef, optsRef, pullChunk, onChunk, onEnd, onError, signalListenerRef) => {
     const url = typeof urlRef === 'object' && urlRef.copySync ? urlRef.copySync() : urlRef
     const opts = typeof optsRef === 'object' && optsRef.copySync ? optsRef.copySync() : optsRef
     const { Readable } = await import('node:stream')
@@ -974,6 +993,7 @@ async function injectUtils(isolate, context, utils, _runeCallback, vars, project
             done = true
             this.push(null)
           } else {
+            this.emit('progress')
             this.push(Buffer.from(new Uint8Array(ab)))
           }
         } catch (err) {
@@ -982,7 +1002,8 @@ async function injectUtils(isolate, context, utils, _runeCallback, vars, project
       }
     })
     try {
-      const res = await utils.http.fetch(url, { ...opts, duplex: 'half', body: nodeReadable })
+      const signal = await signalFrom(signalListenerRef)
+      const res = await utils.http.fetch(url, { ...opts, duplex: 'half', body: nodeReadable, signal })
       const headerPairs = typeof res.headers?.entries === 'function'
         ? [...res.headers.entries()]
         : Object.entries(res.headers ?? {})
@@ -1467,7 +1488,7 @@ async function injectConsole(isolate, context, onEvent) {
  * @param {string}   projectDir       - project root (cwd for the rune)
  * @param {string}   [nodeModulesDir] - node_modules path for import resolution (plugin only)
  * @param {number}   [isolateMemoryMb]
- * @param {number}   [isolateTimeoutMs]
+ * @param {number}   [isolateTimeoutMs] - everything the rune does counts; without it only an endless loop is stopped
  */
 export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
   nodeModulesDir = null,
@@ -1475,7 +1496,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
   pluginDir = null,
   runeCallback = null,
   isolateMemoryMb = 128,
-  isolateTimeoutMs = process.env.CRUNES_NO_TIMEOUT ? undefined : 30_000,
+  isolateTimeoutMs = null,
   sections = null,
   vars = {},
   lifecycle = 'run',
@@ -1505,7 +1526,8 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
   // run() awaits one. This handle keeps the process alive for exactly the lifecycle call.
   const keepAlive = setInterval(() => {}, 2 ** 30)
   let context
-  try {
+  let timedOut = false
+  const execute = async () => {
     if (isVerbose) console.error(`[crunes:debug] creating Context...`)
     context = await isolate.createContext()
 
@@ -1517,10 +1539,10 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
 
     if (isVerbose) console.error(`[crunes:debug] injecting utils and console...`)
     let runeContext = { key: runeKey, lifecycle, argsSchema: null, commandsSchema: null, runtime }
+    let cachedSchema
     if (lifecycle === 'run') {
-      try {
-        runeContext.argsSchema = await getArgsSchema(runeFile, effective, projectDir, { vars, nodeModulesDir, pluginDeps, pluginDir, pluginId, runeKey })
-      } catch { /* schema unavailable, help renders empty */ }
+      if (runeKey !== null) cachedSchema = await readSchemaCache(runeKey, 'args', runeFile, vars, projectDir)
+      runeContext.argsSchema = cachedSchema ?? null
     }
     const [utilsMod, , , runeSrc] = await Promise.all([
       injectUtils(isolate, context, utils, runeCallback, vars, projectDir, checkPermission, sections, wrappedOnEvent, runeContext, isolateMemoryMb),
@@ -1550,7 +1572,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     await runeMod.instantiate(context, resolve)
     
     if (isVerbose) console.error(`[crunes:debug] evaluating Module...`)
-    await runeMod.evaluate(isolateTimeoutMs !== undefined ? { timeout: isolateTimeoutMs } : {})
+    await runeMod.evaluate()
 
     // Builtin proxy modules have now been evaluated — remove the host require bridge.
     if (isVerbose) console.error(`[crunes:debug] cleaning up $__hostRequire...`)
@@ -1558,8 +1580,9 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     // Extract args schema from rune if it exports args(), then parse on host.
     // use(args) always receives a parsed args object; args._ holds data positionals (command tokens stripped), args.$raw holds the original array.
     let parsedArgs
+    let schema = null
     if (await context.eval('typeof __crunes_args !== "undefined"')) {
-      const schema = await context.evalClosure(
+      schema = await context.evalClosure(
         `return (async () => {
           const b = (() => {
             const opts = [], pos = [], exs = [], cmds = []
@@ -1601,11 +1624,13 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
           return (res && typeof res.build === 'function') ? res.build() : res
         })()`,
         [],
-        isolateTimeoutMs !== undefined ? { timeout: isolateTimeoutMs, result: { promise: true, copy: true } } : { result: { promise: true, copy: true } }
+        { result: { promise: true, copy: true } }
       )
-      parsedArgs = parseArgs(args, schema)
-    } else {
-      parsedArgs = parseArgs(args, null)
+    }
+    parsedArgs = parseArgs(args, schema)
+    if (cachedSchema === undefined) {
+      await context.evalClosure('globalThis.__crunes_setSchemas({ args: $0 })', [JSON.stringify(schema ?? null)])
+      if (runeKey !== null) await writeSchemaCache(runeKey, 'args', runeFile, vars, schema ?? null, projectDir).catch(() => {})
     }
 
     if (!await runeMod.namespace.get(lifecycle, { reference: true })) {
@@ -1621,22 +1646,37 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
         return await __crunes_target($0);
       })()`,
       [parsedArgs],
-      { arguments: { copy: true }, result: { promise: true, copy: true }, timeout: isolateTimeoutMs }
+      { arguments: { copy: true }, result: { promise: true, copy: true } }
     )
 
     if (isVerbose) console.error(`[crunes:debug] parsing isolate result...`)
     return result
+  }
+  const runDisposeHook = async () => {
+    if (!await context.eval('typeof __crunes_dispose !== "undefined"')) return
+    await context.evalClosure(
+      `return (async () => { await __crunes_dispose() })()`,
+      [],
+      { result: { promise: true, copy: true } }
+    )
+  }
+  try {
+    return await withTimeLimit(execute, {
+      isolate,
+      runeKey,
+      limitMs: isolateTimeoutMs,
+      busyMs: process.env.CRUNES_NO_TIMEOUT ? null : DEFAULT_BUSY_LIMIT_MS,
+    })
+  } catch (err) {
+    timedOut = err instanceof RuneTimeoutError
+    throw err
   } finally {
     try {
       if (isVerbose) console.error(`[crunes:debug] disposing Isolate...`)
-      if (await context.eval('typeof __crunes_dispose !== "undefined"').catch(() => false)) {
-        await context.evalClosure(
-          `return (async () => { await __crunes_dispose() })()`,
-          [],
-          { result: { promise: true, copy: true } }
-        ).catch(() => {})
-      }
-      await dispose()
+      await settledWithin(context && runDisposeHook(), timedOut ? CLEANUP_GRACE_MS : isolateTimeoutMs)
+      const disposed = dispose({ killChildren: timedOut })
+      if (timedOut) await settledWithin(disposed, STOP_GRACE_MS)
+      else await disposed
       isolate.dispose()
     } finally {
       clearInterval(keepAlive)
@@ -1998,6 +2038,22 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
   const { utils, dispose: disposeUtils } = createUtils(projectDir, checkPermission, pluginDir ?? null, augmented, vars, null, pluginId, undefined, { allowStdin: false })
 
   const isolate = new ivm.Isolate({ memoryLimit: isolateMemoryMb })
+  try {
+    return await bootRepl({
+      isolate, utils, disposeUtils, checkPermission, wrappedOnEvent,
+      runeFile, effective, args, projectDir, nodeModulesDir, pluginDeps, pluginDir, isolateMemoryMb, vars, runeKey, runtime,
+    })
+  } catch (err) {
+    await disposeUtils({ killChildren: true }).catch(() => {})
+    if (!isolate.isDisposed) isolate.dispose()
+    throw err
+  }
+}
+
+async function bootRepl({
+  isolate, utils, disposeUtils, checkPermission, wrappedOnEvent,
+  runeFile, effective, args, projectDir, nodeModulesDir, pluginDeps, pluginDir, isolateMemoryMb, vars, runeKey, runtime,
+}) {
   const context = await isolate.createContext()
 
   await context.global.set('$__hostRequire', new ivm.Reference((spec) => {
@@ -2006,11 +2062,16 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
   }))
 
   let runeContext = { key: runeKey, lifecycle: 'repl', argsSchema: null, commandsSchema: null, runtime }
-  try {
-    const { argsSchema, commandsSchema } = await getReplSchema(runeFile, effective, [], projectDir, { vars, nodeModulesDir, pluginDeps, pluginDir, runeKey })
-    runeContext.argsSchema = argsSchema ?? null
-    runeContext.commandsSchema = commandsSchema ?? null
-  } catch { /* schema unavailable, help renders empty */ }
+  const readCached = type => runeKey === null ? undefined : readSchemaCache(runeKey, type, runeFile, vars, projectDir)
+  const cachedArgs = await readCached('argsRepl')
+  const cachedCommands = await readCached('commandsRepl')
+  runeContext.argsSchema = cachedArgs ?? null
+  runeContext.commandsSchema = cachedCommands ?? null
+  // On a rune's first session nothing is cached: help learns each schema as it is read below.
+  const learnSchema = async (type, name, schema) => {
+    await context.evalClosure('globalThis.__crunes_setSchemas({ [$0]: $1 })', [name, JSON.stringify(schema ?? null)])
+    if (runeKey !== null) await writeSchemaCache(runeKey, type, runeFile, vars, schema ?? null, projectDir).catch(() => {})
+  }
 
   const utilsMod = await injectUtils(isolate, context, utils, null, vars, projectDir, checkPermission, null, wrappedOnEvent, runeContext, isolateMemoryMb)
   await injectConsole(isolate, context, wrappedOnEvent)
@@ -2048,15 +2109,13 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
   const hasRunRepl   = await context.eval('typeof __crunes_repl !== "undefined"')
   const hasInputRepl = await context.eval('typeof __crunes_inputRepl !== "undefined"')
   if (!hasRunRepl && !hasInputRepl) {
-    await disposeUtils()
-    isolate.dispose()
     throw new Error(`Rune "${runeFile}" must export repl() or inputRepl() (or both).`)
   }
 
   // Parse argsRepl schema if exported, else no schema
-  let parsedArgs
+  let argsSchema = null
   if (await context.eval('typeof __crunes_argsRepl !== "undefined"')) {
-    const schema = await context.evalClosure(
+    argsSchema = await context.evalClosure(
       `return (async () => {
         const b = (() => {
           const opts = [], pos = [], exs = [], cmds = []
@@ -2096,10 +2155,9 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
       [],
       { timeout: 30_000, result: { promise: true, copy: true } }
     )
-    parsedArgs = parseArgs(args, schema)
-  } else {
-    parsedArgs = parseArgs(args, null)
   }
+  const parsedArgs = parseArgs(args, argsSchema)
+  if (cachedArgs === undefined) await learnSchema('argsRepl', 'args', argsSchema)
 
   // Call repl(args) once as session initializer — captures initial prompt
   let initialPrompt = null
@@ -2110,17 +2168,6 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
       { arguments: { copy: true }, result: { promise: true, copy: true } }
     )
     if (typeof initResult === 'string') initialPrompt = initResult
-  }
-
-  // Call bannerRepl(args) once after repl — captures banner text
-  let banner = null
-  if (await context.eval('typeof __crunes_bannerRepl !== "undefined"')) {
-    const bannerResult = await context.evalClosure(
-      `return (async () => { return await __crunes_bannerRepl($0) })()`,
-      [parsedArgs],
-      { arguments: { copy: true }, result: { promise: true, copy: true } }
-    )
-    if (typeof bannerResult === 'string') banner = bannerResult
   }
 
   // Extract commandsRepl schema (same inline builder pattern as argsRepl)
@@ -2167,35 +2214,53 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
       { timeout: 30_000, result: { promise: true, copy: true } }
     )
   }
+  if (cachedCommands === undefined) await learnSchema('commandsRepl', 'commands', commandsSchema)
+
+  // Call bannerRepl(args) once after repl — captures banner text
+  let banner = null
+  if (await context.eval('typeof __crunes_bannerRepl !== "undefined"')) {
+    const bannerResult = await context.evalClosure(
+      `return (async () => { return await __crunes_bannerRepl($0) })()`,
+      [parsedArgs],
+      { arguments: { copy: true }, result: { promise: true, copy: true } }
+    )
+    if (typeof bannerResult === 'string') banner = bannerResult
+  }
 
   const hasComplete = await context.eval('typeof __crunes_completeInputRepl !== "undefined"')
 
+  /** Inputs that were cancelled or timed out while the rune was still working on them. */
+  const unfinished = new Set()
+
   async function step(input, { signal } = {}) {
-    await context.eval('globalThis.__crunes_createStepSignal()')
+    // Ending the session tells the rune, but does not wait long for one that is stuck.
+    if (!signal && unfinished.size > 0) signal = AbortSignal.timeout(CLEANUP_GRACE_MS)
     const onAbort = () => {
       context.eval('globalThis.__crunes_abortStep?.()').catch(() => {})
     }
     if (signal?.aborted) onAbort()
     signal?.addEventListener('abort', onAbort, { once: true })
     try {
+      // One call: a rune stuck in a loop would hold back a separate one, with nothing to cut it short.
       const evalPromise = context.evalClosure(
-        `return (async () => { return await __crunes_inputRepl($0, globalThis.__crunes_stepSignal) })()`,
+        `globalThis.__crunes_createStepSignal()
+        return (async () => { return await __crunes_inputRepl($0, globalThis.__crunes_stepSignal) })()`,
         [input],
         { arguments: { copy: true }, result: { promise: true, copy: true } }
       )
       if (!signal) return await evalPromise
+      unfinished.add(evalPromise)
+      const settled = () => unfinished.delete(evalPromise)
+      evalPromise.then(settled, settled)
       const abortPromise = new Promise((_, reject) => {
-        if (signal.aborted) {
+        const giveUp = () => {
+          if (signal.reason?.name === 'TimeoutError') { reject(signal.reason); return }
           const err = new Error('Cancelled')
           err.name = 'AbortError'
           reject(err)
-          return
         }
-        signal.addEventListener('abort', () => {
-          const err = new Error('Cancelled')
-          err.name = 'AbortError'
-          reject(err)
-        }, { once: true })
+        if (signal.aborted) { giveUp(); return }
+        signal.addEventListener('abort', giveUp, { once: true })
       })
       return await Promise.race([evalPromise, abortPromise])
     } finally {
@@ -2214,16 +2279,20 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
   const hasDisposeRepl = await context.eval('typeof __crunes_disposeRepl !== "undefined"')
 
   async function dispose() {
+    // A rune still busy with an input that was given up on would hold its own cleanup back.
+    const abandoned = unfinished.size > 0
     if (hasDisposeRepl) {
-      await context.evalClosure(
+      await settledWithin(context.evalClosure(
         `return (async () => { await __crunes_disposeRepl() })()`,
         [],
         { result: { promise: true, copy: true } }
-      ).catch(() => {})
+      ), abandoned ? CLEANUP_GRACE_MS : null)
     }
-    await disposeUtils()
+    const disposed = disposeUtils({ killChildren: abandoned })
+    if (abandoned) await settledWithin(disposed, STOP_GRACE_MS)
+    else await disposed
     isolate.dispose()
   }
 
-  return { initialPrompt, banner, commandsSchema, step, complete: hasComplete ? complete : null, dispose }
+  return { initialPrompt, banner, commandsSchema, step, hasUnfinishedInput: () => unfinished.size > 0, complete: hasComplete ? complete : null, dispose }
 }

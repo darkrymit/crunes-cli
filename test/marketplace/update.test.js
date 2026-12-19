@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { handler as updateHandler } from '../../src/marketplace/commands/update.js'
 import { addMarketplace, updateMarketplace, removeMarketplace, fetchMarketplaceViaGit } from '../../src/marketplace/marketplace.js'
 import { execFileSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 
 let store, localMkt
 
@@ -29,6 +30,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 describe('marketplace update', () => {
@@ -79,6 +81,10 @@ describe('marketplace update', () => {
     expect(parsed.name).toBe('priv-mkt')
 
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 404 })
+    // Git looks for GitHub in an empty folder, so the missing repository is found missing without the network.
+    vi.stubEnv('GIT_CONFIG_COUNT', '1')
+    vi.stubEnv('GIT_CONFIG_KEY_0', `url.${pathToFileURL(store).href}/.insteadOf`)
+    vi.stubEnv('GIT_CONFIG_VALUE_0', 'https://github.com/')
     await expect(addMarketplace('nonexistent-owner-xyz/nonexistent-repo-xyz')).rejects.toThrow(/HTTP 404/)
   })
 })

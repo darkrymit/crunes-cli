@@ -14,6 +14,18 @@ describe('permissionHint', () => {
     expect(out).toContain('project config (/p/.crunes)')
   })
 
+  it('offers a blocked file or everything in its folder', () => {
+    const out = permissionHint("'fs.read:src/api/users.js' is not permitted.", CTX)
+    expect(out).toContain("crunes config allow inventory 'fs.read:src/api/users.js'")
+    expect(out).toContain("crunes config allow inventory 'fs.read:src/api/**'")
+  })
+
+  it('does not offer a folder that is the whole project, a disk, or above the project', () => {
+    for (const file of ['package.json', './package.json', '../notes.txt', '~/notes.txt', 'C:/notes.txt', '/notes.txt', '@plugin/data.json']) {
+      expect(permissionHint(`'fs.read:${file}' is not permitted.`, CTX)).not.toContain('/**')
+    }
+  })
+
   it('passes --repl when lifecycle is repl', () => {
     const out = permissionHint("'fs.read:x' is not permitted.", { ...CTX, lifecycle: 'repl' })
     expect(out).toContain("crunes config allow inventory 'fs.read:x' --repl")

@@ -1,7 +1,7 @@
 import * as md from './md.js'
 import * as treeUtils from './tree.js'
 import { createFsUtils } from './fs.js'
-import { createShellUtils } from './shell.js'
+import { createShellUtils, killProcessTree } from './shell.js'
 import { createJsonUtils } from './json.js'
 import { createYamlUtils } from './yaml.js'
 import { createXmlUtils } from './xml.js'
@@ -38,6 +38,12 @@ export function createSectionUtils(patterns) {
 export function createUtils(dir, checkPermission = null, pluginDir = null, permissions = { allow: [], deny: [] }, vars = {}, requestedSections = null, pluginId = null, projectName = undefined, { allowStdin = true } = {}) {
   const fs     = createFsUtils(dir, checkPermission, pluginDir, pluginId)
   const sqlite = createSqliteUtils(dir, checkPermission, { pluginId, projectName })
+  // Commands and runes this one waits for; a rune stopped by its time limit takes them with it.
+  const children = new Set()
+  const trackChild = child => {
+    children.add(child)
+    child.on('close', () => children.delete(child))
+  }
   let _ws
   let _db
   let _archive
@@ -50,7 +56,7 @@ export function createUtils(dir, checkPermission = null, pluginDir = null, permi
     tree: treeUtils,
     section: createSectionUtils(requestedSections),
     fs,
-    shell:   createShellUtils(dir, checkPermission),
+    shell:   createShellUtils(dir, checkPermission, { trackChild }),
     json:    createJsonUtils(dir, fs),
     get yaml() {
       return _yaml ??= createYamlUtils(dir, fs)
@@ -78,15 +84,18 @@ export function createUtils(dir, checkPermission = null, pluginDir = null, permi
     },
     notify:  createNotifyUtils(checkPermission),
     stdin:   createStdinUtils({ allowStdin }),
+    trackChild,
   }
   return {
     utils,
-    dispose: async () => {
+    dispose: async ({ killChildren = false } = {}) => {
+      const stopped = killChildren ? [...children].map(child => killProcessTree(child, 'SIGKILL')) : []
       sqlite.dispose()
       if (_ws) _ws.dispose()
       utils.http.disposeServers()
       if (_db) await _db.dispose()
       utils.shell.dispose()
+      await Promise.all(stopped)
     }
   }
 }

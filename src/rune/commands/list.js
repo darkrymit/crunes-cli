@@ -1,5 +1,5 @@
 import Table from 'cli-table3';
-import { loadConfig, LAYER, ROOTLESS } from '../../core/config.js'
+import { loadConfig, CONFIG_HINT, LAYER, ROOTLESS } from '../../core/config.js'
 import { enumerateRunes } from '../enumerate.js'
 import { output } from '../../shared/output.js';
 
@@ -32,17 +32,17 @@ export async function handler({
     ({ rows: entries, rootless } = await collectListRows({ projectRoot, configRoot, global }));
   } catch (err) {
     output.error(`Config unreadable: ${err.message}`);
-    output.info('Run `crunes init` to create a config file.');
+    output.info(CONFIG_HINT);
     process.exit(1);
-  }
-
-  if (entries.length === 0) {
-    process.stdout.write('No runes configured. Run `crunes create <key>` to add one.\n');
-    return;
   }
 
   if (format === 'json') {
     process.stdout.write(JSON.stringify(entries, null, 2) + '\n');
+    return;
+  }
+
+  if (entries.length === 0) {
+    process.stdout.write('No runes configured. Run `crunes create <key>` to add one.\n');
     return;
   }
 

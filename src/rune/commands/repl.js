@@ -1,6 +1,6 @@
 import readline from 'node:readline'
 import { isGlobMatch } from '../../shared/match.js'
-import { loadConfig } from '../../core/config.js'
+import { loadConfig, CONFIG_HINT } from '../../core/config.js'
 import { renderSection } from '../../shared/render.js'
 import { output, isVerbose, isPlain } from '../../shared/output.js'
 import { parseArgs } from '../api/args-parser.js'
@@ -24,6 +24,17 @@ export const BUILTIN_SLASH_COMMANDS = [
   { name: 'clear', description: 'Clear the screen' },
   { name: 'exit',  description: 'End the session' },
 ]
+
+/** Give up on an input after `ms`, saying that this is why. Returns a function that calls it off. */
+export function limitInput(controller, ms) {
+  if (!(ms > 0)) return () => {}
+  const timer = setTimeout(() => {
+    const err = new Error(`Input timed out after ${ms / 1000}s`)
+    err.name = 'TimeoutError'
+    controller.abort(err)
+  }, ms)
+  return () => clearTimeout(timer)
+}
 
 const VALID_INPUT_TYPES = new Set(['line', 'interrupt', 'eof', 'command'])
 
@@ -129,7 +140,7 @@ export async function handler({
     config = loadConfig(configRoot)
   } catch (err) {
     output.error(`Config unreadable: ${err.message}`)
-    output.info('Run `crunes init` to create a config file.')
+    output.info(CONFIG_HINT)
     process.exit(1)
   }
 
@@ -205,18 +216,36 @@ export async function handler({
     return lines.join('\n')
   }
 
+  // An input that was given up on may still be waiting on a command or a request, which would
+  // keep crunes open long after the session has ended.
+  let abandoned = false
+  let closing = null
+  const closeSession = () => closing ??= (async () => {
+    abandoned = session.hasUnfinishedInput?.() ?? false
+    await session.dispose().catch(() => {})
+  })()
+  const leave = async () => {
+    await closeSession()
+    if (!abandoned) return
+    await new Promise(resolve => process.stdout.write('', resolve))
+    process.exit(process.exitCode ?? 0)
+  }
+
   // Interactive TTY front end (pi-tui) — never loaded when piped or in jsonl mode.
   if (process.stdin.isTTY && !jsonlMode && !process.env.CRUNES_STDIN_LOG) {
     const { runTuiRepl } = await import('./repl-tui.js')
     await runTuiRepl({
       key,
       session,
+      closeSession,
+      inputTimeoutMs,
       sectionFilter,
       configRoot,
       isVerbose,
       buildHelpText,
       setSectionWriter: (fn) => { customSectionWriter = fn },
     })
+    await leave()
     return
   }
 
@@ -254,7 +283,7 @@ export async function handler({
       process.stderr.write(message + '\n')
     }
     rl?.close()
-    await session.dispose().catch(() => {})
+    await closeSession()
     eofResolve()
   }
 
@@ -268,10 +297,7 @@ export async function handler({
     activeId = id
     const controller = new AbortController()
     activeController = controller
-    let timer = null
-    if (inputTimeoutMs > 0) {
-      timer = setTimeout(() => controller.abort(new Error(`Input timed out after ${inputTimeoutMs / 1000}s`)), inputTimeoutMs)
-    }
+    const clearLimit = limitInput(controller, inputTimeoutMs)
 
     let result
     try {
@@ -286,7 +312,7 @@ export async function handler({
           rune: key,
           instance: instanceId,
           ...(id != null ? { id } : {}),
-          code: err?.name === 'AbortError' ? 'INTERRUPTED' : 'STEP_ERROR',
+          code: { AbortError: 'INTERRUPTED', TimeoutError: 'TIMEOUT' }[err?.name] ?? 'STEP_ERROR',
           message: msg,
         }) + '\n')
       } else {
@@ -298,7 +324,7 @@ export async function handler({
       if (fatal) await endSession('Fatal isolate error', 'fatal')
       return
     } finally {
-      if (timer) clearTimeout(timer)
+      clearLimit()
       if (activeController === controller) activeController = null
       activeId = null
     }
@@ -385,6 +411,7 @@ export async function handler({
     eofPromise.then(() => { tail.stop(); clearInterval(keepAlive) })
     await eofPromise
     await queue
+    await leave()
     return
   }
 
@@ -407,4 +434,5 @@ export async function handler({
 
   await eofPromise
   await queue
+  await leave()
 }

@@ -57,7 +57,7 @@ flowchart TD
     new_isolate --> create_context[create context<br/>inject host require bridge<br/>inject plugin root if a plugin rune]
     create_context --> inject_utils[inject every utils namespace as references]
     inject_utils --> compile[compile the rune module]
-    compile --> evaluate[evaluate under the eval timeout]
+    compile --> evaluate[evaluate the module, once]
     evaluate --> args_export{args export?}
     args_export -->|yes| parse_schema[call the builder, parse args against the schema]
     args_export -->|no| raw_positionals[collect positionals as strings]
@@ -68,6 +68,8 @@ flowchart TD
 ```
 
 Permissions are computed **before** the isolate exists, and the checker is bound into the utils object as it is built. There is no moment at which a capability is reachable without its check, because the unchecked function is never placed on the bridge.
+
+**The time limit surrounds all of it.** With `run.timeout` set, everything counts, waiting included; when it passes, the isolate is disposed, the commands and child runes it was waiting for are stopped, and the exit status is 124. Without one, a rune may wait for as long as it needs, and only computing for 30 seconds without a pause is stopped. V8's own timeout is not used: it ends with the first `await`, so a loop after one would never be stopped.
 
 The isolate is disposed immediately after. Nothing is pooled or reused, so no state can leak between invocations — see [the isolate boundary](/patterns/sandbox-isolation.md).
 
@@ -91,4 +93,4 @@ A script rune run alone goes further: crunes captures nothing, and the script's 
 
 `--format jsonl` is not only for humans piping output. It is what `rune.exec` parses when one rune calls another as a child process, so the same render path serves interactive streaming and inter-rune communication.
 
-Child spawns receive `CRUNES_NO_TIMEOUT=1`, so a slow child does not consume the parent's evaluation budget and cascade into a timeout that names the wrong rune.
+Child spawns receive `CRUNES_NO_TIMEOUT=1`, which lifts the 30-second limit on computing for the child; the parent's own limit still covers it. A `timeout` the child declares itself applies either way.

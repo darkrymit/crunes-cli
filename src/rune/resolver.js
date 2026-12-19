@@ -98,9 +98,10 @@ async function runPluginMatch({ match, pluginJson, projectPerms, projectVars, ke
     return result?.directExitCode !== undefined ? result : normaliseResult(result)
   }
   const { executePluginRune } = await import('./isolation/runner.js')
+  const timeout = blockOf(rune, 'run')?.timeout
   const result = await executePluginRune({
     pluginDir, pluginCacheDir, runeKey, pluginJson, projectPerms, projectVars, args,
-    projectDir: dir, opts: config, runeCallback,
+    projectDir: dir, opts: timeout == null ? {} : { isolateTimeoutMs: timeout * 1000 }, runeCallback,
     sections: opts.sections ?? null,
     lifecycle: 'run',
     onEvent: opts.onEvent ?? null,

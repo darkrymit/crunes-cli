@@ -38,6 +38,36 @@ describe('createHttpUtils', () => {
     await expect(fetch('https://example.com')).rejects.toThrow(FetchError)
   })
 
+  describe('a server that does not answer', () => {
+    const never = (_url, { signal }) => new Promise((_res, rej) => {
+      signal.addEventListener('abort', () => rej(new Error('aborted')))
+    })
+
+    it('is given up on, with a message that shows how to wait longer', async () => {
+      globalThis.fetch.mockImplementation(never)
+      const { fetch } = createHttpUtils(null, { answerLimitMs: 50 })
+      await expect(fetch('https://example.com/path?key=secret')).rejects.toThrow(/^No answer from example\.com after 0\.05s\. .*AbortSignal\.timeout/)
+    })
+
+    it('is waited for as long as the caller\'s own signal allows', async () => {
+      globalThis.fetch.mockImplementation(never)
+      const { fetch } = createHttpUtils(null, { answerLimitMs: 50 })
+      const started = Date.now()
+      await expect(fetch('https://example.com', { signal: AbortSignal.timeout(300) })).rejects.toThrow('aborted')
+      expect(Date.now() - started).toBeGreaterThan(250)
+    })
+  })
+
+  it('a download that has started may take longer than the limit', async () => {
+    vi.unstubAllGlobals()
+    const server = createServer((_req, res) => { res.write('first '); setTimeout(() => res.end('second'), 1500) })
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    const { fetch } = createHttpUtils(null, { answerLimitMs: 1000 })
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/`)
+    expect(await res.text()).toBe('first second')
+    server.close()
+  })
+
   it('throws FetchError when signal is already aborted', async () => {
     const ctrl = new AbortController()
     ctrl.abort()

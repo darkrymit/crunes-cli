@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { build } from 'esbuild'
 import ivm from 'isolated-vm'
 import { DENY_BUILTINS } from './builtins.js'
 import { isGlobMatch } from '../../shared/match.js'
@@ -28,6 +27,7 @@ export function resolvePackageEntry(pkgJson, pkgDir) {
 }
 
 export async function bundleNpmPackage(absEntryPath) {
+  const { build } = await import('esbuild')
   const result = await build({
     entryPoints: [absEntryPath],
     bundle: true,

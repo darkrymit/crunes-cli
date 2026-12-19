@@ -57,6 +57,16 @@ async function fetchLatest() {
   }
 }
 
+/** Whether `latest` comes after `current`; a release comes after its own pre-releases. */
+export function isNewer(latest, current) {
+  const parse = v => { const [core, pre] = v.split(/-(.*)/s); return { numbers: core.split('.').map(Number), pre } }
+  const [a, b] = [parse(latest), parse(current)]
+  for (let i = 0; i < 3; i++) {
+    if (a.numbers[i] !== b.numbers[i]) return a.numbers[i] > b.numbers[i]
+  }
+  return !a.pre && Boolean(b.pre)
+}
+
 /**
  * Returns the latest version string if a newer one is available, otherwise null.
  * Uses cache; falls back to network if stale. Never throws.
@@ -65,7 +75,7 @@ async function checkForUpdate() {
   const cached = await readCache()
   const latest = cached ?? await fetchLatest()
   if (!latest) return null
-  return latest !== PKG_VERSION ? latest : null
+  return isNewer(latest, PKG_VERSION) ? latest : null
 }
 
 export async function handler({ check = true, plain = false } = {}) {

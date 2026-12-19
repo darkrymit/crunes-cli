@@ -1,8 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { constants } from 'node:os'
+import { RuneTimeoutError, TIMEOUT_STATUS } from '../../core/errors.js'
 
-/** Exit status for a script stopped by its timeout — the convention of timeout(1). */
-export const TIMEOUT_STATUS = 124
 /** How long a timed-out script has to exit after SIGTERM before it is killed. */
 const KILL_GRACE_MS = 5_000
 
@@ -117,9 +116,9 @@ export function spawnNative({ key, file, argv, env, cwd, direct, stdin = 'inheri
       detach()
       if (onLine && pending) onLine(pending.replace(/\r$/, ''))
       if (timedOut) {
-        const message = `Rune "${key}" timed out after ${timeoutMs / 1000}s and was stopped.`
-        if (!direct) { reject(new Error(message)); return }
-        process.stderr.write(`[crunes] ${message}\n`)
+        const timeout = new RuneTimeoutError(key, timeoutMs)
+        if (!direct) { reject(timeout); return }
+        process.stderr.write(`[crunes] ${timeout.message}\n`)
         resolve({ exitCode: TIMEOUT_STATUS })
         return
       }

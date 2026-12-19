@@ -10,6 +10,8 @@ resource: build.mjs
 
 `npm run build` produces a single `dist/cli.js` containing all of `src/`. It is gitignored, never committed, and rebuilt by CI on a tag before publish.
 
+One thing sits beside it. The large libraries that few runes use (archives, YAML, CSV, XML, WebSocket, file watching) are each built into a file under `dist/vendor/`, read on first use: with all of them in the sandbox's own file, every run paid for reading them. `package.json` finds those files through its `#vendor/*` import. Node's compile cache was tried on top and left out: it made `run` no faster.
+
 The only dynamic `import()` left at runtime is in the Commander action handlers, which are lazy so that startup does not pay for every command's module graph — see [lazy command handlers](/modules/cli.md).
 
 ## Runes are not bundled
@@ -23,6 +25,8 @@ The useful consequence is that **editing a rune requires no rebuild**, and editi
 Startup time is the constraint. A CLI an agent calls repeatedly in a loop pays its module-resolution cost on every call, and resolving a tree of hundreds of files through Node's resolver is measurably worse than reading one. Bundling also removes any chance of a partially-installed dependency tree producing a half-working CLI.
 
 ## What it costs
+
+**The bundled libraries are invisible to npm.** They are devDependencies, so `npm audit --omit=dev` never mentions them although users run them. The build records what it bundled, and `npm run audit:bundled` checks that list.
 
 **Stack traces point into the bundle.** A runtime error names a line in `dist/cli.js` rather than in `src/`, so debugging from a user's report means mapping back by hand.
 

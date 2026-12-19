@@ -2,7 +2,23 @@ import { describe, it, expect } from 'vitest';
 import { createShellUtils } from '../../../src/rune/api/shell.js';
 import { runRuneInIsolate } from '../../../src/rune/isolation/runner.js';
 import path from 'node:path';
-import fs from 'node:fs/promises';
+import fs, { mkdtemp, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+describe('shell.exec — timeout', () => {
+  it('stops what the command started, not only the shell', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'crunes-shell-timeout-'))
+    await writeFile(join(dir, 'late.mjs'), "import fs from 'node:fs'\nfs.writeFileSync('started.txt', '')\nsetTimeout(() => fs.writeFileSync('late.txt', ''), 5000)")
+    const { exec } = createShellUtils(dir, null)
+    const started = Date.now()
+    await expect(exec('node late.mjs', { timeout: 1500 })).rejects.toThrow('timed out after 1500ms')
+    expect(existsSync(join(dir, 'started.txt'))).toBe(true)
+    await new Promise(resolve => setTimeout(resolve, started + 6500 - Date.now()))
+    expect(existsSync(join(dir, 'late.txt'))).toBe(false)
+  }, 15_000)
+})
 
 describe('shell utils', () => {
   it('runs a simple command', async () => {

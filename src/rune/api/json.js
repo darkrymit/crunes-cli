@@ -4,7 +4,11 @@ import { JSONPath } from 'jsonpath-plus'
 import JSON5 from 'json5'
 
 const _require = createRequire(import.meta.url)
-const commentJson = _require('comment-json/src/index.js')
+let _commentJson
+function getCommentJson() {
+  if (!_commentJson) _commentJson = _require('comment-json/src/index.js')
+  return _commentJson
+}
 
 class JsonParseError extends Error {
   constructor(message, filePath) {
@@ -53,7 +57,7 @@ const symInlineLast    = k => Symbol.for(`after:${k}`)
 export function parseJsonc(text, displayPath) {
   let parsed
   try {
-    parsed = commentJson.parse(text)
+    parsed = getCommentJson().parse(text)
   } catch (err) {
     throw new JsonParseError(`Failed to parse ${displayPath}:\n  ${err.message}`, displayPath)
   }
@@ -80,11 +84,11 @@ export function parseJsonc(text, displayPath) {
 
 export function stringifyJsonc(data, spaces) {
   if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-    const out = commentJson.stringify(data, null, spaces)
+    const out = getCommentJson().stringify(data, null, spaces)
     return out.endsWith('\n') ? out : out + '\n'
   }
 
-  const obj = commentJson.parse('{}')
+  const obj = getCommentJson().parse('{}')
   const head = data['#head']
   const tail = data['#tail']
 
@@ -104,7 +108,7 @@ export function stringifyJsonc(data, spaces) {
   if (head) obj[SYM_HEAD] = head.split('\n').map(line => ({ type: 'LineComment', value: ` ${line}` }))
   if (tail) obj[SYM_TAIL] = tail.split('\n').map(line => ({ type: 'LineComment', value: ` ${line}` }))
 
-  const out = commentJson.stringify(obj, null, spaces)
+  const out = getCommentJson().stringify(obj, null, spaces)
   return out.endsWith('\n') ? out : out + '\n'
 }
 

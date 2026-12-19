@@ -49,6 +49,7 @@ export function makeProject(files = {}) {
 
   return {
     dir,
+    write: entries => write(dir, entries),
     writeStore: entries => write(store, entries),
     run(args, { cwd = dir, input = '', bin = CRUNES_BIN } = {}) {
       const result = spawnSync(process.execPath, [bin, '-p', ...args], {

@@ -1,4 +1,5 @@
-import { loadConfig } from '../../core/config.js'
+import { loadConfig, CONFIG_HINT } from '../../core/config.js'
+import { RuneTimeoutError, TIMEOUT_STATUS } from '../../core/errors.js'
 import { runRune, describeConfigLayers } from '../resolver.js'
 import { permissionHint } from './denial-hint.js'
 import { renderSection } from '../../shared/render.js'
@@ -107,7 +108,7 @@ export async function handler({
     emitError(format, {
       code: 'CONFIG_ERROR',
       message: `Config unreadable: ${err.message}`,
-      hint: 'crunes init',
+      hint: CONFIG_HINT,
     })
     process.exit(1)
   }
@@ -162,6 +163,10 @@ export async function handler({
 
     if (isVerbose) console.error(`[crunes:debug] Rune "${key}" completed with ${sections?.length ?? 0} sections`)
   } catch (err) {
+    if (err instanceof RuneTimeoutError) {
+      emitError(format, { code: 'TIMEOUT', message: err.message })
+      process.exit(TIMEOUT_STATUS)
+    }
     const msg = isVerbose ? (err.stack || err.message) : err.message
     const hint = permissionHint(err.message, {
       key,
@@ -218,4 +223,6 @@ export async function handler({
   if (format === 'json') {
     process.stdout.write(JSON.stringify({ rune: key, sections: collectedSections }, null, 2) + '\n')
   }
+
+  if ([...sections, ...printedSections].some(s => s?.attrs?.error === 'usage')) process.exitCode = 2
 }

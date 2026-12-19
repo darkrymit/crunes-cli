@@ -333,6 +333,9 @@ export function getRune(config, key) {
   return normaliseRune(raw)
 }
 
+/** Beside an error from loadConfig(), which names the file and what is wrong in it. */
+export const CONFIG_HINT = 'Fix the file named above, then check it with: crunes doctor'
+
 export const ROOTLESS = Symbol.for('crunes.rootless')
 
 function readLayer(filePath, label, base, layer) {

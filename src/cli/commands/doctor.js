@@ -207,14 +207,14 @@ export async function handler({ format = 'text', projectRoot = process.cwd() } =
   }
 
   const major = parseInt(process.versions.node.split('.')[0], 10)
-  if (major >= 22) {
+  if (major >= 24) {
     record(true, 'success', `Node.js v${process.versions.node}`)
   } else {
-    record(false, 'error', `Node.js v${process.versions.node} — requires >= 22`)
+    record(false, 'error', `Node.js v${process.versions.node} — requires >= 24`)
     anyFailed = true
   }
 
-  const versionResult = spawnSync('crunes', ['--version'], { encoding: 'utf8', shell: true, windowsHide: true })
+  const versionResult = spawnSync('crunes --version', { encoding: 'utf8', shell: true, windowsHide: true })
   if (versionResult.status === 0) {
     record(true, 'success', `crunes ${versionResult.stdout.trim()} in PATH`)
   } else {

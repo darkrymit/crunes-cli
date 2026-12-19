@@ -226,18 +226,20 @@ describe('runRunBlock — mapped arguments (pass: "mapped")', () => {
 })
 
 describe('runRunBlock — run.timeout', () => {
-  beforeAll(() => { write('tools/slow.sh', 'echo started\nsleep 30\necho never\n') })
+  // Git Bash on Windows hides a script's children from the tree kill, so a stopped script's `sleep`
+  // runs to its end, holding this test's output open. Long enough to be stopped, short enough to wait for.
+  beforeAll(() => { write('tools/slow.sh', 'echo started\nsleep 4\necho never\n') })
 
   it('captured: stops a script that outlasts its timeout and fails the rune', async () => {
     const started = Date.now()
     await expect(run({ run: { command: 'tools/slow.sh', timeout: 0.5 } })).rejects.toThrow('timed out after 0.5s')
-    expect(Date.now() - started).toBeLessThan(10_000)
+    expect(Date.now() - started).toBeLessThan(3_500)
   })
 
   it('stops the script before it can run on past a child that was stopped', async () => {
-    write('tools/after.sh', `sleep 30\necho ran-on > "${join(dir, 'ran-on.txt')}"\n`)
+    write('tools/after.sh', `sleep 2\necho ran-on > "${join(dir, 'ran-on.txt')}"\n`)
     await expect(run({ run: { command: 'tools/after.sh', timeout: 0.5 } })).rejects.toThrow('timed out')
-    await new Promise(r => setTimeout(r, 300))
+    await new Promise(r => setTimeout(r, 2_500))
     expect(existsSync(join(dir, 'ran-on.txt'))).toBe(false)
   })
 

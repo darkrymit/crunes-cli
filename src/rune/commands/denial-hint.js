@@ -5,6 +5,14 @@
 const UNGRANTED = /^'([a-z]+(?:\.[a-z]+)*):([\s\S]*)' is not permitted\.$/
 const UNSCANNABLE = /^Cannot scan command: /
 
+/** The folder around a blocked file, or null when that is the whole project, a disk or a parent folder. */
+function folderOf(value) {
+  const path = value.replace(/\\/g, '/')
+  const folder = path.slice(0, Math.max(0, path.lastIndexOf('/')))
+  const inside = folder.split('/').filter(part => part && !/^(\.{1,2}|~|@.*|[a-z]:)$/i.test(part))
+  return inside.length > 0 && !/[*?]/.test(path) ? folder : null
+}
+
 /**
  * Returns remediation lines for a permission denial, or null when the message is not one.
  * @param {string} message the error message as thrown
@@ -30,11 +38,13 @@ export function permissionHint(message, { key, lifecycle = 'run', configLayers }
   const [, capability, value] = m
   const token = `${capability}:${value}`
   const replFlag = lifecycle === 'repl' ? ' --repl' : ''
+  const folder = capability.startsWith('fs.') ? folderOf(value) : null
   const lines = [
     '',
-    `  Grant this permission with:`,
+    folder ? '  Allow this file, or everything in its folder, with one of:' : `  Grant this permission with:`,
     '',
     `    crunes config allow ${key} '${token}'${replFlag}`,
+    ...(folder ? [`    crunes config allow ${key} '${capability}:${folder}/**'${replFlag}`] : []),
     '',
     `  Looked in: ${configLayers}.`,
   ]

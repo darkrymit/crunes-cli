@@ -1,12 +1,13 @@
+import { spawn } from 'node:child_process'
 import { performance } from 'node:perf_hooks'
 import chalk from 'chalk'
-import { loadConfig } from '../../core/config.js'
-import { runRune } from '../resolver.js'
 import { output } from '../../shared/output.js'
 
-const FAST_MS  = 200
-const SLOW_MS  = 1000
+// What someone waiting at a prompt notices. Starting crunes is part of the wait, about 0.2 s of it.
+const FAST_MS  = 500
+const SLOW_MS  = 1500
 const BAR_WIDTH = 10
+const FORMATS = ['text', 'json']
 
 function label(ms) {
   if (ms >= SLOW_MS) return 'slow'
@@ -14,165 +15,96 @@ function label(ms) {
   return 'fast'
 }
 
-function bar(ms, plain) {
-  const ratio = Math.min(ms / SLOW_MS, 1)
-  const filled = Math.round(ratio * BAR_WIDTH)
-  const empty  = BAR_WIDTH - filled
-  const fill = '█'.repeat(filled) + '░'.repeat(empty)
-  if (plain) return fill
-  if (ms >= SLOW_MS) return chalk.red(fill)
-  if (ms >= FAST_MS) return chalk.yellow(fill)
-  return chalk.green(fill)
+function colour(ms, text) {
+  if (ms >= SLOW_MS) return chalk.red(text)
+  if (ms >= FAST_MS) return chalk.yellow(text)
+  return chalk.green(text)
 }
 
-function labelColour(l, plain) {
-  if (plain) return l
-  if (l === 'slow') return chalk.red(l)
-  if (l === 'ok')   return chalk.yellow(l)
-  return chalk.green(l)
+function bar(ms) {
+  const filled = Math.round(Math.min(ms / SLOW_MS, 1) * BAR_WIDTH)
+  return '█'.repeat(filled) + '░'.repeat(BAR_WIDTH - filled)
+}
+
+function usageExit(message) {
+  output.error(message)
+  output.info('Usage: crunes bench [--runs <n>] [--warmup] [-s s1,s2] [--format text|json] <rune> [rune-args...]')
+  process.exit(2)
 }
 
 export function parseBenchArgs(argv) {
-  let runs = 1
-  let warmup = false
-  let sections = null
-  let format = 'text'
+  const opts = { key: null, runeArgs: [], runs: 1, warmup: false, sections: null, format: 'text' }
   let i = 0
-
-  while (i < argv.length) {
-    const tok = argv[i]
-    if (tok === '--runs' && i + 1 < argv.length) {
-      runs = parseInt(argv[i + 1], 10); i += 2
-    } else if (tok.startsWith('--runs=')) {
-      runs = parseInt(tok.slice(7), 10); i++
-    } else if (tok === '--warmup') {
-      warmup = true; i++
-    } else if (tok === '--format' && i + 1 < argv.length) {
-      format = argv[i + 1]; i += 2
-    } else if (tok.startsWith('--format=')) {
-      format = tok.slice(9); i++
-    } else if ((tok === '-s' || tok === '--section') && i + 1 < argv.length) {
-      sections = tok === '-s' || tok === '--section' ? argv[i + 1].split(',').map(s => s.trim()).filter(Boolean) : null
-      i += 2
-    } else if (tok.startsWith('--section=')) {
-      sections = tok.slice(10).split(',').map(s => s.trim()).filter(Boolean); i++
-    } else if (tok.startsWith('-s=')) {
-      sections = tok.slice(3).split(',').map(s => s.trim()).filter(Boolean); i++
-    } else {
-      break
-    }
+  while (i < argv.length && argv[i].startsWith('-')) {
+    const eq = argv[i].indexOf('=')
+    const flag = eq === -1 ? argv[i] : argv[i].slice(0, eq)
+    if (flag === '--warmup') { opts.warmup = true; i++; continue }
+    if (!['--runs', '--format', '-s', '--section'].includes(flag)) usageExit(`Unknown option: "${flag}".`)
+    const value = eq === -1 ? argv[i + 1] : argv[i].slice(eq + 1)
+    if (value === undefined) usageExit(`Missing value for ${flag}`)
+    if (flag === '--runs') opts.runs = Number(value)
+    else if (flag === '--format') opts.format = value
+    else opts.sections = value.split(',').map(s => s.trim()).filter(Boolean)
+    i += eq === -1 ? 2 : 1
   }
+  opts.key = argv[i] ?? null
+  opts.runeArgs = argv.slice(i + 1)
+  return opts
+}
 
-  const key = argv[i] ?? null
-  const runeArgs = argv.slice(i + 1)
-  return {
-    segments: [{ key, runs, warmup, sections, runeArgs }],
-    format,
-    globalRuns: runs,
-    globalWarmup: warmup,
-  }
+/** One run as a user starts it: a fresh crunes process, its output thrown away. */
+function timeRun(args) {
+  return new Promise((resolve, reject) => {
+    const started = performance.now()
+    const child = spawn(process.execPath, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
+    let stderr = ''
+    child.stderr.on('data', chunk => { stderr += chunk })
+    child.on('error', reject)
+    child.on('close', code => resolve({ ms: performance.now() - started, code, stderr: stderr.trim() }))
+  })
 }
 
 export async function handler({
-  segments,
   key,
   runeArgs = [],
-  runs: legacyRuns,
-  warmup: legacyWarmup,
-  format: _format = 'text',
-  failFast = false,
-  isBatch: _isBatch = false,
+  runs = 1,
+  warmup = false,
+  sections = null,
+  format = 'text',
   plain = false,
   projectRoot = process.cwd(),
   configRoot = projectRoot,
+  cliPath = process.argv[1],
 } = {}) {
-  // Support legacy single-rune call shape (handler({ key, runeArgs, runs, warmup }))
-  const resolvedSegments = segments ?? [{ key, runeArgs, runs: legacyRuns ?? 1, warmup: legacyWarmup ?? false, sections: null }]
+  if (!key) usageExit('Missing required argument: <rune>')
+  if (!Number.isInteger(runs) || runs < 1) usageExit('Invalid option: --runs must be a positive integer >= 1')
+  if (!FORMATS.includes(format)) usageExit(`Invalid format "${format}". Expected: ${FORMATS.join(', ')}.`)
 
-  const firstKey = resolvedSegments[0]?.key
-  if (!firstKey) {
-    output.error('Missing required argument: <rune>')
-    process.exit(1)
-  }
-
-  for (const seg of resolvedSegments) {
-    if (!Number.isInteger(seg.runs) || seg.runs < 1) {
-      output.error('Invalid option: --runs must be a positive integer >= 1')
+  const args = [
+    cliPath, '-p', '--cwd', projectRoot, '--ccd', configRoot,
+    'run', ...(sections ? ['-s', sections.join(',')] : []), key, ...runeArgs,
+  ]
+  const times = []
+  for (let i = warmup ? -1 : 0; i < runs; i++) {
+    const { ms, code, stderr } = await timeRun(args)
+    if (code !== 0) {
+      if (stderr) process.stderr.write(`${stderr}\n`)
+      output.error(`Not measured: "${key}" ended with exit code ${code}.`)
       process.exit(1)
     }
+    if (i >= 0) times.push(Math.round(ms))
   }
 
-  let config
-  try {
-    config = loadConfig(configRoot)
-  } catch (err) {
-    output.error(`Config unreadable: ${err.message}`)
-    output.info('Run `crunes init` to create a config file.')
-    process.exit(1)
-  }
+  const average = Math.round(times.reduce((a, b) => a + b, 0) / times.length)
+  const [fastest, slowest] = [Math.min(...times), Math.max(...times)]
+  const speed = label(average)
 
-  if (!plain) {
-    console.log(chalk.dim('─'.repeat(40)))
-    console.log(chalk.bold('crunes benchmark'))
-    console.log()
-  }
-
-  const maxKeyLen = Math.max(...resolvedSegments.map(s => (s.key ?? '').length))
-  let total = 0
-  let slowCount = 0
-
-  for (const seg of resolvedSegments) {
-    const { key: segKey, runeArgs: segArgs, runs, warmup } = seg
-    const times = []
-    let err = null
-
-    if (warmup) {
-      try { await runRune(projectRoot, config, segKey, segArgs, { configDir: configRoot }) } catch {}
-    }
-
-    for (let i = 0; i < runs; i++) {
-      const t0 = performance.now()
-      try {
-        await runRune(projectRoot, config, segKey, segArgs, { configDir: configRoot })
-      } catch (e) {
-        err = e
-        break
-      }
-      times.push(performance.now() - t0)
-    }
-
-    if (err) {
-      if (plain) {
-        process.stdout.write(`${segKey}\terror\t${err.message}\n`)
-      } else {
-        console.log(`  ${chalk.dim(segKey.padEnd(maxKeyLen))}  ${chalk.red('error')}  ${chalk.dim(err.message)}`)
-      }
-      if (failFast) process.exit(1)
-    } else {
-      const avg = Math.round(times.reduce((a, b) => a + b, 0) / times.length)
-      const l = label(avg)
-      if (l === 'slow') slowCount++
-      total += avg
-
-      if (plain) {
-        process.stdout.write(`${segKey}\t${avg}\t${l}\n`)
-      } else {
-        const k = segKey.padEnd(maxKeyLen)
-        const warn = l === 'slow' ? `  ${chalk.yellow('⚠')}` : ''
-        console.log(`  ${chalk.cyan(k)}  ${String(avg).padStart(6)}ms  ${bar(avg, plain)}  ${labelColour(l, plain)}${warn}`)
-      }
-    }
-  }
-
-  if (plain) {
-    process.stdout.write(`total\t${total}\nslow-count\t${slowCount}\n`)
+  if (format === 'json') {
+    process.stdout.write(JSON.stringify({ rune: key, runs, averageMs: average, fastestMs: fastest, slowestMs: slowest, speed }, null, 2) + '\n')
+  } else if (plain) {
+    process.stdout.write(`${key}\t${average}\t${speed}\n`)
   } else {
-    console.log()
-    const slowMsg = slowCount > 0
-      ? `  ${chalk.yellow('⚠')} ${slowCount} slow rune${slowCount > 1 ? 's' : ''} (> ${SLOW_MS}ms)`
-      : `  ${chalk.green('✓')} All runes within acceptable range`
-    console.log(`  ${chalk.dim('Total:')} ${total}ms`)
-    console.log(slowMsg)
-    console.log()
+    const range = runs > 1 ? chalk.dim(`  ${runs} runs, ${fastest} to ${slowest}ms`) : ''
+    process.stdout.write(`${chalk.cyan(key)}  ${average}ms  ${colour(average, bar(average))}  ${colour(average, speed)}${range}\n`)
   }
 }

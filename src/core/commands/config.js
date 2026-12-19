@@ -1,6 +1,7 @@
 import { getConfigPath, readRawConfig, writeRawConfig } from '../config-writer.js'
 import { validateConfig, mergeConfigs } from '../config.js'
 import { output } from '../../shared/output.js'
+import { grantWarnings } from '../../rune/permissions/grant-advice.js'
 
 const VALID_LAYERS = new Set(['global', 'project', 'local'])
 
@@ -187,4 +188,5 @@ export async function grantHandler({ rune, grant, kind, repl = false, layer = 'p
   validateConfig(raw, filePath)
   await writeRawConfig(filePath, raw)
   output.success(`Added ${list} "${grant}" to ${rune}.${block} in ${layer} (${filePath})`)
+  for (const warning of grantWarnings(grant, kind)) output.warn(warning)
 }

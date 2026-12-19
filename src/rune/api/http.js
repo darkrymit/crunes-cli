@@ -167,7 +167,22 @@ class HttpServerSession {
   }
 }
 
-export function createHttpUtils(checkPermission) {
+/** How long a server may take to start answering, unless the caller passes a signal of its own. */
+const ANSWER_LIMIT_MS = 30_000
+
+/** Aborts `signal` when `ms` pass without `clear()`; `restart()` begins the wait again. */
+function startAnswerLimit(ms) {
+  const controller = new AbortController()
+  let timer
+  const restart = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => controller.abort(), ms)
+  }
+  restart()
+  return { signal: controller.signal, restart, clear: () => clearTimeout(timer) }
+}
+
+export function createHttpUtils(checkPermission, { answerLimitMs = ANSWER_LIMIT_MS } = {}) {
   async function fetch(url, { method = 'GET', headers = {}, body, signal, ...rest } = {}) {
     if (checkPermission) checkPermission('http.fetch', `${method}::${url}`)
 
@@ -194,11 +209,21 @@ export function createHttpUtils(checkPermission) {
       finalBody = fd
     }
 
+    const limit = signal ? null : startAnswerLimit(answerLimitMs)
+    // While a streamed body is still being sent, the server has nothing to answer yet.
+    if (limit && typeof finalBody?.on === 'function') finalBody.on('progress', limit.restart)
     try {
-      const res = await globalThis.fetch(url, { method, headers, body: finalBody, signal: signal ?? null, ...rest })
-      return res
+      return await globalThis.fetch(url, { method, headers, body: finalBody, signal: signal ?? limit.signal, ...rest })
     } catch (err) {
+      if (limit?.signal.aborted) {
+        throw new FetchError(
+          `No answer from ${new URL(url).host} after ${answerLimitMs / 1000}s. To wait longer, set your own limit: fetch(url, { signal: AbortSignal.timeout(120_000) })`,
+          { cause: err }
+        )
+      }
       throw new FetchError(err.message, { cause: err })
+    } finally {
+      limit?.clear()
     }
   }
 

@@ -55,6 +55,10 @@ When stdin is a pipe, readline fires every `line` event synchronously, before an
 
 An explicit promise chain enqueues each event so they run strictly in sequence. Rune authors never see this, and JSONL clients depend on it entirely.
 
+## Giving up on an input
+
+Ctrl+C or `repl.timeout` ends the wait for an input, not the code working on it: the isolate is shared by the whole session, so it cannot be stopped for one input. The session goes on, and the rune is told through the input's abort signal. When the session closes with such an input still unfinished, the rune's cleanup gets a second and the process then exits, instead of waiting for whatever the input was stuck on.
+
 ## Multiline and completion
 
 **Multiline is TTY-only.** Ctrl+Enter buffers the current line and shows a continuation prompt indented to the main prompt's width; the next Enter flushes the buffer as one `line` event containing newlines. Ctrl+C on a non-empty buffer clears it and re-prompts instead of interrupting the session.

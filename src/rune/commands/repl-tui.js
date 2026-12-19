@@ -16,7 +16,7 @@ import { renderSection } from '../../shared/render.js'
 import { parseArgs } from '../api/args-parser.js'
 import { permissionHint } from './denial-hint.js'
 import { describeConfigLayers } from '../resolver.js'
-import { BUILTIN_SLASH_COMMANDS, parseReplReturn, parseSlashCommand, buildCommandHelp } from './repl.js'
+import { BUILTIN_SLASH_COMMANDS, limitInput, parseReplReturn, parseSlashCommand, buildCommandHelp } from './repl.js'
 
 const c = (code) => (s) => `\x1b[${code}m${s}\x1b[0m`
 const dim = c('2'), cyan = c('36'), bold = c('1'), red = c('31'), yellow = c('33'), italic = c('3'), under = c('4'), strike = c('9')
@@ -59,6 +59,8 @@ export function normalizeCompletionItems(candidates = []) {
 export async function runTuiRepl({
   key,
   session,
+  closeSession = () => session.dispose().catch(() => {}),
+  inputTimeoutMs = 0,
   sectionFilter,
   configRoot,
   isVerbose,
@@ -176,7 +178,7 @@ export async function runTuiRepl({
     closed = true
     if (message) appendNotice(message, dim)
     tui.stop()
-    await session.dispose().catch(() => {})
+    await closeSession()
     doneResolve()
   }
 
@@ -246,6 +248,7 @@ export async function runTuiRepl({
     }
 
     busy = new AbortController()
+    const clearLimit = limitInput(busy, inputTimeoutMs)
     editor.disableSubmit = true
     const spinner = new Loader(tui, cyan, dim, 'running… (Ctrl+C to cancel)')
     log.addChild(spinner)
@@ -279,6 +282,7 @@ export async function runTuiRepl({
         appendNotice(`Error: ${msg}${hint ?? ''}`, red)
       }
     } finally {
+      clearLimit()
       spinner.stop()
       log.removeChild(spinner)
       busy = null

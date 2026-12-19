@@ -1053,6 +1053,14 @@ globalThis.utils = {
       }
 
       const opts = { method, headers: Object.fromEntries(reqHeaders.entries()) }
+      const signal = init.signal ?? null
+      const signalArgs = signal
+        ? [(abortCb) => {
+            const abort = () => abortCb.applyIgnored(undefined, [])
+            if (signal.aborted) abort()
+            else signal.addEventListener('abort', abort)
+          }]
+        : []
 
       let _bodyUsed = false
       function consumeGuard() {
@@ -1101,7 +1109,7 @@ globalThis.utils = {
               const { done, value } = await reader.read()
               if (done) return null
               return value.buffer
-            }, onChunk, onEnd, onError],
+            }, onChunk, onEnd, onError, ...signalArgs],
             { arguments: { reference: true }, result: { promise: true } }
           )
         })
@@ -1146,13 +1154,7 @@ globalThis.utils = {
           rejectMeta(new Error(msg))
           reject(new Error(msg))
         }
-        const signal = init.signal ?? null
-        const fetchArgs = [url, { ...opts, body: serializedBody }, onChunk, onEnd, onError]
-        if (signal) {
-          fetchArgs.push((abortCb) => {
-            signal.addEventListener('abort', () => abortCb.applyIgnored(undefined, []))
-          })
-        }
+        const fetchArgs = [url, { ...opts, body: serializedBody }, onChunk, onEnd, onError, ...signalArgs]
         $__utils_http_fetch.apply(
           undefined,
           fetchArgs,
@@ -1903,8 +1905,8 @@ globalThis.fetch = (input, init) => globalThis.utils.http.fetch(input, init)
 
 const __runeKey            = typeof $__rune_key !== 'undefined' ? $__rune_key : null
 const __runeLifecycle      = typeof $__rune_lifecycle !== 'undefined' ? $__rune_lifecycle : 'run'
-const __runeArgsSchema     = typeof $__rune_args_schema !== 'undefined' ? JSON.parse($__rune_args_schema) : null
-const __runeCommandsSchema = typeof $__rune_commands_schema !== 'undefined' ? JSON.parse($__rune_commands_schema) : null
+let __runeArgsSchema     = typeof $__rune_args_schema !== 'undefined' ? JSON.parse($__rune_args_schema) : null
+let __runeCommandsSchema = typeof $__rune_commands_schema !== 'undefined' ? JSON.parse($__rune_commands_schema) : null
 const __runeRuntimeContext = typeof $__rune_runtime_context !== 'undefined'
   ? JSON.parse($__rune_runtime_context)
   : { lifecycle: __runeLifecycle, format: 'text', plain: false, isTTY: false }
@@ -1965,6 +1967,12 @@ function __renderRuneHelp(path) {
   return formatCommandPage(sel.node, { key: __runeKey ?? 'rune', lifecycle: __runeLifecycle, path: sel.matchedPath })
 }
 
+// The host reads the schemas from the rune itself, so on its first run they arrive after this module.
+globalThis.__crunes_setSchemas = ({ args, commands }) => {
+  if (args !== undefined) __runeArgsSchema = JSON.parse(args)
+  if (commands !== undefined) __runeCommandsSchema = JSON.parse(commands)
+}
+
 globalThis.utils.rune.key            = () => __runeKey
 globalThis.utils.rune.context        = () => ({ ...__runeRuntimeContext })
 globalThis.utils.rune.helpText       = (path) => __renderRuneHelp(path)
@@ -2021,6 +2029,9 @@ function __errorSectionName() {
   return `${base}-error`
 }
 
+/** Marks a section as "the rune was called wrongly", which makes `crunes run` exit with status 2. */
+const __usageError = { attrs: { error: 'usage' } }
+
 globalThis.utils.rune.unknownCommand = (args, opts = {}) => {
   const schema = opts.schema ?? __runeArgsSchema
   const commands = opts.commands ?? __collectCommands(schema)
@@ -2059,7 +2070,7 @@ globalThis.utils.rune.unknownCommand = (args, opts = {}) => {
   return globalThis.utils.section.create(__errorSectionName(), {
     type: 'markdown',
     content: `**[Unknown command]** \`${input}\`${hint}`,
-  })
+  }, __usageError)
 }
 
 globalThis.utils.rune.unknownOptions = (args, opts = {}) => {
@@ -2081,7 +2092,7 @@ globalThis.utils.rune.unknownOptions = (args, opts = {}) => {
   return globalThis.utils.section.create(__errorSectionName(), {
     type: 'markdown',
     content: `**[Unknown option]** ${formatted.join(', ')}\n\nRun \`${prefix}${cmdPart} --help\` to see valid options.`,
-  })
+  }, __usageError)
 }
 
 globalThis.utils.rune.missingPositionals = (args, opts = {}) => {
@@ -2105,7 +2116,7 @@ globalThis.utils.rune.missingPositionals = (args, opts = {}) => {
   return globalThis.utils.section.create(__errorSectionName(), {
     type: 'markdown',
     content: `**[Missing argument]** ${missing.join(', ')}`,
-  })
+  }, __usageError)
 }
 
 globalThis.utils.rune.guard = (args, opts = {}) => {

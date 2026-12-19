@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { intro, outro, confirm, cancel } from '@clack/prompts'
-import { loadConfig } from '../../core/config.js'
+import { loadConfig, CONFIG_HINT } from '../../core/config.js'
 import { loadRegistry, resolvePluginKey } from '../../plugin/registry.js'
 import { loadPluginJson } from '../../plugin/manifest.js'
 import { scriptLines } from '../../plugin/commands/trust.js'
@@ -183,18 +183,35 @@ export async function handler({
     }
   }
 
-  // Confirm overwrite if the rune folder exists
-  if (!isNonInteractive && existsSync(runeAbsDir)) {
-    const ok = await confirm({ message: `${runeRelDir} already exists. Overwrite?` })
+  const configPath = path.join(configRoot ?? projectRoot, '.crunes', 'config.json')
+  let config = { runes: {} }
+  try {
+    config = JSON.parse(await fs.readFile(configPath, 'utf8'))
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      output.error(`${configPath} cannot be read: ${err.message}`)
+      output.info(CONFIG_HINT)
+      process.exit(1)
+    }
+  }
+
+  // An existing rune is replaced only when someone says so
+  const taken = [
+    existsSync(runeAbsDir) && runeRelDir,
+    config.runes?.[outputKey] && `the config entry "${outputKey}"`,
+  ].filter(Boolean).join(' and ')
+  if (taken && !yes) {
+    if (isNonInteractive) {
+      output.error(`Already there: ${taken}. Choose another name with --as <key>, or replace it with: crunes -y template apply …`)
+      process.exit(1)
+    }
+    const ok = await confirm({ message: `Already there: ${taken}. Overwrite?` })
     if (ok !== true) { cancel('Cancelled.'); process.exit(0) }
   }
 
   await fs.cp(templateDir, runeAbsDir, { recursive: true })
 
   // Register rune in config
-  const configPath = path.join(configRoot ?? projectRoot, '.crunes', 'config.json')
-  let config = { runes: {} }
-  try { config = JSON.parse(await fs.readFile(configPath, 'utf8')) } catch {}
 
   const resolvedName = name ?? templateMeta.name
   const resolvedDesc = description ?? templateMeta.description

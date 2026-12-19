@@ -1,6 +1,9 @@
 import * as esbuild from 'esbuild'
-import { chmodSync, rmSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { readdir, readFile } from 'node:fs/promises'
+
+const inputs = new Set()
+const recordInputs = result => { for (const file of Object.keys(result.metafile.inputs)) inputs.add(file) }
 
 // Plugin: intercepts `import * as EMBEDDED from './embedded.js'` in runner.js
 // and returns the bootstrap source strings in memory — no file written to disk.
@@ -26,7 +29,9 @@ const embedIsolateSourcesPlugin = {
         format: 'esm',
         target: 'esnext',
         external: ['crunes:md', 'crunes:tree'],
+        metafile: true,
       })
+      recordInputs(utilsBundle)
       const utilsSrc = utilsBundle.outputFiles[0].text
 
       return {
@@ -42,26 +47,49 @@ const embedIsolateSourcesPlugin = {
   },
 }
 
-// Plugin: src/rune/api/*.js lazy-load heavy libraries through a local `require` made with
-// createRequire, which esbuild does not follow — the libraries would be missing from the
-// published package, where they are devDependencies. Dropping that line leaves a plain
-// `require(...)`, which esbuild bundles and still evaluates on first call.
+// src/rune/api/*.js lazy-load heavy libraries through a local `require` made with createRequire,
+// which esbuild does not follow. Each such library is built into a file of its own, dist/vendor/,
+// so a rune that never uses it does not pay for reading it. The `#vendor/*` entry in package.json's
+// `imports` finds those files from any chunk.
 const CREATE_REQUIRE_LINE = /^const require = createRequire\(import\.meta\.url\)\r?$/m
+const LAZY_REQUIRE = /\brequire\('([^']+)'\)/g
+const API_DIR = './src/rune/api'
+const vendorName = spec => spec.replace(/[^a-z0-9]+/gi, '-')
 
-const bundleLazyRequiresPlugin = {
-  name: 'bundle-lazy-requires',
+const vendorLazyRequiresPlugin = {
+  name: 'vendor-lazy-requires',
   setup(build) {
     build.onLoad({ filter: /[\\/]src[\\/]rune[\\/]api[\\/][^\\/]+\.js$/ }, async (args) => {
       const source = await readFile(args.path, 'utf8')
       if (!CREATE_REQUIRE_LINE.test(source)) return undefined
-      return { contents: source.replace(CREATE_REQUIRE_LINE, ''), loader: 'js' }
+      return { contents: source.replace(LAZY_REQUIRE, (_, spec) => `require('#vendor/${vendorName(spec)}')`), loader: 'js' }
     })
   },
 }
 
-try { rmSync('dist/chunks', { recursive: true, force: true }) } catch {}
+const lazyLibraries = new Set()
+for (const file of await readdir(API_DIR)) {
+  if (!file.endsWith('.js')) continue
+  const source = await readFile(`${API_DIR}/${file}`, 'utf8')
+  if (CREATE_REQUIRE_LINE.test(source)) for (const [, spec] of source.matchAll(LAZY_REQUIRE)) lazyLibraries.add(spec)
+}
 
-await esbuild.build({
+for (const dir of ['dist/chunks', 'dist/vendor']) {
+  try { rmSync(dir, { recursive: true, force: true }) } catch {}
+}
+
+recordInputs(await esbuild.build({
+  entryPoints: Object.fromEntries([...lazyLibraries].map(spec => [vendorName(spec), spec])),
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  outdir: 'dist/vendor',
+  outExtension: { '.js': '.cjs' },
+  external: ['@aws-sdk/client-s3'],
+  metafile: true,
+}))
+
+recordInputs(await esbuild.build({
   entryPoints: ['src/cli/cli.js'],
   bundle: true,
   platform: 'node',
@@ -71,10 +99,11 @@ await esbuild.build({
   chunkNames: 'chunks/[name]-[hash]',
   external: ['isolated-vm', '@aws-sdk/client-s3', 'esbuild', 'comment-json', '@earendil-works/pi-tui'],
   inject: ['./require-shim.js'],
-  plugins: [embedIsolateSourcesPlugin, bundleLazyRequiresPlugin],
-})
+  plugins: [embedIsolateSourcesPlugin, vendorLazyRequiresPlugin],
+  metafile: true,
+}))
 
-await esbuild.build({
+recordInputs(await esbuild.build({
   entryPoints: {
     'test/index': 'src/test/index.js',
     'test/register': 'src/test/register.js',
@@ -87,8 +116,18 @@ await esbuild.build({
   chunkNames: 'chunks/[name]-[hash]',
   external: ['isolated-vm', '@aws-sdk/client-s3', 'esbuild', 'comment-json', '@earendil-works/pi-tui'],
   inject: ['./require-shim.js'],
-  plugins: [bundleLazyRequiresPlugin],
-})
+  plugins: [vendorLazyRequiresPlugin],
+  metafile: true,
+}))
+
+// What was bundled, for scripts/audit-bundled.mjs.
+const packages = new Set()
+for (const file of inputs) {
+  const folder = file.match(/^.*node_modules\/(?:@[^/]+\/)?[^/]+/)
+  if (folder) packages.add(folder[0])
+}
+mkdirSync('node_modules/.cache/crunes', { recursive: true })
+writeFileSync('node_modules/.cache/crunes/bundled-packages.json', JSON.stringify([...packages].sort(), null, 2) + '\n')
 
 // Make executable on Unix/macOS
 try { chmodSync('dist/cli.js', 0o755) } catch {}

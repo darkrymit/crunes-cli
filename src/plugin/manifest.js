@@ -41,7 +41,7 @@ export function validatePluginJson(json, pluginDir = null) {
       if (typeof block.command !== 'string' || block.command === '') throw new Error(`${at}: ${mode}.command must be a non-empty string`)
       const isolate = ISOLATE_MODULE.test(block.command)
       if (mode === 'repl' && !isolate) throw new Error(`${at}: repl.command must be a *.rune.js module in the plugin`)
-      if (mode === 'repl') assertSeconds(block.timeout, `${at}: repl.timeout`)
+      assertSeconds(block.timeout, `${at}: ${mode}.timeout`)
       const perms = block.permissions
       if (perms != null && !isolate) {
         throw new Error(`${at}: ${mode}.permissions — "${block.command}" runs natively with full access, so grants would not apply to it`)
