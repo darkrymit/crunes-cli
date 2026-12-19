@@ -3,6 +3,7 @@ import { loadConfig } from '../../core/config.js'
 import { getRune, resolvePluginRune, resolveRuneFromPlugins } from '../../rune/resolver.js'
 import { scopedPermissions, blockModule } from '../../core/rune-entry.js'
 import { overlay } from '../../core/extend.js'
+import { expandVars } from '../../core/placeholders.js'
 import { isNativeRune } from '../../plugin/native.js'
 import { getArgsSchema, getReplSchema, getPluginRunePath } from '../../rune/isolation/runner.js'
 import { loadPluginJson } from '../../plugin/manifest.js'
@@ -90,8 +91,9 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
     displayDescription = localEntry.description ?? null
   }
 
-  const runEffective = computeEffectivePermissions(basePerms, projectPerms, 'run')
-  const replEffective = computeEffectivePermissions(basePerms, projectPerms, 'repl')
+  vars = expandVars(vars, { where: `runes["${key}"]` })
+  const runEffective = computeEffectivePermissions(basePerms, projectPerms, 'run', vars)
+  const replEffective = computeEffectivePermissions(basePerms, projectPerms, 'repl', vars)
 
   let schema = null
   let schemaError = null

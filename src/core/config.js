@@ -5,6 +5,7 @@ import { isPathCommand } from '../shared/command.js'
 import { isInlineSchema, normaliseJsonSchema } from '../rune/native/schema.js'
 import { closestMatch } from '../cli/argv.js'
 import { assertOperators, fold, settle } from './extend.js'
+import { assertPlaceholders } from './placeholders.js'
 
 const TOP_LEVEL_KEYS = ['format', 'runes', 'plugins', 'templates', 'marketplaces', '$schema']
 const RUNE_ENTRY_KEYS = ['run', 'args', 'repl', 'name', 'description', 'vars', 'plugin']
@@ -140,6 +141,9 @@ const ARGS_BLOCK_KEYS = ['command', 'permissions']
 const PERMISSION_KEYS = ['allow', 'allow+', 'allow-', 'deny', 'deny+', 'deny-']
 const REPL_BLOCK_KEYS = ['command', 'permissions', 'timeout']
 
+/** What a `key-` list holds is matched against values as written, so it is never filled in. */
+const withoutRemovals = map => Object.fromEntries(Object.entries(map).filter(([key]) => !key.endsWith('-')))
+
 function validateBlockShape(where, block, allowedKeys, fileName) {
   if (typeof block === 'string') {
     if (block === '') throw new Error(`${fileName}: ${where} must not be empty`)
@@ -159,6 +163,7 @@ function validateBlockShape(where, block, allowedKeys, fileName) {
       throw new Error(`${fileName}: ${where}.permissions must be { "allow": [...], "deny": [...] }, each optionally as "allow+" or "allow-" to extend what is inherited — grants in a block are not scoped by lifecycle`)
     }
     assertOperators(p, `${fileName}: ${where}.permissions`)
+    assertPlaceholders(withoutRemovals(p), `${fileName}: ${where}.permissions`)
   }
   return block
 }
@@ -177,7 +182,10 @@ function isPluginReference(runeKey, entry) {
 function validateEntry(runeKey, entry, fileName, partial) {
   const at = `runes["${runeKey}"]`
   assertKnownKeys(entry, RUNE_ENTRY_KEYS, at, fileName)
-  if (isObject(entry.vars)) assertOperators(entry.vars, `${fileName}: ${at}.vars`)
+  if (isObject(entry.vars)) {
+    assertOperators(entry.vars, `${fileName}: ${at}.vars`)
+    assertPlaceholders(withoutRemovals(entry.vars), `${fileName}: ${at}.vars`, { only: 'env' })
+  }
 
   if (isPluginReference(runeKey, entry)) {
     if (entry.plugin == null) {
@@ -207,6 +215,7 @@ function validateEntry(runeKey, entry, fileName, partial) {
   if (run?.argv != null && (!Array.isArray(run.argv) || run.argv.some(a => typeof a !== 'string'))) {
     throw new Error(`${fileName}: ${at}.run.argv must be an array of strings`)
   }
+  if (run?.argv != null) assertPlaceholders(run.argv, `${fileName}: ${at}.run.argv`)
   const runIsIsolate = run?.command !== undefined && ISOLATE_MODULE.test(run.command)
   if (run?.permissions != null && run.command !== undefined && !runIsIsolate) {
     throw new Error(`${fileName}: ${at}.run.permissions — "${run.command}" runs natively with full access, so grants would not apply to it. Remove the block, or use a *.rune.js module to run in the sandbox`)

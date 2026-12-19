@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { isInlineSchema, normaliseJsonSchema } from '../rune/native/schema.js'
+import { assertPlaceholders, usesEnv } from '../core/placeholders.js'
 
 const PLUGIN_JSON_RELATIVE = '.crunes-plugin/plugin.json'
 
@@ -46,9 +47,17 @@ export function validatePluginJson(json, pluginDir = null) {
       if (perms != null && (typeof perms !== 'object' || Array.isArray(perms) || Object.keys(perms).some(k => k !== 'allow' && k !== 'deny'))) {
         throw new Error(`${at}: ${mode}.permissions must be { "allow": [...], "deny": [...] }`)
       }
+      assertPlaceholders(perms ?? {}, `${at}: ${mode}.permissions`)
+      assertPlaceholders(block.argv ?? [], `${at}: ${mode}.argv`)
       if (isolate && ['argv', 'output', 'pass'].some(k => block[k] !== undefined)) {
         throw new Error(`${at}: ${mode} — argv, output and pass apply to a native handler, not an isolate module`)
       }
+    }
+    // A rune reads its vars without a grant, so an env value among them would reach the plugin
+    // without an env.read rule for the user to consent to.
+    if (rune.vars != null) {
+      assertPlaceholders(rune.vars, `${at}: vars`, { only: 'env' })
+      if (usesEnv(rune.vars)) throw new Error(`${at}: vars must not read the environment — request env.read and read it in the rune`)
     }
     // A native rune may carry an argument schema, as a project script rune does.
     if (rune.args != null) {

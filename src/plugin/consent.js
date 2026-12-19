@@ -2,6 +2,7 @@ import * as p from '@clack/prompts'
 import { output } from '../shared/output.js'
 import { scopedPermissions, blockOf } from '../core/rune-entry.js'
 import { isNativeRune } from './native.js'
+import { expandRules } from '../core/placeholders.js'
 
 function collectAllow(permissions) {
   const all = []
@@ -11,6 +12,18 @@ function collectAllow(permissions) {
     }
   }
   return all
+}
+
+/** What a rule with placeholders comes to on this machine now; nothing for a rule without any. */
+function todayLines(rule, vars) {
+  if (!rule.includes('${')) return []
+  try {
+    const { rules, skipped } = expandRules([rule], { vars, where: 'permissions', kind: 'allow' })
+    if (skipped.length) return [`today: nothing, ${skipped[0].name} is not set`]
+    return rules.length ? rules.map(filled => `today: ${filled}`) : ['today: nothing']
+  } catch (err) {
+    return [`today: nothing, ${err.message}`]
+  }
 }
 
 export function formatConsentScreen(pluginName, pluginJson) {
@@ -25,6 +38,7 @@ export function formatConsentScreen(pluginName, pluginJson) {
         lines.push(`          * (UNRESTRICTED: allows all filesystem, shell, network, and environment operations)`)
       } else {
         lines.push(`          ${perm}`)
+        for (const line of todayLines(perm, rune.vars)) lines.push(`            ${line}`)
       }
     }
     lines.push('')

@@ -9,6 +9,7 @@ import { getLocalBase, getStorePath } from '../store/index.js'
 import { runRunBlock } from './native/run-block.js'
 import { scopedPermissions, blockModule } from '../core/rune-entry.js'
 import { overlay } from '../core/extend.js'
+import { expandVars } from '../core/placeholders.js'
 
 export { getRune, normaliseRune }
 
@@ -199,12 +200,14 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
     const { pluginKey, runeKey, pluginDir, pluginCacheDir } = pluginMatch
     const pluginJson = await loadPluginJson(pluginDir)
     const projectPerms = scopedPermissions(config.runes?.[`${pluginKey}:${runeKey}`])
+    const at = `runes["${pluginKey}:${runeKey}"]`
+    const vars = expandVars(overlay(pluginJson.runes[runeKey]?.vars, config.runes?.[`${pluginKey}:${runeKey}`]?.vars, `${at}.vars`), { where: at })
     const effective = computeEffectivePermissions(
       scopedPermissions(pluginJson.runes[runeKey]) ?? {},
       projectPerms ?? {},
-      'repl'
+      'repl',
+      vars
     )
-    const vars = overlay(pluginJson.runes[runeKey]?.vars, config.runes?.[`${pluginKey}:${runeKey}`]?.vars, `runes["${pluginKey}:${runeKey}"].vars`)
     return {
       async createReplSession(args, opts = {}) {
         const { getPluginRunePath, runRuneInRepl } = await import('./isolation/runner.js')
@@ -232,8 +235,8 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
   }
   if (entry && !entry.plugin) {
     const runeFile = blockModule(entry, 'repl', configDir)
-    const effective = computeEffectivePermissions(scopedPermissions(entry) ?? {}, undefined, 'repl')
-    const vars = entry.vars ?? {}
+    const vars = expandVars(entry.vars, { where: `runes["${key}"]` })
+    const effective = computeEffectivePermissions(scopedPermissions(entry) ?? {}, undefined, 'repl', vars)
     return {
       async createReplSession(args, opts = {}) {
         const { runRuneInRepl } = await import('./isolation/runner.js')
@@ -255,12 +258,14 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
   if (autoMatch) {
     const { pluginKey, runeKey, pluginDir, pluginCacheDir, pluginJson } = autoMatch
     const projectPerms = scopedPermissions(config.runes?.[`${pluginKey}:${runeKey}`])
+    const at = `runes["${pluginKey}:${runeKey}"]`
+    const vars = expandVars(overlay(pluginJson.runes[runeKey]?.vars, config.runes?.[`${pluginKey}:${runeKey}`]?.vars, `${at}.vars`), { where: at })
     const effective = computeEffectivePermissions(
       scopedPermissions(pluginJson.runes[runeKey]) ?? {},
       projectPerms ?? {},
-      'repl'
+      'repl',
+      vars
     )
-    const vars = overlay(pluginJson.runes[runeKey]?.vars, config.runes?.[`${pluginKey}:${runeKey}`]?.vars, `runes["${pluginKey}:${runeKey}"].vars`)
     return {
       async createReplSession(args, opts = {}) {
         const { getPluginRunePath, runRuneInRepl } = await import('./isolation/runner.js')

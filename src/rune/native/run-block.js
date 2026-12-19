@@ -1,5 +1,6 @@
 import { isAbsolute, join, relative } from 'node:path'
 import { computeEffectivePermissions } from '../permissions/permissions.js'
+import { expandArgv, expandVars } from '../../core/placeholders.js'
 import { parseArgs } from '../api/args-parser.js'
 import { formatRuneIndex, formatCommandPage, selectNode } from '../../docs/help-render.js'
 import { renderSection } from '../../shared/render.js'
@@ -22,8 +23,8 @@ export function resolveCommand(command, configDir) {
 }
 
 /** Flat block grants ({ allow, deny }) in the lifecycle-scoped shape the permission engine reads. */
-function blockGrants(block, lifecycle = 'run') {
-  return computeEffectivePermissions({ [lifecycle]: block?.permissions ?? {} }, undefined, lifecycle)
+function blockGrants(block, vars, lifecycle = 'run') {
+  return computeEffectivePermissions({ [lifecycle]: block?.permissions ?? {} }, undefined, lifecycle, vars)
 }
 
 /** Everything a caller needs to know about how a run-block rune executes. */
@@ -59,7 +60,7 @@ export async function getRunBlockSchema(desc, projectDir, { vars = {}, runeKey =
     return loadJsonSchema(desc.argsModule, relative(projectDir, desc.argsModule).replace(/\\/g, '/') || desc.argsModule)
   }
   const { getArgsSchema } = await import('../isolation/runner.js')
-  return getArgsSchema(desc.argsModule, blockGrants({ permissions: desc.argsPermissions }), projectDir, { vars, runeKey })
+  return getArgsSchema(desc.argsModule, blockGrants({ permissions: desc.argsPermissions }, vars), projectDir, { vars, runeKey })
 }
 
 /**
@@ -102,14 +103,17 @@ function wantsHelp(rawArgs) {
  */
 export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir, runeCallback, instanceId, extraEnv = {} }) {
   const desc = describeRunBlock(entry, configDir)
-  let callArgs = [...desc.argv, ...args]
+  const where = `runes["${key}"]`
+  const vars = expandVars(entry.vars, { where })
+  const fixedArgs = expandArgv(desc.argv, { vars, where })
+  let callArgs = [...fixedArgs, ...args]
 
   if (desc.runtime === 'isolate') {
     const { runRuneInIsolate } = await import('../isolation/runner.js')
-    return runRuneInIsolate(desc.command, blockGrants(desc), callArgs, dir, {
+    return runRuneInIsolate(desc.command, blockGrants(desc, vars), callArgs, dir, {
       runeCallback,
       sections: opts.sections ?? null,
-      vars: entry.vars ?? {},
+      vars,
       lifecycle: 'run',
       runeKey: key,
       onEvent: opts.onEvent ?? null,
@@ -132,7 +136,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
 
   assertNotMissedRename(desc.command, desc.runtime, dir)
 
-  const schema = await getRunBlockSchema(desc, dir, { vars: entry.vars ?? {}, runeKey: key })
+  const schema = await getRunBlockSchema(desc, dir, { vars, runeKey: key })
   let parsed = null
   if (schema) {
     parsed = parseArgs(args, schema)
@@ -150,7 +154,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
       if (undeclared.length) {
         throw new Error(`Invalid arguments for "${key}":\n  ${undeclared.join('\n  ')}\nRun \`crunes run ${key} --help\` for usage.`)
       }
-      callArgs = [...desc.argv, ...mapToArgv(schema, parsed)]
+      callArgs = [...fixedArgs, ...mapToArgv(schema, parsed)]
     }
   }
 
@@ -165,7 +169,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
     CRUNES_RUNE_KEY: key,
     CRUNES_LIFECYCLE: 'run',
     ...(parsed ? { CRUNES_ARGS: JSON.stringify(parsed) } : {}),
-    CRUNES_VARS: JSON.stringify(entry.vars ?? {}),
+    CRUNES_VARS: JSON.stringify(vars),
     ...extraEnv,
   }
   // Do not leak an outer crunes invocation's CRUNES_ARGS into a schema-less child script rune.

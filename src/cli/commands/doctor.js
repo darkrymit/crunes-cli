@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { loadConfig, coercePlugins } from '../../core/config.js'
+import { loadConfig, coercePlugins, enabledPluginKeys } from '../../core/config.js'
 import { getConfigPath, readRawConfig } from '../../core/config-writer.js'
 import { output } from '../../shared/output.js'
 import { describeRunBlock } from '../../rune/native/run-block.js'
@@ -13,6 +13,7 @@ import { isNativeRune, trustDigest, trustState } from '../../plugin/native.js'
 import { resolvePluginRune } from '../../rune/resolver.js'
 import { blockOf } from '../../core/rune-entry.js'
 import { overlay, settle, unmatchedRemovals } from '../../core/extend.js'
+import { expandRules, expandVars } from '../../core/placeholders.js'
 
 /**
  * Audit installed plugins for native runes and their trust status.
@@ -145,7 +146,33 @@ export function collectExtendWarnings(layers, pluginRunes) {
   return warnings
 }
 
-/** The manifest entry behind every configured rune key that refers to a plugin rune. */
+/** Allow rules that grant nothing because an env value is missing, and settings that cannot be filled. */
+export function collectSkippedRules(config, pluginRunes) {
+  const found = []
+  const runes = config.runes ?? {}
+  for (const key of new Set([...Object.keys(runes), ...Object.keys(pluginRunes)])) {
+    const where = `runes["${key}"]`
+    const shipped = pluginRunes[key]
+    const entry = runes[key]
+    try {
+      const vars = expandVars(overlay(shipped?.vars, entry?.vars ?? runes[entry?.plugin]?.vars), { where })
+      for (const mode of ['run', 'repl']) {
+        const granted = blockOf(entry, mode)?.permissions ?? blockOf(runes[entry?.plugin], mode)?.permissions
+        const { allow, deny } = overlay(blockOf(shipped, mode)?.permissions, granted)
+        const at = `${where}.${mode}.permissions`
+        for (const { rule, name } of expandRules(allow, { vars, where: at, kind: 'allow' }).skipped) {
+          found.push(`${at}.allow: "${rule}" grants nothing — ${name} is not set`)
+        }
+        expandRules(deny, { vars, where: at, kind: 'deny' })
+      }
+    } catch (err) {
+      found.push(err.message)
+    }
+  }
+  return found
+}
+
+/** The manifest entry behind every rune key that refers to a plugin rune, configured or only enabled. */
 async function pluginRunesOf(config) {
   const found = {}
   for (const [key, entry] of Object.entries(config.runes ?? {})) {
@@ -154,6 +181,17 @@ async function pluginRunesOf(config) {
     try {
       found[key] = (await loadPluginJson(match.pluginDir)).runes[match.runeKey]
     } catch { /* an unreadable manifest is reported when the rune runs */ }
+  }
+  const aliased = new Set(Object.values(config.runes ?? {}).map(entry => entry?.plugin))
+  let registry
+  try { registry = await loadRegistry() } catch { return found }
+  for (const pluginKey of enabledPluginKeys(config)) {
+    let runes = {}
+    try { runes = (await loadPluginJson(registry.plugins[pluginKey].path)).runes } catch { continue }
+    for (const [runeKey, rune] of Object.entries(runes)) {
+      const key = `${pluginKey}:${runeKey}`
+      if (!aliased.has(key)) found[key] ??= rune
+    }
   }
   return found
 }
@@ -230,12 +268,14 @@ export async function handler({ format = 'text', projectRoot = process.cwd() } =
 
   const extendWarnings = []
   if (config) {
+    const pluginRunes = await pluginRunesOf(config)
+    for (const message of collectSkippedRules(config, pluginRunes)) record(true, 'info', message)
     const localRaw = projectRaw && readRawConfig(getConfigPath({ configRoot: projectRoot, local: true }))
     extendWarnings.push(...collectExtendWarnings([
       { name: 'global config.json', raw: process.env.CRUNES_NO_GLOBAL === '1' ? null : globalRaw },
       { name: 'config.json', raw: projectRaw },
       { name: 'config.local.json', raw: localRaw },
-    ].filter(layer => layer.raw), await pluginRunesOf(config)))
+    ].filter(layer => layer.raw), pluginRunes))
   }
 
   for (const warning of [...collectLayerWarnings({ global: globalRaw ?? {}, project: projectRaw ?? {} }), ...extendWarnings]) {
