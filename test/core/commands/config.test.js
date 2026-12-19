@@ -3,6 +3,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { getHandler, setHandler, unsetHandler, listHandler, grantHandler } from '../../../src/core/commands/config.js'
+import { computeEffectivePermissions } from '../../../src/rune/permissions/permissions.js'
+import { scopedPermissions } from '../../../src/core/rune-entry.js'
 
 describe('crunes config command handlers', () => {
   let tmpDir
@@ -59,8 +61,43 @@ describe('crunes config command handlers', () => {
     await grantHandler({ rune: 'm', grant: 'fs.read:a', kind: 'allow', repl: true, configRoot: tmpDir })
 
     const saved = JSON.parse(await fs.readFile(path.join(tmpDir, '.crunes', 'config.json'), 'utf8'))
-    expect(saved.runes.m.run.permissions.allow).toEqual(['fs.read:*', 'shell.run:git'])
-    expect(saved.runes.m.repl.permissions.allow).toEqual(['fs.read:a'])
+    expect(saved.runes.m.run.permissions).toEqual({ 'allow+': ['fs.read:*', 'shell.run:git'] })
+    expect(saved.runes.m.repl.permissions).toEqual({ 'allow+': ['fs.read:a'] })
+  })
+
+  it('allow and deny append to a plain list the file already has', async () => {
+    const file = path.join(tmpDir, '.crunes', 'config.json')
+    await fs.writeFile(file, JSON.stringify({ runes: { m: { run: { command: 'm.rune.js', permissions: { allow: ['fs.read:a'], deny: ['fs.read:b'] } } } } }))
+    await grantHandler({ rune: 'm', grant: 'fs.read:c', kind: 'allow', configRoot: tmpDir })
+    await grantHandler({ rune: 'm', grant: 'fs.read:d', kind: 'deny', configRoot: tmpDir })
+    const saved = JSON.parse(await fs.readFile(file, 'utf8'))
+    expect(saved.runes.m.run.permissions).toEqual({ allow: ['fs.read:a', 'fs.read:c'], deny: ['fs.read:b', 'fs.read:d'] })
+  })
+
+  it('allowing one rule on a plugin rune keeps the grants the plugin ships', async () => {
+    await grantHandler({ rune: 'mp@p:r', grant: 'fs.read:x/**', kind: 'allow', configRoot: tmpDir })
+    const saved = JSON.parse(await fs.readFile(path.join(tmpDir, '.crunes', 'config.json'), 'utf8'))
+    const effective = computeEffectivePermissions({ run: { allow: ['shell.run:node *'] } }, scopedPermissions(saved.runes['mp@p:r']), 'run')
+    expect(effective.allow).toEqual(['shell.run:node *', 'fs.read:./x/**'])
+  })
+
+  it('get, set and unset treat a var name with dots as one name', async () => {
+    const read = async () => JSON.parse(await fs.readFile(path.join(tmpDir, '.crunes', 'config.json'), 'utf8')).runes.m.vars
+    await setHandler({ path: 'runes.m.vars.qdev.enable', value: '["logs"]', configRoot: tmpDir })
+    expect(await read()).toEqual({ depth: 1, 'qdev.enable': ['logs'] })
+    await setHandler({ path: 'runes.m.vars.qdev.enable', value: '["health"]', configRoot: tmpDir })
+    expect((await read())['qdev.enable']).toEqual(['health'])
+    await getHandler({ path: 'runes.m.vars.qdev.enable', configRoot: tmpDir })
+    expect(stdout).toContain('health')
+    await unsetHandler({ path: 'runes.m.vars.qdev.enable', configRoot: tmpDir })
+    expect(await read()).toEqual({ depth: 1 })
+  })
+
+  it('set still reaches a field of an object var', async () => {
+    await setHandler({ path: 'runes.m.vars.image', value: '{"w":1}', configRoot: tmpDir })
+    await setHandler({ path: 'runes.m.vars.image.h', value: '2', configRoot: tmpDir })
+    const saved = JSON.parse(await fs.readFile(path.join(tmpDir, '.crunes', 'config.json'), 'utf8'))
+    expect(saved.runes.m.vars.image).toEqual({ w: 1, h: 2 })
   })
 
   it('list --format json --show-origin outputs merged config and layer paths', async () => {

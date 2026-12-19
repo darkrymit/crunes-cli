@@ -1,5 +1,6 @@
 import os from 'node:os'
 import { isGlobMatch, isWildcardMatch } from '../../shared/match.js'
+import { overlay } from '../../core/extend.js'
 import { resolvePath } from '../api/utils.js'
 import { matchFetchPermission } from './permissions-http.js'
 import { matchEnvPermission } from './permissions-env.js'
@@ -197,18 +198,14 @@ function normalizePattern(perm) {
 
 /**
  * Compute effective allow/deny from plugin.json permissions + optional project override.
- * Must be namespaced under the requested lifecycle (e.g. `run`).
+ * Must be namespaced under the requested lifecycle (e.g. `run`). The project's lists replace the
+ * plugin's, or extend them when written `allow+`, `allow-`, `deny+`, `deny-`.
  */
 export function computeEffectivePermissions(pluginPerms, projectPerms, lifecycle) {
-  const namespacePlugin = pluginPerms?.[lifecycle] || {}
-  const namespaceProject = projectPerms?.[lifecycle]
-
-  const pluginAllow = (namespacePlugin.allow ?? []).map(normalizePattern)
-  const pluginDeny  = (namespacePlugin.deny  ?? []).map(normalizePattern)
-
+  const { allow, deny } = overlay(pluginPerms?.[lifecycle], projectPerms?.[lifecycle], `${lifecycle}.permissions`)
   return {
-    allow: namespaceProject?.allow ? namespaceProject.allow.map(normalizePattern) : pluginAllow,
-    deny:  [...pluginDeny, ...(namespaceProject?.deny ?? []).map(normalizePattern)],
+    allow: (allow ?? []).map(normalizePattern),
+    deny:  (deny  ?? []).map(normalizePattern),
   }
 }
 

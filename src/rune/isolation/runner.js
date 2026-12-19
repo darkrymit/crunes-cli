@@ -21,6 +21,7 @@ import { computeEffectivePermissions, makePermissionChecker } from '../permissio
 import { isVerbose } from '../../shared/output.js'
 import * as EMBEDDED from './embedded.js'
 import { scopedPermissions, blockModule } from '../../core/rune-entry.js'
+import { overlay } from '../../core/extend.js'
 import { parseArgs } from '../api/args-parser.js'
 import { RuneSession } from '../api/rune.js'
 import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
@@ -1947,8 +1948,7 @@ export async function getReplSchema(runeFile, effective, args, projectDir, {
 export async function executePluginRune({ pluginDir, pluginCacheDir, runeKey, pluginJson, projectPerms, projectVars = {}, args, projectDir, opts, runeCallback, sections, lifecycle = 'run', onEvent = null, instanceId = '1', runtime = null }) {
   const runePerms     = scopedPermissions(pluginJson.runes[runeKey]) ?? {}
   const effective     = computeEffectivePermissions(runePerms, projectPerms, lifecycle)
-  const runeVars      = pluginJson.runes[runeKey]?.vars ?? {}
-  const effectiveVars = { ...runeVars, ...projectVars }
+  const effectiveVars = overlay(pluginJson.runes[runeKey]?.vars, projectVars, `runes["${runeKey}"].vars`)
   return runPluginRune(pluginDir, pluginCacheDir, runeKey, pluginJson, effective, args, projectDir, {
     ...opts,
     runeCallback,

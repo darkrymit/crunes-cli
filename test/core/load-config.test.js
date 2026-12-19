@@ -80,3 +80,47 @@ describe('loadConfig layering', () => {
     expect(() => loadConfig(dir)).toThrow(/config\.json is invalid JSON/)
   })
 })
+
+describe('loadConfig — extending a list instead of rewriting it', () => {
+  const writeLocal = obj => writeFileSync(path.join(dir, '.crunes', 'config.local.json'), JSON.stringify(obj))
+  const rune = (permissions, vars) => ({ runes: { r: { run: { command: 'r.rune.js', permissions }, vars } } })
+
+  it('keeps an inherited deny when a higher layer sets only allow', () => {
+    writeProject(dir, rune({ allow: ['fs.read:**'], deny: ['fs.read:secrets/**'] }))
+    writeLocal({ runes: { r: { run: { permissions: { allow: ['shell.run:git *'] } } } } })
+    expect(loadConfig(dir).runes.r.run.permissions).toEqual({ allow: ['shell.run:git *'], deny: ['fs.read:secrets/**'] })
+  })
+
+  it('applies + and - to grants and vars of a project rune', () => {
+    writeProject(dir, rune({ allow: ['fs.read:a', 'fs.read:b'] }, { 'x.enable': ['logs', 'sql'] }))
+    writeLocal({ runes: { r: {
+      run: { permissions: { 'allow+': ['fs.read:c'], 'allow-': ['fs.read:a'] } },
+      vars: { 'x.enable+': ['server.start'], 'x.enable-': ['/^sql$/'] },
+    } } })
+    const { run, vars } = loadConfig(dir).runes.r
+    expect(run.permissions).toEqual({ allow: ['fs.read:b', 'fs.read:c'] })
+    expect(vars).toEqual({ 'x.enable': ['logs', 'server.start'] })
+  })
+
+  it('resolves + in the file that declares the rune', () => {
+    writeProject(dir, rune({ 'allow+': ['fs.read:a'] }, { 'l+': ['x'] }))
+    const { run, vars } = loadConfig(dir).runes.r
+    expect(run.permissions).toEqual({ allow: ['fs.read:a'] })
+    expect(vars).toEqual({ l: ['x'] })
+  })
+
+  it('leaves a plugin rune pending, for the plugin defaults to be applied beneath', () => {
+    writeProject(dir, { runes: { 'mp@p:r': { run: { permissions: { 'allow+': ['fs.read:a'] } }, vars: { 'l+': ['x'] } } } })
+    writeLocal({ runes: { 'mp@p:r': { vars: { 'l-': ['y'] } } } })
+    const entry = loadConfig(dir).runes['mp@p:r']
+    expect(entry.run.permissions).toEqual({ 'allow+': ['fs.read:a'] })
+    expect(entry.vars).toEqual({ 'l+': ['x'], 'l-': ['y'] })
+  })
+
+  it('refuses an ambiguous or broken operator, naming the file and the rune', () => {
+    writeProject(dir, rune({ allow: ['a'], 'allow+': ['b'] }))
+    expect(() => loadConfig(dir)).toThrow(/config\.json: runes\["r"\]\.run\.permissions has both "allow" and "allow\+"/)
+    writeProject(dir, rune({ allow: [] }, { 'l-': ['/(/'] }))
+    expect(() => loadConfig(dir)).toThrow(/config\.json: runes\["r"\]\.vars/)
+  })
+})

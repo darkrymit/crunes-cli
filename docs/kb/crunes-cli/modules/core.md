@@ -29,9 +29,13 @@ There is no `<store>/config.local.json`: the global layer is already machine-loc
 | Key | Rule | Why |
 |---|---|---|
 | top-level primitives | higher layer wins | no meaningful merge exists |
-| `runes`, `templates`, per-entry `vars` | deep merge | a layer adds an entry or changes one field without erasing the one beneath |
-| `permissions` | replaced per rune | a project that touches a rune's grants owns them entirely, which is what lets it *restrict* |
+| `runes`, `templates` | merged by name, then field by field | a layer adds an entry or changes one field without erasing the one beneath |
+| `vars`, and `allow` and `deny` in a block's `permissions` | each key replaced, or extended with `key+` and `key-` | a layer that wants one more entry does not restate, and later fall behind, the list beneath it |
 | `plugins` | boolean map, merged | `false` must be able to override `true` |
+
+**`src/core/extend.js` is the only code that extends a value.** `key` replaces, `key-` removes exact entries or those a `/regex/` matches, `key+` adds; within a layer removal runs first. An object value is extended by its fields. `key` beside `key+` or `key-` in one file is refused. The rule is stated for authors in the [Permission concept](kb:crunes/concepts/permission.md).
+
+**A plugin rune's operations stay pending after `loadConfig`.** The plugin's own defaults lie beneath every config layer and are read later, so a merged entry for a plugin rune can still hold `allow+` or `allow-`; `overlay` applies it to the manifest's values. A project's own rune comes out settled, with plain keys only.
 
 **`plugins` is a map, not a union array.** An array structurally cannot express *off*: with a global layer beneath it, a project could never disable something the layer above enabled. Legacy arrays are read and coerced to all-`true`, and the first write converts the file. `enabledPluginKeys(config)` is the only correct way to read the set, because a key set to `false` must not count.
 

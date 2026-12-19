@@ -33,14 +33,22 @@ describe('computeEffectivePermissions', () => {
     expect(result.allow).toEqual(['fs.read:./src/**'])
   })
 
-  it('merges plugin deny and project deny', () => {
+  it('project deny replaces plugin deny, and deny+ adds to it', () => {
+    const plugin = { use: { allow: [], deny: ['shell:**'] } }
+    expect(computeEffectivePermissions(plugin, { use: { deny: ['fs.read:/etc/**'] } }, 'use').deny)
+      .toEqual(['fs.read:/etc/**'])
+    expect(computeEffectivePermissions(plugin, { use: { 'deny+': ['fs.read:/etc/**'] } }, 'use').deny)
+      .toEqual(['shell:**', 'fs.read:/etc/**'])
+  })
+
+  it('allow+ keeps the plugin grants and allow- drops the ones it matches', () => {
+    const plugin = { use: { allow: ['fs.read:~/.claude*/projects/**', 'fs.read:~/.gemini/**', 'shell.run:node *'] } }
     const result = computeEffectivePermissions(
-      { use: { allow: [], deny: ['shell:**'] } },
-      { use: { deny: ['fs.read:/etc/**'] } },
+      plugin,
+      { use: { 'allow+': ['fs.read:~/sandboxes/**'], 'allow-': ['/gemini/'] } },
       'use'
     )
-    expect(result.deny).toContain('shell:**')
-    expect(result.deny).toContain('fs.read:/etc/**')
+    expect(result.allow).toEqual(['fs.read:~/.claude*/projects/**', 'shell.run:node *', 'fs.read:~/sandboxes/**'])
   })
 
   it('handles missing allow/deny gracefully', () => {
@@ -49,14 +57,14 @@ describe('computeEffectivePermissions', () => {
     expect(result.deny).toEqual([])
   })
 
-  it('project deny adds to plugin deny even when project allow is set', () => {
+  it('keeps the plugin deny when the project sets only allow', () => {
     const result = computeEffectivePermissions(
       { use: { allow: ['fs.read:**'], deny: ['shell:**'] } },
-      { use: { allow: ['fs.read:**'], deny: ['fs.write:**'] } },
+      { use: { allow: ['fs.read:src/**'] } },
       'use'
     )
-    expect(result.deny).toContain('shell:**')
-    expect(result.deny).toContain('fs.write:./**')
+    expect(result.allow).toEqual(['fs.read:./src/**'])
+    expect(result.deny).toEqual(['shell:**'])
   })
 
   it('normalizes fs.read and fs.glob relative paths to use ./ prefix', () => {

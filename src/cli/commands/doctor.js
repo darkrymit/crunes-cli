@@ -10,6 +10,9 @@ import { resolveInterpreter, assertNotMissedRename, onPath } from '../../rune/na
 import { loadRegistry } from '../../plugin/registry.js'
 import { loadPluginJson } from '../../plugin/manifest.js'
 import { isNativeRune, trustDigest, trustState } from '../../plugin/native.js'
+import { resolvePluginRune } from '../../rune/resolver.js'
+import { blockOf } from '../../core/rune-entry.js'
+import { overlay, settle, unmatchedRemovals } from '../../core/extend.js'
 
 /**
  * Audit installed plugins for native runes and their trust status.
@@ -104,6 +107,57 @@ export function collectLayerWarnings({ global = {}, project = {} } = {}) {
   return warnings
 }
 
+const EXTENDABLE = [
+  { at: 'vars', read: entry => entry?.vars },
+  { at: 'run.permissions', read: entry => blockOf(entry, 'run')?.permissions },
+  { at: 'repl.permissions', read: entry => blockOf(entry, 'repl')?.permissions },
+]
+
+/**
+ * Where a layer drops inherited settings without saying so, or asks to remove what is not there.
+ * layers: [{ name, raw }], lowest first. pluginRunes: the manifest entry behind each rune key that
+ * refers to a plugin rune.
+ */
+export function collectExtendWarnings(layers, pluginRunes) {
+  const warnings = []
+  for (const key of new Set(layers.flatMap(({ raw }) => Object.keys(raw.runes ?? {})))) {
+    for (const { at, read } of EXTENDABLE) {
+      const shipped = settle(read(pluginRunes[key]))
+      let current = shipped
+      for (const { name, raw } of layers) {
+        const over = read(raw.runes?.[key])
+        if (!over) continue
+        const where = `${name}: runes["${key}"].${at}`
+        for (const [field, removals] of Object.entries(over)) {
+          if (!field.endsWith('-')) continue
+          for (const entry of unmatchedRemovals(current[field.slice(0, -1)], removals)) {
+            warnings.push(`${where}["${field}"] — ${JSON.stringify(entry)} matches nothing, so it removes nothing`)
+          }
+        }
+        const hidden = at !== 'vars' && over.allow ? (shipped.allow ?? []).filter(grant => !over.allow.includes(grant)) : []
+        if (hidden.length) {
+          warnings.push(`${where}.allow drops ${hidden.length} of the plugin's ${shipped.allow.length} grants — write "allow+" to add to them instead`)
+        }
+        current = overlay(current, over, where)
+      }
+    }
+  }
+  return warnings
+}
+
+/** The manifest entry behind every configured rune key that refers to a plugin rune. */
+async function pluginRunesOf(config) {
+  const found = {}
+  for (const [key, entry] of Object.entries(config.runes ?? {})) {
+    const match = await resolvePluginRune(config, entry?.plugin ?? key)
+    if (!match) continue
+    try {
+      found[key] = (await loadPluginJson(match.pluginDir)).runes[match.runeKey]
+    } catch { /* an unreadable manifest is reported when the rune runs */ }
+  }
+  return found
+}
+
 export async function handler({ format = 'text', projectRoot = process.cwd() } = {}) {
   let anyFailed = false
   const checks = []
@@ -174,7 +228,17 @@ export async function handler({ format = 'text', projectRoot = process.cwd() } =
     record(true, 'info', 'No project config — crunes runs rootless here, writing no local state')
   }
 
-  for (const warning of collectLayerWarnings({ global: globalRaw ?? {}, project: projectRaw ?? {} })) {
+  const extendWarnings = []
+  if (config) {
+    const localRaw = projectRaw && readRawConfig(getConfigPath({ configRoot: projectRoot, local: true }))
+    extendWarnings.push(...collectExtendWarnings([
+      { name: 'global config.json', raw: process.env.CRUNES_NO_GLOBAL === '1' ? null : globalRaw },
+      { name: 'config.json', raw: projectRaw },
+      { name: 'config.local.json', raw: localRaw },
+    ].filter(layer => layer.raw), await pluginRunesOf(config)))
+  }
+
+  for (const warning of [...collectLayerWarnings({ global: globalRaw ?? {}, project: projectRaw ?? {} }), ...extendWarnings]) {
     warnings.push(warning)
     if (!jsonMode) output.warn(warning)
   }

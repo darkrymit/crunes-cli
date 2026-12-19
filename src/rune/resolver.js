@@ -8,6 +8,7 @@ import { enabledPluginKeys, getRune, normaliseRune } from '../core/config.js'
 import { getLocalBase, getStorePath } from '../store/index.js'
 import { runRunBlock } from './native/run-block.js'
 import { scopedPermissions, blockModule } from '../core/rune-entry.js'
+import { overlay } from '../core/extend.js'
 
 export { getRune, normaliseRune }
 
@@ -88,7 +89,7 @@ async function runPluginMatch({ match, pluginJson, projectPerms, projectVars, ke
     const state = trustState(registry.plugins?.[pluginKey], runeKey, trustDigest(pluginDir, rune))
     if (state !== 'trusted') throw untrustedError(pluginKey, runeKey, state)
     process.stderr.write(`[crunes] ${pluginKey}:${runeKey} is a plugin script: it runs natively, outside the sandbox, with your full access.\n`)
-    const entry = { run: rune.run, args: rune.args, vars: { ...(rune.vars ?? {}), ...projectVars } }
+    const entry = { run: rune.run, args: rune.args, vars: overlay(rune.vars, projectVars, `runes["${key}"].vars`) }
     const result = await runRunBlock({
       dir, key, args, entry, opts, configDir: pluginDir, runeCallback, instanceId,
       extraEnv: { CRUNES_PLUGIN_ROOT: pluginDir },
@@ -203,7 +204,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
       projectPerms ?? {},
       'repl'
     )
-    const vars = { ...(pluginJson.runes[runeKey]?.vars ?? {}), ...(config.runes?.[`${pluginKey}:${runeKey}`]?.vars ?? {}) }
+    const vars = overlay(pluginJson.runes[runeKey]?.vars, config.runes?.[`${pluginKey}:${runeKey}`]?.vars, `runes["${pluginKey}:${runeKey}"].vars`)
     return {
       async createReplSession(args, opts = {}) {
         const { getPluginRunePath, runRuneInRepl } = await import('./isolation/runner.js')
@@ -259,7 +260,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
       projectPerms ?? {},
       'repl'
     )
-    const vars = { ...(pluginJson.runes[runeKey]?.vars ?? {}), ...(config.runes?.[`${pluginKey}:${runeKey}`]?.vars ?? {}) }
+    const vars = overlay(pluginJson.runes[runeKey]?.vars, config.runes?.[`${pluginKey}:${runeKey}`]?.vars, `runes["${pluginKey}:${runeKey}"].vars`)
     return {
       async createReplSession(args, opts = {}) {
         const { getPluginRunePath, runRuneInRepl } = await import('./isolation/runner.js')

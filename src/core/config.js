@@ -4,6 +4,7 @@ import { getStorePath } from '../store/index.js'
 import { isPathCommand } from '../shared/command.js'
 import { isInlineSchema, normaliseJsonSchema } from '../rune/native/schema.js'
 import { closestMatch } from '../cli/argv.js'
+import { assertOperators, fold, settle } from './extend.js'
 
 const TOP_LEVEL_KEYS = ['format', 'runes', 'plugins', 'templates', 'marketplaces', '$schema']
 const RUNE_ENTRY_KEYS = ['run', 'args', 'repl', 'name', 'description', 'vars', 'plugin']
@@ -93,13 +94,18 @@ export function mergeConfigs(shared, local) {
         merged.runes[key] = {
           ...sharedEntry,
           ...localEntry,
-          vars: { ...sharedEntry.vars, ...localEntry.vars }
+          vars: fold(sharedEntry.vars, localEntry.vars, `runes["${key}"].vars`)
         }
         // Blocks merge key by key, so a layer that only adds grants keeps the command.
         for (const block of BLOCKS) {
           if (isObject(sharedEntry[block]) && isObject(localEntry[block]) &&
               !isInlineSchema(sharedEntry[block]) && !isInlineSchema(localEntry[block])) {
-            merged.runes[key][block] = { ...sharedEntry[block], ...localEntry[block] }
+            const permissions = fold(sharedEntry[block].permissions, localEntry[block].permissions, `runes["${key}"].${block}.permissions`)
+            merged.runes[key][block] = {
+              ...sharedEntry[block],
+              ...localEntry[block],
+              ...(Object.keys(permissions).length && { permissions }),
+            }
           }
         }
       } else {
@@ -131,6 +137,7 @@ const ISOLATE_MODULE = /\.rune\.m?js$/i
 const RUN_BLOCK_KEYS = ['command', 'argv', 'permissions', 'output', 'pass', 'timeout']
 const ARGS_FILE = /\.(rune\.m?js|json)$/i
 const ARGS_BLOCK_KEYS = ['command', 'permissions']
+const PERMISSION_KEYS = ['allow', 'allow+', 'allow-', 'deny', 'deny+', 'deny-']
 const REPL_BLOCK_KEYS = ['command', 'permissions', 'timeout']
 
 function validateBlockShape(where, block, allowedKeys, fileName) {
@@ -148,9 +155,10 @@ function validateBlockShape(where, block, allowedKeys, fileName) {
   }
   if (block.permissions != null) {
     const p = block.permissions
-    if (!isObject(p) || Object.keys(p).some(k => k !== 'allow' && k !== 'deny')) {
-      throw new Error(`${fileName}: ${where}.permissions must be { "allow": [...], "deny": [...] } — grants in a block are not scoped by lifecycle`)
+    if (!isObject(p) || Object.keys(p).some(k => !PERMISSION_KEYS.includes(k))) {
+      throw new Error(`${fileName}: ${where}.permissions must be { "allow": [...], "deny": [...] }, each optionally as "allow+" or "allow-" to extend what is inherited — grants in a block are not scoped by lifecycle`)
     }
+    assertOperators(p, `${fileName}: ${where}.permissions`)
   }
   return block
 }
@@ -169,6 +177,7 @@ function isPluginReference(runeKey, entry) {
 function validateEntry(runeKey, entry, fileName, partial) {
   const at = `runes["${runeKey}"]`
   assertKnownKeys(entry, RUNE_ENTRY_KEYS, at, fileName)
+  if (isObject(entry.vars)) assertOperators(entry.vars, `${fileName}: ${at}.vars`)
 
   if (isPluginReference(runeKey, entry)) {
     if (entry.plugin == null) {
@@ -240,6 +249,24 @@ function validateEntry(runeKey, entry, fileName, partial) {
     if (repl.command !== undefined && !ISOLATE_MODULE.test(repl.command)) {
       throw new Error(`${fileName}: ${at}.repl.command must be a *.rune.js module — a REPL runs in the isolate`)
     }
+  }
+}
+
+/**
+ * Resolve `+` and `-` on the project's own runes once every layer is merged: nothing lies beneath
+ * them. A plugin rune keeps its operations pending, because the plugin's defaults do.
+ */
+function settleEntries(config) {
+  for (const [runeKey, entry] of Object.entries(config.runes ?? {})) {
+    if (!isObject(entry) || isPluginReference(runeKey, entry)) continue
+    const copy = { ...entry }
+    if (isObject(copy.vars)) copy.vars = settle(copy.vars)
+    for (const block of BLOCKS) {
+      if (isObject(copy[block]) && isObject(copy[block].permissions)) {
+        copy[block] = { ...copy[block], permissions: settle(copy[block].permissions) }
+      }
+    }
+    config.runes[runeKey] = copy
   }
 }
 
@@ -324,6 +351,7 @@ export function loadConfig(dir) {
   }
 
   const merged = layers.reduce((acc, layer) => mergeConfigs(acc, layer), {})
+  settleEntries(merged)
   validateMergedRunBlocks(merged, 'config (merged layers)')
   merged[ROOTLESS] = rootless
   return merged

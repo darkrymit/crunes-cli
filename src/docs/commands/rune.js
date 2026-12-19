@@ -2,6 +2,7 @@ import { join, relative } from 'node:path'
 import { loadConfig } from '../../core/config.js'
 import { getRune, resolvePluginRune, resolveRuneFromPlugins } from '../../rune/resolver.js'
 import { scopedPermissions, blockModule } from '../../core/rune-entry.js'
+import { overlay } from '../../core/extend.js'
 import { isNativeRune } from '../../plugin/native.js'
 import { getArgsSchema, getReplSchema, getPluginRunePath } from '../../rune/isolation/runner.js'
 import { loadPluginJson } from '../../plugin/manifest.js'
@@ -56,7 +57,7 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
     basePerms = scopedPermissions(runeDef) ?? {}
     // Same precedence as runRune: an alias entry's own grants and vars, else the override's.
     projectPerms = scopedPermissions(localEntry) ?? scopedPermissions(override)
-    vars = { ...(runeDef.vars ?? {}), ...(localEntry?.vars ?? override?.vars ?? {}) }
+    vars = overlay(runeDef.vars, localEntry?.vars ?? override?.vars, `runes["${key}"].vars`)
     pluginOpts = {
       pluginDir,
       nodeModulesDir: join(pluginCacheDir, 'node_modules'),

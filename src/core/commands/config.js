@@ -19,40 +19,60 @@ function parseJsonValue(raw) {
   }
 }
 
-function getByPath(obj, dotPath) {
-  const parts = dotPath.split('.')
-  let cur = obj
-  for (const p of parts) {
-    if (cur == null || typeof cur !== 'object' || !(p in cur)) return { found: false, value: undefined }
-    cur = cur[p]
+const isObject = v => v != null && typeof v === 'object' && !Array.isArray(v)
+
+/** The keys a dotted path walks through, or null. A key may itself hold dots, so longer keys win. */
+function findKeys(obj, parts) {
+  if (obj == null || typeof obj !== 'object') return null
+  for (let n = parts.length; n > 0; n--) {
+    const key = parts.slice(0, n).join('.')
+    if (!Object.hasOwn(obj, key)) continue
+    if (n === parts.length) return [key]
+    const rest = findKeys(obj[key], parts.slice(n))
+    if (rest) return [key, ...rest]
   }
-  return { found: true, value: cur }
+  return null
+}
+
+/**
+ * The keys to write a dotted path to. What follows `vars` is one var name, dots included, unless it
+ * reaches into an object var that is already there.
+ */
+function keysToWrite(obj, parts) {
+  const found = findKeys(obj, parts)
+  if (found) return found
+  const at = parts[0] === 'runes' ? parts.indexOf('vars', 2) : -1
+  if (at === -1 || at === parts.length - 1) return parts
+  const rune = parts.slice(1, at).join('.')
+  const name = parts.slice(at + 1)
+  const vars = obj.runes?.[rune]?.vars
+  for (let n = name.length - 1; n > 0; n--) {
+    const key = name.slice(0, n).join('.')
+    if (isObject(vars?.[key])) return ['runes', rune, 'vars', key, ...name.slice(n)]
+  }
+  return ['runes', rune, 'vars', name.join('.')]
+}
+
+function getByPath(obj, dotPath) {
+  const keys = findKeys(obj, dotPath.split('.'))
+  if (!keys) return { found: false, value: undefined }
+  return { found: true, value: keys.reduce((cur, key) => cur[key], obj) }
 }
 
 function setByPath(obj, dotPath, value) {
-  const parts = dotPath.split('.')
+  const keys = keysToWrite(obj, dotPath.split('.'))
   let cur = obj
-  for (let i = 0; i < parts.length - 1; i++) {
-    const p = parts[i]
-    if (cur[p] == null || typeof cur[p] !== 'object' || Array.isArray(cur[p])) {
-      cur[p] = {}
-    }
-    cur = cur[p]
+  for (const key of keys.slice(0, -1)) {
+    if (!isObject(cur[key])) cur[key] = {}
+    cur = cur[key]
   }
-  cur[parts[parts.length - 1]] = value
+  cur[keys.at(-1)] = value
 }
 
 function unsetByPath(obj, dotPath) {
-  const parts = dotPath.split('.')
-  let cur = obj
-  for (let i = 0; i < parts.length - 1; i++) {
-    const p = parts[i]
-    if (cur == null || typeof cur !== 'object' || !(p in cur)) return false
-    cur = cur[p]
-  }
-  const last = parts[parts.length - 1]
-  if (cur == null || typeof cur !== 'object' || !(last in cur)) return false
-  delete cur[last]
+  const keys = findKeys(obj, dotPath.split('.'))
+  if (!keys) return false
+  delete keys.slice(0, -1).reduce((cur, key) => cur[key], obj)[keys.at(-1)]
   return true
 }
 
@@ -158,11 +178,13 @@ export async function grantHandler({ rune, grant, kind, repl = false, layer = 'p
   }
   entry[block] ??= {}
   entry[block].permissions ??= {}
-  entry[block].permissions[kind] ??= []
-  if (!entry[block].permissions[kind].includes(grant)) {
-    entry[block].permissions[kind].push(grant)
+  // Extend what is inherited — a plain list would replace the grants a plugin ships.
+  const list = kind in entry[block].permissions ? kind : `${kind}+`
+  entry[block].permissions[list] ??= []
+  if (!entry[block].permissions[list].includes(grant)) {
+    entry[block].permissions[list].push(grant)
   }
   validateConfig(raw, filePath)
   await writeRawConfig(filePath, raw)
-  output.success(`Added ${kind} "${grant}" to ${rune}.${block} in ${layer} (${filePath})`)
+  output.success(`Added ${list} "${grant}" to ${rune}.${block} in ${layer} (${filePath})`)
 }
