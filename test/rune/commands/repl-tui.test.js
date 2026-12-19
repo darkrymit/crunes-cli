@@ -47,6 +47,8 @@ describe.each([['with its own completion', true], ['without its own completion',
     type('/')
     await shows('List every table')
     type('tables')
+    // Tab takes the highlighted entry, so the list has to have narrowed down first.
+    await shows('→ tables')
     type('\t')
     type('\r')
     await shows('GOT /tables;')
