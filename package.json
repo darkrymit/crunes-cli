@@ -12,7 +12,9 @@
   "scripts": {
     "build": "typedoc --options typedoc.json && typedoc --options typedoc-lifecycle.json && typedoc --options typedoc-globals.json && node build.mjs",
     "prepack": "npm run build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:smoke": "vitest run --config vitest.e2e.config.js smoke",
+    "test:e2e": "npm run build && vitest run --config vitest.e2e.config.js"
   },
   "dependencies": {
     "@earendil-works/pi-tui": "1.8.0",

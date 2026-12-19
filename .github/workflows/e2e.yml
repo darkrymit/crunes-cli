@@ -1,0 +1,23 @@
+name: End to end
+
+# Run by hand from the Actions tab, and by the publish workflow before every release.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run test:e2e
