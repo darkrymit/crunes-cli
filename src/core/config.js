@@ -131,7 +131,7 @@ const ISOLATE_MODULE = /\.rune\.m?js$/i
 const RUN_BLOCK_KEYS = ['command', 'argv', 'permissions', 'output', 'pass', 'timeout']
 const ARGS_FILE = /\.(rune\.m?js|json)$/i
 const ARGS_BLOCK_KEYS = ['command', 'permissions']
-const REPL_BLOCK_KEYS = ['command', 'permissions']
+const REPL_BLOCK_KEYS = ['command', 'permissions', 'timeout']
 
 function validateBlockShape(where, block, allowedKeys, fileName) {
   if (typeof block === 'string') {

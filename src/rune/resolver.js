@@ -103,6 +103,7 @@ async function runPluginMatch({ match, pluginJson, projectPerms, projectVars, ke
     lifecycle: 'run',
     onEvent: opts.onEvent ?? null,
     instanceId,
+    runtime: opts.runtime ?? null,
   })
   return normaliseResult(result)
 }
@@ -217,6 +218,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
           runeKey,
           onEvent: opts.onEvent ?? null,
           instanceId: opts.instanceId ?? '1',
+          runtime: opts.runtime ?? null,
         })
       }
     }
@@ -239,6 +241,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
           runeKey: key,
           onEvent: opts.onEvent ?? null,
           instanceId: opts.instanceId ?? '1',
+          runtime: opts.runtime ?? null,
           nodeModulesDir: join(getLocalBase(configDir), 'node_modules'),
           pluginDeps: null,
         })
@@ -271,6 +274,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
           runeKey,
           onEvent: opts.onEvent ?? null,
           instanceId: opts.instanceId ?? '1',
+          runtime: opts.runtime ?? null,
         })
       }
     }

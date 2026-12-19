@@ -73,17 +73,23 @@ declare namespace lifecycle {
    * @param input The input event for this turn.
    * @returns A ReplSignal to control the prompt or end the session, or void to continue.
    */
-  function inputRepl(input: InputEvent): Promise<ReplSignal | string | void> | ReplSignal | string | void
+  function inputRepl(input: InputEvent, signal?: AbortSignal): Promise<ReplSignal | string | void> | ReplSignal | string | void
+
+  interface CompletionItem {
+    value: string
+    label?: string
+    description?: string
+  }
 
   /**
    * Tab completion. Called on Tab key with the current input tokenized.
    * Last element of tokens is the partial word being typed — same convention as resolveCompletions().
-   * Returns candidate strings; host filters by prefix and passes to readline.
+   * Returns candidate strings or `{ value, label?, description? }` items.
    *
    * @param tokens Current input split on whitespace; last element is the partial word.
    * @returns Array of completion candidates.
    */
-  function completeInputRepl(tokens: string[]): Promise<string[]> | string[]
+  function completeInputRepl(tokens: string[]): Promise<Array<string | CompletionItem>> | Array<string | CompletionItem>
 
   /**
    * Optional cleanup hook for REPL sessions.

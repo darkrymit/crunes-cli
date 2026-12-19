@@ -2,7 +2,7 @@ import { loadConfig } from '../../core/config.js'
 import { runRune, describeConfigLayers } from '../resolver.js'
 import { permissionHint } from './denial-hint.js'
 import { renderSection } from '../../shared/render.js'
-import { output, isVerbose } from '../../shared/output.js'
+import { output, isVerbose, isPlain } from '../../shared/output.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { closestMatch } from '../../cli/argv.js'
 
@@ -126,6 +126,7 @@ export async function handler({
       instanceId: '1',
       direct,
       stdin: 'inherit',
+      runtime: { lifecycle: 'run', format, plain: isPlain(), isTTY: !!process.stdout.isTTY },
       onEvent(event) {
         const { type, level, message, meta, section, rune } = event
         if (format === 'jsonl') {

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { parseReplReturn, parseSlashCommand, BUILTIN_SLASH_COMMANDS, parseJsonlInputLine, parseReplArgs, resolveCommandEvent } from '../../../src/rune/commands/repl.js'
+import { parseReplReturn, parseSlashCommand, BUILTIN_SLASH_COMMANDS, parseJsonlInputLine, parseReplArgs, resolveCommandEvent, buildCommandHelp } from '../../../src/rune/commands/repl.js'
+import { normalizeCompletionItems, getHistoryFilePath } from '../../../src/rune/commands/repl-tui.js'
 
 describe('parseReplReturn', () => {
   it('undefined → continue with no prompt change', () => {
@@ -236,5 +237,38 @@ describe('parseReplArgs — bracket syntax', () => {
   it('passes -- through as rune arg', () => {
     const result = parseReplArgs(['myrepl', '--', '--flag'])
     expect(result.runeArgs).toEqual(['--', '--flag'])
+  })
+})
+
+describe('P5 REPL helpers', () => {
+  it('buildCommandHelp formats options and examples for a declared command', () => {
+    const schema = {
+      commands: [{
+        name: 'query',
+        description: 'Run SQL',
+        positionals: [{ spec: '<sql>', description: 'SQL statement' }],
+        options: [{ flags: '--limit <n>', description: 'Max rows' }],
+        examples: [{ usage: '/query SELECT 1', description: 'Quick test' }],
+      }],
+    }
+    const out = buildCommandHelp('query', schema)
+    expect(out).toContain('/query — Run SQL')
+    expect(out).toContain('--limit <n>')
+    expect(out).toContain('/query SELECT 1')
+  })
+
+  it('normalizeCompletionItems handles strings and { value, label, description } objects', () => {
+    expect(normalizeCompletionItems([
+      'tables',
+      { value: 'users', label: 'users', description: 'User table' },
+    ])).toEqual([
+      { name: 'tables', description: '' },
+      { name: 'users', description: 'User table' },
+    ])
+  })
+
+  it('getHistoryFilePath scopes history per rune inside the store', () => {
+    expect(getHistoryFilePath('my:rune')).toContain('repl-history')
+    expect(getHistoryFilePath('my:rune')).toContain('my_rune.txt')
   })
 })

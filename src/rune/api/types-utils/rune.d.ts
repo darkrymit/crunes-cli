@@ -3,6 +3,14 @@ declare namespace rune {
   /** Returns the current rune's key (e.g. 'my-rune' or 'myplugin:my-rune'). null in bootstrap contexts. */
   function key(): string | null
 
+  /** Returns the current runtime context (lifecycle, output format, plain mode, TTY). */
+  function context(): {
+    lifecycle: 'run' | 'repl'
+    format: 'text' | 'json' | 'jsonl'
+    plain: boolean
+    isTTY: boolean
+  }
+
   /**
    * Returns formatted CLI help text for the current rune, scoped to a command path.
    * Omit `path` (or pass an empty string/array) for the rune command index.

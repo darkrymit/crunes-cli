@@ -1399,6 +1399,12 @@ async function injectUtils(isolate, context, utils, _runeCallback, vars, project
   setGlobal('$__rune_lifecycle',       runeContext?.lifecycle ?? 'run')
   setGlobal('$__rune_args_schema',     JSON.stringify(runeContext?.argsSchema ?? null))
   setGlobal('$__rune_commands_schema', JSON.stringify(runeContext?.commandsSchema ?? null))
+  setGlobal('$__rune_runtime_context', JSON.stringify(runeContext?.runtime ?? {
+    lifecycle: runeContext?.lifecycle ?? 'run',
+    format: 'text',
+    plain: false,
+    isTTY: false,
+  }))
 
   const [, mdMod, treeMod, utilsMod] = await Promise.all([
     Promise.all(setOps),
@@ -1475,6 +1481,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
   runeKey = null,
   onEvent = null,
   instanceId = '1',
+  runtime = null,
 } = {}) {
   const wrappedOnEvent = onEvent ? (event) => onEvent({ ...event, instanceId, rune: runeKey }) : null
   const augmented = {
@@ -1507,7 +1514,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     }))
 
     if (isVerbose) console.error(`[crunes:debug] injecting utils and console...`)
-    let runeContext = { key: runeKey, lifecycle, argsSchema: null, commandsSchema: null }
+    let runeContext = { key: runeKey, lifecycle, argsSchema: null, commandsSchema: null, runtime }
     if (lifecycle === 'run') {
       try {
         runeContext.argsSchema = await getArgsSchema(runeFile, effective, projectDir, { vars, nodeModulesDir, pluginDeps, pluginDir, pluginId, runeKey })
@@ -1937,7 +1944,7 @@ export async function getReplSchema(runeFile, effective, args, projectDir, {
 /**
  * Compute effective permissions and run a plugin rune. Convenience wrapper for core.js.
  */
-export async function executePluginRune({ pluginDir, pluginCacheDir, runeKey, pluginJson, projectPerms, projectVars = {}, args, projectDir, opts, runeCallback, sections, lifecycle = 'run', onEvent = null, instanceId = '1', }) {
+export async function executePluginRune({ pluginDir, pluginCacheDir, runeKey, pluginJson, projectPerms, projectVars = {}, args, projectDir, opts, runeCallback, sections, lifecycle = 'run', onEvent = null, instanceId = '1', runtime = null }) {
   const runePerms     = scopedPermissions(pluginJson.runes[runeKey]) ?? {}
   const effective     = computeEffectivePermissions(runePerms, projectPerms, lifecycle)
   const runeVars      = pluginJson.runes[runeKey]?.vars ?? {}
@@ -1951,6 +1958,7 @@ export async function executePluginRune({ pluginDir, pluginCacheDir, runeKey, pl
     runeKey,
     onEvent,
     instanceId,
+    runtime,
   })
 }
 
@@ -1972,6 +1980,7 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
   runeKey = null,
   onEvent = null,
   instanceId = '1',
+  runtime = null,
 } = {}) {
   const wrappedOnEvent = onEvent ? (event) => onEvent({ ...event, instanceId, rune: runeKey }) : null
   const augmented = {
@@ -1994,7 +2003,7 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
     throw new Error(`PermissionError: ${msg}`)
   }))
 
-  let runeContext = { key: runeKey, lifecycle: 'repl', argsSchema: null, commandsSchema: null }
+  let runeContext = { key: runeKey, lifecycle: 'repl', argsSchema: null, commandsSchema: null, runtime }
   try {
     const { argsSchema, commandsSchema } = await getReplSchema(runeFile, effective, [], projectDir, { vars, nodeModulesDir, pluginDeps, pluginDir, runeKey })
     runeContext.argsSchema = argsSchema ?? null
@@ -2159,12 +2168,37 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
 
   const hasComplete = await context.eval('typeof __crunes_completeInputRepl !== "undefined"')
 
-  async function step(input) {
-    return context.evalClosure(
-      `return (async () => { return await __crunes_inputRepl($0) })()`,
-      [input],
-      { arguments: { copy: true }, result: { promise: true, copy: true } }
-    )
+  async function step(input, { signal } = {}) {
+    await context.eval('globalThis.__crunes_createStepSignal()')
+    const onAbort = () => {
+      context.eval('globalThis.__crunes_abortStep?.()').catch(() => {})
+    }
+    if (signal?.aborted) onAbort()
+    signal?.addEventListener('abort', onAbort, { once: true })
+    try {
+      const evalPromise = context.evalClosure(
+        `return (async () => { return await __crunes_inputRepl($0, globalThis.__crunes_stepSignal) })()`,
+        [input],
+        { arguments: { copy: true }, result: { promise: true, copy: true } }
+      )
+      if (!signal) return await evalPromise
+      const abortPromise = new Promise((_, reject) => {
+        if (signal.aborted) {
+          const err = new Error('Cancelled')
+          err.name = 'AbortError'
+          reject(err)
+          return
+        }
+        signal.addEventListener('abort', () => {
+          const err = new Error('Cancelled')
+          err.name = 'AbortError'
+          reject(err)
+        }, { once: true })
+      })
+      return await Promise.race([evalPromise, abortPromise])
+    } finally {
+      signal?.removeEventListener('abort', onAbort)
+    }
   }
 
   async function complete(tokens) {

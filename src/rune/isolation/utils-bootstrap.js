@@ -1905,6 +1905,41 @@ const __runeKey            = typeof $__rune_key !== 'undefined' ? $__rune_key : 
 const __runeLifecycle      = typeof $__rune_lifecycle !== 'undefined' ? $__rune_lifecycle : 'run'
 const __runeArgsSchema     = typeof $__rune_args_schema !== 'undefined' ? JSON.parse($__rune_args_schema) : null
 const __runeCommandsSchema = typeof $__rune_commands_schema !== 'undefined' ? JSON.parse($__rune_commands_schema) : null
+const __runeRuntimeContext = typeof $__rune_runtime_context !== 'undefined'
+  ? JSON.parse($__rune_runtime_context)
+  : { lifecycle: __runeLifecycle, format: 'text', plain: false, isTTY: false }
+
+globalThis.__crunes_createStepSignal = () => {
+  const listeners = new Set()
+  const signal = {
+    aborted: false,
+    reason: undefined,
+    onabort: null,
+    addEventListener(type, fn) {
+      if (type === 'abort' && typeof fn === 'function') listeners.add(fn)
+    },
+    removeEventListener(type, fn) {
+      if (type === 'abort') listeners.delete(fn)
+    },
+    throwIfAborted() {
+      if (signal.aborted) throw signal.reason ?? new Error('Aborted')
+    },
+  }
+  const abort = (reason) => {
+    if (signal.aborted) return
+    signal.aborted = true
+    signal.reason = reason ?? new Error('Aborted')
+    if (typeof signal.onabort === 'function') {
+      try { signal.onabort({ type: 'abort', target: signal }) } catch {}
+    }
+    for (const fn of listeners) {
+      try { fn({ type: 'abort', target: signal }) } catch {}
+    }
+  }
+  globalThis.__crunes_stepSignal = signal
+  globalThis.__crunes_abortStep = abort
+  return signal
+}
 
 function __renderRuneHelp(path) {
   if (!__runeArgsSchema) return ''
@@ -1931,6 +1966,7 @@ function __renderRuneHelp(path) {
 }
 
 globalThis.utils.rune.key            = () => __runeKey
+globalThis.utils.rune.context        = () => ({ ...__runeRuntimeContext })
 globalThis.utils.rune.helpText       = (path) => __renderRuneHelp(path)
 globalThis.utils.rune.helpSection    = (path) =>
   globalThis.utils.section.create('help', { type: 'markdown', content: __renderRuneHelp(path) })
