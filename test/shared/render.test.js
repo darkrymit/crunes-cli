@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { render, renderSection, formatSection, useColor } from '../../src/shared/render.js'
+import { render, renderSection, useColor } from '../../src/shared/render.js'
 
 describe('render', () => {
   it('returns null for null input', () => {
@@ -102,26 +102,5 @@ describe('useColor', () => {
 
     process.env.NO_COLOR = '1'
     expect(useColor()).toBe(false)
-  })
-})
-
-describe('formatSection', () => {
-  it('produces [rune:section] prefix with name', () => {
-    const out = formatSection({ name: 'result', data: { type: 'markdown', content: '| a | b |' } }, 'my-rune')
-    expect(out).toBe('[my-rune:section] result\n| a | b |')
-  })
-
-  it('uses title over name when present', () => {
-    const out = formatSection({ title: 'My Title', name: 'result', data: { type: 'markdown', content: 'x' } }, 'r')
-    expect(out).toContain('[r:section] My Title')
-  })
-
-  it('appends attrs inline after name', () => {
-    const out = formatSection({
-      name: 'result',
-      attrs: { rowCount: '5' },
-      data: { type: 'markdown', content: 'table' },
-    }, 'sqlite-shell')
-    expect(out).toBe('[sqlite-shell:section] result [rowCount: 5]\ntable')
   })
 })
