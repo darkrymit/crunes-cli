@@ -4,6 +4,7 @@ import { runRune, describeConfigLayers } from '../resolver.js'
 import { permissionHint } from './denial-hint.js'
 import { renderSection } from '../../shared/render.js'
 import { output, isVerbose, isPlain } from '../../shared/output.js'
+import { exitWhenIdle } from '../../shared/exit.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { closestMatch } from '../../cli/argv.js'
 
@@ -16,6 +17,7 @@ const PROCESS_IO = {
   err: text => process.stderr.write(text),
   report: (level, message) => output[level](message),
   exit: code => process.exit(code),
+  exitWhenIdle,
   exitLater: code => { process.exitCode = code },
 }
 
@@ -106,6 +108,7 @@ export async function runCaptured({ key, runeArgs, projectRoot, signal }) {
     err: text => { stderr += text },
     report: (level, message) => { stderr += `${level === 'error' ? '✗' : '⚠'} ${message}\n` },
     exit: code => { throw new CapturedExit(code) },
+    exitWhenIdle: code => { throw new CapturedExit(code) },
     exitLater: code => { exitCode = code },
   }
   try {
@@ -211,7 +214,7 @@ export async function handler({
   } catch (err) {
     if (err instanceof RuneTimeoutError) {
       emitError(io, format, { code: 'TIMEOUT', message: err.message })
-      io.exit(TIMEOUT_STATUS)
+      return io.exitWhenIdle(TIMEOUT_STATUS)
     }
     const msg = isVerbose ? (err.stack || err.message) : err.message
     const hint = permissionHint(err.message, {
@@ -223,7 +226,7 @@ export async function handler({
       code: 'RUN_FAILED',
       message: `Rune "${key}" failed: \n${msg}${hint ?? ''}`,
     })
-    io.exit(1)
+    return io.exitWhenIdle(1)
   }
 
   if (sections?.directExitCode !== undefined) return io.exit(sections.directExitCode)

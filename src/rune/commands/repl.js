@@ -1,4 +1,5 @@
 import readline from 'node:readline'
+import { exitWhenIdle } from '../../shared/exit.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { loadConfig, CONFIG_HINT } from '../../core/config.js'
 import { renderSection } from '../../shared/render.js'
@@ -227,8 +228,7 @@ export async function handler({
   const leave = async () => {
     await closeSession()
     if (!abandoned) return
-    await new Promise(resolve => process.stdout.write('', resolve))
-    process.exit(process.exitCode ?? 0)
+    exitWhenIdle(process.exitCode ?? 0)
   }
 
   // Interactive TTY front end (pi-tui) — never loaded when piped or in jsonl mode.
