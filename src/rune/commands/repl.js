@@ -153,7 +153,7 @@ export async function handler({
     process.exit(1)
   }
 
-  const { resolveRuneEntry } = await import('../resolver.js')
+  const { resolveRuneEntry, grantKey } = await import('../resolver.js')
   let runeEntry
   try {
     enterCall(key)
@@ -163,6 +163,7 @@ export async function handler({
     process.exit(1)
   }
 
+  const allowKey = await grantKey(config, key)
   const instanceId = '1'
   const jsonlMode = format === 'jsonl'
   const inputTimeoutMs = (runeEntry.timeout ?? 0) * 1000
@@ -211,7 +212,7 @@ export async function handler({
   } catch (err) {
     const msg = errorText(err, projectRoot)
     const hint = permissionHint(err.message, {
-      key, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
+      key: allowKey, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
     })
     output.error(`Failed to start REPL for "${key}": ${msg}${hint ?? ''}`)
     if (jsonlMode) {
@@ -221,7 +222,7 @@ export async function handler({
         instance: instanceId,
         code: 'START_FAILED',
         message: msg,
-        ...denialFields(err.message, { key, lifecycle: 'repl' }),
+        ...denialFields(err.message, { key: allowKey, lifecycle: 'repl' }),
       }) + '\n')
     }
     process.exit(1)
@@ -262,6 +263,7 @@ export async function handler({
     const { runTuiRepl } = await import('./repl-tui.js')
     await runTuiRepl({
       key,
+      allowKey,
       session,
       closeSession,
       inputTimeoutMs,
@@ -339,11 +341,11 @@ export async function handler({
           ...(id != null ? { id } : {}),
           code: { AbortError: 'INTERRUPTED', TimeoutError: 'TIMEOUT' }[err?.name] ?? 'STEP_ERROR',
           message: msg,
-          ...denialFields(err.message, { key, lifecycle: 'repl' }),
+          ...denialFields(err.message, { key: allowKey, lifecycle: 'repl' }),
         }) + '\n')
       } else {
         const hint = permissionHint(err.message, {
-          key, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
+          key: allowKey, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
         })
         process.stderr.write(`Error: ${msg}${hint ?? ''}\n`)
       }

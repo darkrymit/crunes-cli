@@ -57,6 +57,37 @@ describe('a rune that writes a file', () => {
     }
   })
 
+  // The printed command is only worth printing if it works as it stands, so these run it.
+  it.each(['own', 'project:own', 'show', 'tools:show', 'mkt@tools:show', 'short'])('runs %s once the printed command is followed', key => {
+    const reader = `import { fs } from '@utils'\nexport async function run() { return (await fs.read('shipped.txt')) + (await fs.read('other.txt')) }`
+    project = makeProject({
+      '.crunes/config.json': {
+        plugins: { 'mkt@tools': true },
+        runes: { own: runeEntry('own', ['fs.read:shipped.txt']), short: { plugin: 'mkt@tools:show' } },
+      },
+      [runePath('own')]: reader,
+      'shipped.txt': 'shipped content, ',
+      'other.txt': 'other content',
+    })
+    const pluginDir = path.join(project.dir, '../store/tools')
+    project.writeStore({
+      'tools/.crunes-plugin/plugin.json': {
+        format: '1', name: 'tools', runes: { show: { run: { command: 'show.rune.js', permissions: { allow: ['fs.read:shipped.txt'] } } } },
+      },
+      'tools/show.rune.js': reader,
+      'plugins.json': { format: '1', plugins: { 'mkt@tools': { version: '1.0.0', path: pluginDir, cacheDir: pluginDir, local: true, consentedPermissions: {} } } },
+    })
+
+    const denied = project.run(['run', '--format', 'json', key])
+    const [, target, grant] = /^crunes config allow (\S+) '(.+)'$/.exec(JSON.parse(denied.stdout).hint)
+    const allowed = project.run(['config', 'allow', target, grant])
+    expect(allowed.code, allowed.report).toBe(0)
+
+    const result = project.run(['run', key])
+    expect(result.code, result.report).toBe(0)
+    expect(result.stdout).toContain('shipped content, other content')
+  })
+
   it('writes the file once the permission is granted', () => {
     project = projectWith(['fs.write:out/**'])
 

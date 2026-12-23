@@ -80,6 +80,20 @@ export async function resolveRuneFromPlugins(config, runeKey) {
 }
 
 /**
+ * The config entry that `crunes config allow` has to name for `key`: a plugin rune is configured under
+ * its full name only. Follows the order runRune resolves a key in.
+ */
+export async function grantKey(config, key) {
+  const localOnly = key.startsWith('project:')
+  if (localOnly) return key.slice('project:'.length)
+  const entry = getRune(config, key)
+  if (entry?.plugin && scopedPermissions(entry)) return key // an alias with permissions of its own uses only those
+  const match = await resolvePluginRune(config, entry?.plugin ?? key)
+    ?? (entry ? null : await resolveRuneFromPlugins(config, key).catch(() => null))
+  return match ? `${match.pluginKey}:${match.runeKey}` : key
+}
+
+/**
  * Run a resolved plugin rune: an isolate module in the sandbox, or a native script or program
  * once it has been trusted in its current form — announced on standard error every time.
  */

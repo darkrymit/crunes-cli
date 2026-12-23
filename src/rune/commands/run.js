@@ -1,6 +1,6 @@
 import { loadConfig, CONFIG_HINT } from '../../core/config.js'
 import { CallDepthError, NoSectionError, RuneTimeoutError, ScriptExitError, TIMEOUT_STATUS } from '../../core/errors.js'
-import { runRune, describeConfigLayers } from '../resolver.js'
+import { runRune, describeConfigLayers, grantKey } from '../resolver.js'
 import { denialFields, permissionHint } from './denial-hint.js'
 import { errorText } from './error-text.js'
 import { renderSection } from '../../shared/render.js'
@@ -237,7 +237,7 @@ export async function handler({
       return io.exitAfterRune(TIMEOUT_STATUS)
     }
     const msg = errorText(err, projectRoot)
-    const denied = { key, lifecycle: 'run', configLayers: describeConfigLayers(configRoot ?? projectRoot) }
+    const denied = { key: await grantKey(config, key), lifecycle: 'run', configLayers: describeConfigLayers(configRoot ?? projectRoot) }
     emitError(io, format, {
       code: 'RUN_FAILED',
       message: err instanceof NoSectionError ? msg : `Rune "${key}" failed: \n${msg}`,

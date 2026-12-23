@@ -59,6 +59,7 @@ export function normalizeCompletionItems(candidates = []) {
 
 export async function runTuiRepl({
   key,
+  allowKey = key,
   session,
   closeSession = () => session.dispose().catch(() => {}),
   inputTimeoutMs = 0,
@@ -297,7 +298,7 @@ export async function runTuiRepl({
       } else {
         const msg = errorText(err, projectRoot)
         const hint = permissionHint(err.message, {
-          key, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
+          key: allowKey, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
         })
         appendNotice(`Error: ${msg}${hint ?? ''}`, red)
       }
