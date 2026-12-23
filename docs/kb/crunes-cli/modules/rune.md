@@ -56,7 +56,7 @@ Without `repl: true` the child is `crunes run <key>` and needs `rune.run:<key>`;
 
 ## Native handlers
 
-A `run` block whose command is not a `*.rune.js` module never touches the isolate: `rune/native/` resolves the runtime from the file name, finds the interpreter, and spawns it. In text format it is given the caller's streams and its exit code becomes crunes's; in the JSON formats its standard output is captured. Five things in that path are not obvious from the code:
+A `run` block whose command is not a `*.rune.js` module never touches the isolate: `rune/native/` resolves the runtime from the file name, finds the interpreter, and spawns it. In text format it is given the caller's streams and its exit code becomes crunes's; in the JSON formats its standard output is captured. Six things in that path are not obvious from the code:
 
 **A timed-out script is stopped with its children, parent first.** A script's children hold its output pipe open, so stopping the script alone leaves crunes waiting on them. The children are listed before the script is signalled — once it ends they are no longer listed under it — and the script goes first so it cannot run its next line after a child it was waiting on dies.
 
@@ -67,6 +67,8 @@ A `run` block whose command is not a `*.rune.js` module never touches the isolat
 **Only runes of a project find its own tools.** `node_modules/.bin` and a virtual environment come before `PATH` for a rune of the project or local layer. A rune of the global config runs in any folder, and one that asks for `git` must not get a `git` that a downloaded project brought along. Plugin runes use `PATH` alone for the same reason.
 
 **Batch files get quotes doubled, not escaped.** `cmd.exe` does not know `\"`: it takes the argument to end there and runs what follows a `&` or `|`. It also reads the arguments a second time where the batch file passes on `%*`. With `""` the text stays inside quotes at each reading. This is how Rust's standard library does it. A line break cannot be passed at all and is refused.
+
+**A list of programs takes no arguments at all.** Nothing says which of them an option is for, so the config is refused when options are declared for a list or for a command above it, and the rune is given an empty schema, which refuses the rest when it is called. Each program is noted in the run history like a command a sandboxed rune runs.
 
 ## Decisions folded here
 

@@ -58,3 +58,12 @@ describe('validatePluginJson — format 1', () => {
       .toThrow('run.permissions must be { "allow": [...], "deny": [...] }')
   })
 })
+
+describe('validatePluginJson — what only a project config may declare', () => {
+  const rune = extra => () => validatePluginJson({ format: '1', runes: { x: { run: 'tools/x.sh', ...extra } } })
+  it('refuses several programs, a folder, variables and commands with a run', () => {
+    expect(rune({ run: [{ command: 'git' }] })).toThrow('run must be a module path')
+    expect(rune({ run: { command: 'git', cwd: 'x' } })).toThrow('unknown field "cwd"')
+    expect(rune({ args: { commands: [{ name: 'a', run: 'git' }] } })).toThrow('only in an args block written in a config file')
+  })
+})

@@ -6,7 +6,7 @@ import { UsageError } from '../../core/errors.js'
 const SCHEMA_KEYS = ['positionals', 'options', 'examples', 'commands']
 const NODE_KEYS = {
   root: SCHEMA_KEYS,
-  command: ['name', 'description', 'to', ...SCHEMA_KEYS],
+  command: ['name', 'description', 'to', 'run', ...SCHEMA_KEYS],
   positional: ['spec', 'description', 'type', 'choices', 'to'],
   option: ['flags', 'description', 'type', 'default', 'required', 'choices', 'to'],
   example: ['usage', 'description'],
@@ -52,13 +52,14 @@ function list(where, node, field) {
 /**
  * Check a schema written as JSON and convert it to the shape the argument parser and help
  * renderer read — the same shape an args(builder) module produces, where an option's default
- * is held in `def`.
+ * is held in `def`. A command may have a `run` of its own only with `ownRuns`, in the config: the
+ * paths in it belong to a layer, which a schema file has none of.
  */
-export function normaliseJsonSchema(schema, where = 'args') {
-  return normaliseNode(schema, where, 'root')
+export function normaliseJsonSchema(schema, where = 'args', { ownRuns = false } = {}) {
+  return normaliseNode(schema, where, 'root', ownRuns)
 }
 
-function normaliseNode(node, where, kind) {
+function normaliseNode(node, where, kind, ownRuns) {
   checkKeys(where, node, kind)
   const out = {}
   if (kind === 'command') {
@@ -67,6 +68,12 @@ function normaliseNode(node, where, kind) {
     out.description = node.description ?? ''
     checkTo(where, node.to)
     if (node.to !== undefined) out.to = node.to
+    if (node.run !== undefined) {
+      if (!ownRuns) fail(where, '"run" is possible only in an args block written in a config file')
+      if (node.to !== undefined) fail(where, '"to" and "run" exclude each other — put what "to" says into "argv" of the run')
+      if (node.commands !== undefined) fail(where, '"run" and "commands" exclude each other — give the commands below it a run')
+      out.run = node.run
+    }
   }
   out.positionals = list(where, node, 'positionals').map((p, i) => {
     const at = `${where}.positionals[${i}]`
@@ -108,7 +115,7 @@ function normaliseNode(node, where, kind) {
     if (typeof e.usage !== 'string') fail(at, '"usage" must be a string')
     return { usage: e.usage, description: e.description ?? '' }
   })
-  out.commands = list(where, node, 'commands').map((c, i) => normaliseNode(c, `${where}.commands[${i}]`, 'command'))
+  out.commands = list(where, node, 'commands').map((c, i) => normaliseNode(c, `${where}.commands[${i}]`, 'command', ownRuns))
   return out
 }
 
@@ -121,6 +128,11 @@ export function loadJsonSchema(file, shownAs = file) {
     throw new Error(`${shownAs}: ${err.code === 'ENOENT' ? 'file not found' : `invalid JSON — ${err.message}`}`)
   }
   return normaliseJsonSchema(parsed, shownAs)
+}
+
+/** The `run` of the command a parsed call landed on, or null when it has none of its own. */
+export function ownRunOf(schema, parsed) {
+  return nodeFor(schema, parsed.$commands ?? []).node.run ?? null
 }
 
 /** The command node a parsed call landed on, and every option in force there. */
@@ -192,11 +204,12 @@ export function validateParsed(schema, parsed, key) {
 
 /**
  * Stop a call that names none of the declared commands, instead of starting the bare program.
- * Where positionals are declared beside the commands, a call without a command is one of its own.
+ * Where positionals are declared beside the commands, a call without a command is one of its own,
+ * unless only the commands start something (`always`).
  */
-export function assertCommand(schema, parsed, key) {
+export function assertCommand(schema, parsed, key, { always = false } = {}) {
   const { node } = nodeFor(schema, parsed.$commands ?? [])
-  if (!node.commands?.length || node.positionals?.length) return
+  if (!node.commands?.length || (node.positionals?.length && !always)) return
   const at = [key, ...(parsed.$commands ?? [])].join(' ')
   const typed = parsed.$rest?.[0]
   const meant = typed === undefined ? null : closestMatch(String(typed), node.commands.map(c => c.name))
@@ -224,8 +237,10 @@ function flagToken(option, key) {
  * declared, as `docker compose -f <file> up -d` needs. Each argument becomes its
  * `to` tokens — with {value} filled in — or, without one, its own flag and value. A boolean is
  * passed only when true; an option the caller left unset and that has no default is omitted.
+ * A command with a `run` of its own is not named to the program, which knows nothing of it.
  */
 export function mapToArgv(schema, parsed) {
+  const own = ownRunOf(schema, parsed) !== null
   const tokens = []
   const addOptions = options => {
     for (const o of options ?? []) {
@@ -245,7 +260,7 @@ export function mapToArgv(schema, parsed) {
   addOptions(node.options)
   for (const name of parsed.$commands ?? []) {
     node = (node.commands ?? []).find(c => c.name === name) ?? node
-    tokens.push(...expand(node.to ?? name))
+    if (!own) tokens.push(...expand(node.to ?? name))
     addOptions(node.options)
   }
   for (const p of node.positionals ?? []) {

@@ -1,5 +1,5 @@
 import { isNativeRune } from '../plugin/native.js'
-import { blockOf } from '../core/rune-entry.js'
+import { blockOf, commandRuns, runBlocks } from '../core/rune-entry.js'
 import { enabledPluginKeys, getRune } from '../core/config.js'
 import { runtimeOf } from './native/runtime.js'
 
@@ -22,10 +22,13 @@ export async function enumerateRunes(config) {
   for (const key of Object.keys(runes)) {
     if (/@[^:]+:/.test(key)) { overrideKeys.push(key); continue }
     const entry = getRune(config, key)
-    if (entry.run != null) {
-      const run = typeof entry.run === 'string' ? { command: entry.run } : entry.run
-      const runtime = runtimeOf(run.command)
-      const source = [run.command, ...(run.argv ?? [])].join(' ')
+    const ofCommands = entry.run == null ? commandRuns(entry.args) : []
+    if (entry.run != null || ofCommands.length) {
+      const blocks = runBlocks(entry.run)
+      const runtime = blocks.length === 1 ? runtimeOf(blocks[0].command) : 'several'
+      const source = ofCommands.length
+        ? `commands: ${ofCommands.map(c => c.path.join(' ')).join(', ')}`
+        : blocks.map(b => [b.command, ...(b.argv ?? [])].join(' ')).join(' && ')
       entries.push({ key, source, runtime, name: entry.name ?? null, description: entry.description ?? null })
       continue
     }

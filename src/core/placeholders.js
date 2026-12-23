@@ -137,6 +137,18 @@ export function expandArgv(argv = [], { vars = {}, where, env = process.env }) {
   }
 }
 
+/** One text, such as a folder. A list var has no meaning in it. */
+export function expandText(text, { vars = {}, where, env = process.env }) {
+  let values
+  try {
+    values = fill(text, part => part.env ? [readEnv(part, env).value] : readVar(part.vars, vars))
+  } catch (err) {
+    throw new Error(`${where} — ${err.message}`)
+  }
+  if (values.length !== 1) throw new Error(`${where} — a list var cannot be used here`)
+  return values[0]
+}
+
 /** Refuse placeholders that can never be filled. `only: 'env'` refuses ${vars:…} as well. */
 export function assertPlaceholders(value, at, { only } = {}) {
   if (typeof value === 'string') {

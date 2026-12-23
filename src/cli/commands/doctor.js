@@ -6,14 +6,14 @@ import { describeRunBlock, toolsOf } from '../../rune/native/run-block.js'
 import { assertSyntax } from '../../rune/isolation/syntax.js'
 import { existsSync } from 'node:fs'
 import { loadJsonSchema } from '../../rune/native/schema.js'
-import { relative } from 'node:path'
+import { relative, resolve } from 'node:path'
 import { resolveInterpreter, assertNotMissedRename } from '../../rune/native/runtime.js'
 import { findProgram } from '../../rune/native/program.js'
 import { loadRegistry } from '../../plugin/registry.js'
 import { loadPluginJson } from '../../plugin/manifest.js'
 import { isNativeRune, trustDigest, trustState } from '../../plugin/native.js'
 import { resolvePluginRune } from '../../rune/resolver.js'
-import { blockOf } from '../../core/rune-entry.js'
+import { blockOf, commandRuns, runBlocks } from '../../core/rune-entry.js'
 import { overlay, settle, unmatchedRemovals } from '../../core/extend.js'
 import { expandRules, expandVars } from '../../core/placeholders.js'
 
@@ -66,37 +66,48 @@ function assertReadable({ command, runtime }, projectRoot) {
 export function checkRunBlockRunes(config, projectRoot) {
   const results = []
   for (const [key, entry] of Object.entries(config?.runes ?? {})) {
-    if (entry?.run == null) continue
-    const run = typeof entry.run === 'string' ? { command: entry.run } : entry.run
-    if (!run?.command) continue
-    const desc = describeRunBlock(entry, projectRoot)
-    let program = null
-    try {
-      if (entry.repl != null) assertReadable(describeRunBlock({ run: entry.repl }, projectRoot), projectRoot)
-      if (desc.runtime === 'isolate') {
-        assertReadable(desc, projectRoot)
-        results.push({ ok: true, message: `${key} → isolate` })
-        continue
+    // Every program the rune may start, each checked as a rune of its own.
+    const own = commandRuns(entry?.args).map(c => ({ name: `${key} ${c.path.join(' ')}`, run: c.run }))
+    const all = [...(entry?.run == null ? [] : [{ name: key, run: entry.run, main: true }]), ...own]
+    for (const { name, run, main } of all) {
+      for (const block of runBlocks(run)) {
+        if (block.command) results.push(checkRunBlock(name, { ...entry, run: block, ...(!main && { args: null, repl: null }) }, projectRoot))
       }
-      if (desc.runtime === 'program') {
-        const projectDir = toolsOf(entry, projectRoot)
-        program = desc.command === 'crunes' ? 'this crunes' : findProgram(desc.command, { projectDir })
-        if (!program) throw new Error(`"${desc.command}" is not on PATH${projectDir ? ' or among the tools installed in this project' : ''}`)
-      } else {
-        assertExists(desc.command, projectRoot)
-      }
-      assertNotMissedRename(desc.command, desc.runtime, projectRoot)
-      if (desc.argsModule && /\.json$/i.test(desc.argsModule)) {
-        loadJsonSchema(desc.argsModule, relative(projectRoot, desc.argsModule).replace(/\\/g, '/'))
-      }
-      const found = resolveInterpreter(desc.runtime, projectRoot)
-      const how = found ? `${desc.runtime}: ${[found.command, ...found.args].join(' ')}` : desc.runtime === 'program' ? `program: ${program}` : `${desc.runtime}: run directly`
-      results.push({ ok: true, message: `${key} → ${how} (native)` })
-    } catch (err) {
-      results.push({ ok: false, message: `${key}: ${err.message}` })
     }
   }
   return results
+}
+
+/** What runs one script or program, or why it cannot run, as `{ ok, message }`. */
+function checkRunBlock(name, entry, projectRoot) {
+  const desc = describeRunBlock(entry, projectRoot)
+  try {
+    if (entry.repl != null) assertReadable(describeRunBlock({ run: entry.repl }, projectRoot), projectRoot)
+    if (desc.runtime === 'isolate') {
+      assertReadable(desc, projectRoot)
+      return { ok: true, message: `${name} → isolate` }
+    }
+    let program = null
+    if (desc.runtime === 'program') {
+      const { cwd } = entry.run
+      // A folder with a placeholder is known only when the rune runs.
+      const folders = cwd && !cwd.includes('${') ? [resolve(projectRoot, cwd), projectRoot] : [projectRoot]
+      const projectDirs = toolsOf(entry, ...folders)
+      program = desc.command === 'crunes' ? 'this crunes' : findProgram(desc.command, { projectDirs })
+      if (!program) throw new Error(`"${desc.command}" is not on PATH${projectDirs.length ? ' or among the tools installed in this project' : ''}`)
+    } else {
+      assertExists(desc.command, projectRoot)
+    }
+    assertNotMissedRename(desc.command, desc.runtime, projectRoot)
+    if (desc.argsModule && /\.json$/i.test(desc.argsModule)) {
+      loadJsonSchema(desc.argsModule, relative(projectRoot, desc.argsModule).replace(/\\/g, '/'))
+    }
+    const found = resolveInterpreter(desc.runtime, projectRoot)
+    const how = found ? `${desc.runtime}: ${[found.command, ...found.args].join(' ')}` : desc.runtime === 'program' ? `program: ${program}` : `${desc.runtime}: run directly`
+    return { ok: true, message: `${name} → ${how} (native)` }
+  } catch (err) {
+    return { ok: false, message: `${name}: ${err.message}` }
+  }
 }
 
 const KNOWN_FORMATS = new Set(['1'])

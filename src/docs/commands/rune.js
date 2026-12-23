@@ -1,7 +1,7 @@
 import { join, relative } from 'node:path'
 import { loadConfig } from '../../core/config.js'
 import { getRune, resolvePluginRune, resolveRuneFromPlugins } from '../../rune/resolver.js'
-import { scopedPermissions, blockModule } from '../../core/rune-entry.js'
+import { scopedPermissions, blockModule, commandRuns, runBlocks } from '../../core/rune-entry.js'
 import { overlay } from '../../core/extend.js'
 import { expandVars } from '../../core/placeholders.js'
 import { isNativeRune } from '../../plugin/native.js'
@@ -11,7 +11,7 @@ import { computeEffectivePermissions } from '../../rune/permissions/permissions.
 import { output } from '../../shared/output.js'
 import { enumerateRunes } from '../../rune/enumerate.js'
 import { formatRuneIndex, formatCommandPage, formatGlobalIndex, selectNode, flattenCommands } from '../help-render.js'
-import { describeRunBlock, getRunBlockSchema } from '../../rune/native/run-block.js'
+import { describeRunBlock, getRunBlockSchema, SEVERAL } from '../../rune/native/run-block.js'
 import { isPathCommand, resolveInterpreter } from '../../rune/native/runtime.js'
 
 const SUGGESTIONS = {
@@ -69,13 +69,17 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
   } else {
     const desc = describeRunBlock(localEntry, configRoot)
     replFile = blockModule(localEntry, 'repl', configRoot)
-    const shown = isPathCommand(desc.command) ? relative(projectRoot, desc.command).replace(/\\/g, '/') : desc.command
+    const shown = desc.command === null ? null : isPathCommand(desc.command) ? relative(projectRoot, desc.command).replace(/\\/g, '/') : desc.command
     if (desc.runtime === 'isolate') {
       runeFile = desc.command
       relativePath = shown
       basePerms = scopedPermissions(localEntry) ?? {}
     } else {
       native = desc
+      const line = b => [isPathCommand(b.command) ? relative(projectRoot, b.command).replace(/\\/g, '/') : b.command, ...(b.argv ?? [])].join(' ')
+      const several = Array.isArray(localEntry.run)
+        ? localEntry.run.map(line).join(' && ')
+        : commandRuns(localEntry.args).map(c => `${c.path.join(' ')}: ${runBlocks(c.run).map(line).join(' && ')}`).join('; ')
       let interpreter = ''
       try {
         const found = resolveInterpreter(desc.runtime, projectRoot)
@@ -83,7 +87,7 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
       } catch (err) {
         interpreter = ` (not found: ${err.message.split('\n')[0]})`
       }
-      runs = `${[shown, ...desc.argv].join(' ')} · ${desc.runtime}${interpreter} · native, full access`
+      runs = desc.runtime === SEVERAL ? `${several} · native, full access` : `${[shown, ...desc.argv].join(' ')} · ${desc.runtime}${interpreter} · native, full access`
       basePerms = scopedPermissions(localEntry) ?? {}
     }
     vars = localEntry.vars ?? {}

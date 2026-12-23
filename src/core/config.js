@@ -4,6 +4,7 @@ import { getStorePath } from '../store/index.js'
 import { isPathCommand } from '../shared/command.js'
 import { isInlineSchema, normaliseJsonSchema } from '../rune/native/schema.js'
 import { closestMatch } from '../cli/argv.js'
+import { allCommandsRun, commandRuns, runBlocks } from './rune-entry.js'
 import { assertOperators, fold, settle } from './extend.js'
 import { assertPlaceholders } from './placeholders.js'
 
@@ -49,12 +50,22 @@ function absolutizeSection(section, kind, baseDir, layer) {
       out[key] = copy
       continue
     }
-    for (const block of BLOCKS) {
-      if (entry[block] == null || (block === 'args' && isInlineSchema(entry[block]))) continue
-      const b = typeof entry[block] === 'string' ? { command: entry[block] } : { ...entry[block] }
+    const absolute = (value, isRun) => {
+      const b = typeof value === 'string' ? { command: value } : { ...value }
       // A run command may be a program on PATH; every other block names a file.
-      if (typeof b.command === 'string' && (block !== 'run' || isPathCommand(b.command))) b.command = resolve(baseDir, b.command)
-      copy[block] = b
+      if (typeof b.command === 'string' && (!isRun || isPathCommand(b.command))) b.command = resolve(baseDir, b.command)
+      return b
+    }
+    const absoluteRun = run => (Array.isArray(run) ? run.map(b => absolute(b, true)) : absolute(run, true))
+    const withAbsoluteRuns = node => ({
+      ...node,
+      ...(node.run != null && { run: absoluteRun(node.run) }),
+      ...(node.commands && { commands: node.commands.map(withAbsoluteRuns) }),
+    })
+    for (const block of BLOCKS) {
+      if (entry[block] == null) continue
+      if (block === 'args' && isInlineSchema(entry[block])) copy[block] = withAbsoluteRuns(entry[block])
+      else copy[block] = block === 'run' ? absoluteRun(entry[block]) : absolute(entry[block], false)
     }
     out[key] = copy
   }
@@ -137,7 +148,9 @@ export function mergeConfigs(shared, local) {
 }
 
 const ISOLATE_MODULE = /\.rune\.m?js$/i
-const RUN_BLOCK_KEYS = ['command', 'argv', 'permissions', 'output', 'pass', 'timeout']
+const RUN_BLOCK_KEYS = ['command', 'argv', 'cwd', 'env', 'permissions', 'output', 'pass', 'timeout']
+const COMMAND_RUN_KEYS = ['command', 'argv', 'cwd', 'env', 'output', 'timeout']
+const LIST_ITEM_KEYS = ['command', 'argv', 'cwd', 'env', 'timeout']
 const ARGS_FILE = /\.(rune\.m?js|json)$/i
 const ARGS_BLOCK_KEYS = ['command', 'permissions']
 const PERMISSION_KEYS = ['allow', 'allow+', 'allow-', 'deny', 'deny+', 'deny-']
@@ -175,6 +188,48 @@ export function assertSeconds(value, at) {
   if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value) && value > 0)) {
     throw new Error(`${at} must be a number of seconds greater than 0`)
   }
+}
+
+/** What a script or program is started with: its fixed arguments, folder and environment. */
+function validateStart(at, block) {
+  if (block.argv != null && (!Array.isArray(block.argv) || block.argv.some(a => typeof a !== 'string'))) {
+    throw new Error(`${at}.argv must be an array of strings`)
+  }
+  if (block.argv != null) assertPlaceholders(block.argv, `${at}.argv`)
+  if (block.cwd !== undefined) {
+    if (typeof block.cwd !== 'string' || block.cwd === '') throw new Error(`${at}.cwd must name a folder, relative to the project`)
+    assertPlaceholders(block.cwd, `${at}.cwd`)
+  }
+  if (block.env !== undefined) {
+    if (!isObject(block.env) || Object.values(block.env).some(v => typeof v !== 'string')) throw new Error(`${at}.env must be an object with text values`)
+    assertPlaceholders(block.env, `${at}.env`)
+  }
+  assertSeconds(block.timeout, `${at}.timeout`)
+}
+
+/** A `run` that is a list, or that belongs to a command: scripts and programs only, named in full. */
+function validateNativeRun(where, run, fileName) {
+  const list = Array.isArray(run)
+  if (list && run.length === 0) throw new Error(`${fileName}: ${where} must not be an empty list`)
+  for (const [i, item] of (list ? run : [run]).entries()) {
+    const at = list ? `${where}[${i}]` : where
+    const block = validateBlockShape(at, item, list ? LIST_ITEM_KEYS : COMMAND_RUN_KEYS, fileName)
+    if (block.command === undefined) throw new Error(`${fileName}: ${at} has no command`)
+    if (ISOLATE_MODULE.test(block.command)) {
+      throw new Error(`${fileName}: ${at} — a sandboxed module needs a rune of its own; start that one with { "command": "crunes", "argv": ["run", "<key>"] }`)
+    }
+    if (block.output !== undefined && block.output !== 'text' && block.output !== 'sections') throw new Error(`${fileName}: ${at}.output must be "text" or "sections"`)
+    validateStart(`${fileName}: ${at}`, block)
+  }
+}
+
+/** Refuse options and arguments that would reach a list of programs: nothing says which one they are for. */
+function assertListsTakeNothing(where, node, inherited, fileName) {
+  const takes = inherited || node.options?.length > 0
+  if (Array.isArray(node.run) && (takes || node.positionals?.length > 0)) {
+    throw new Error(`${fileName}: ${where} starts several programs, so it cannot take options or arguments, nor can what it belongs to`)
+  }
+  for (const [i, c] of (node.commands ?? []).entries()) assertListsTakeNothing(`${where}.commands[${i}]`, c, takes, fileName)
 }
 
 /** A plugin alias (`plugin`) or an override keyed `marketplace@plugin:rune`: it grants, it names no handler. */
@@ -216,26 +271,31 @@ function validateEntry(runeKey, entry, fileName, partial) {
     return
   }
 
-  const run = entry.run == null ? null : validateBlockShape(`${at}.run`, entry.run, RUN_BLOCK_KEYS, fileName)
-  if (!partial && (run == null || run.command === undefined)) {
+  const several = Array.isArray(entry.run)
+  if (several) {
+    validateNativeRun(`${at}.run`, entry.run, fileName)
+    if (entry.args != null) throw new Error(`${fileName}: ${at} starts several programs, so it cannot have an args block — nothing says which one an argument is for`)
+  }
+  const run = entry.run == null || several ? null : validateBlockShape(`${at}.run`, entry.run, RUN_BLOCK_KEYS, fileName)
+  const commandsRun = isInlineSchema(entry.args) && allCommandsRun(entry.args)
+  if (!partial && !several && (run == null ? !commandsRun : run.command === undefined)) {
     throw new Error(
       `${fileName}: ${at} has no run block naming its command in any config layer — a rune runs only what its entry declares.`
     )
   }
-  if (run?.argv != null && (!Array.isArray(run.argv) || run.argv.some(a => typeof a !== 'string'))) {
-    throw new Error(`${fileName}: ${at}.run.argv must be an array of strings`)
-  }
-  if (run?.argv != null) assertPlaceholders(run.argv, `${fileName}: ${at}.run.argv`)
+  if (run) validateStart(`${fileName}: ${at}.run`, run)
   const runIsIsolate = run?.command !== undefined && ISOLATE_MODULE.test(run.command)
   if (run?.permissions != null && run.command !== undefined && !runIsIsolate) {
     throw new Error(`${fileName}: ${at}.run.permissions — "${run.command}" runs natively with full access, so grants would not apply to it. Remove the block, or use a *.rune.js module to run in the sandbox`)
+  }
+  if (runIsIsolate && (run.cwd !== undefined || run.env !== undefined)) {
+    throw new Error(`${fileName}: ${at}.run — cwd and env are for scripts and programs; a sandboxed module has neither`)
   }
   if (run?.output !== undefined) {
     if (run.output !== 'text' && run.output !== 'sections') throw new Error(`${fileName}: ${at}.run.output must be "text" or "sections"`)
     if (runIsIsolate) throw new Error(`${fileName}: ${at}.run.output — an isolate module returns sections itself; output applies to native handlers`)
   }
 
-  assertSeconds(run?.timeout, `${fileName}: ${at}.run.timeout`)
   if (run?.pass !== undefined) {
     if (run.pass !== 'raw' && run.pass !== 'mapped') throw new Error(`${fileName}: ${at}.run.pass must be "raw" or "mapped"`)
     if (runIsIsolate) throw new Error(`${fileName}: ${at}.run.pass — an isolate module receives parsed arguments itself; pass applies to native handlers`)
@@ -245,7 +305,9 @@ function validateEntry(runeKey, entry, fileName, partial) {
   }
 
   if (entry.args != null && isInlineSchema(entry.args)) {
-    try { normaliseJsonSchema(entry.args, `${at}.args`) } catch (err) { throw new Error(`${fileName}: ${err.message}`) }
+    try { normaliseJsonSchema(entry.args, `${at}.args`, { ownRuns: true }) } catch (err) { throw new Error(`${fileName}: ${err.message}`) }
+    for (const { path, run: own } of commandRuns(entry.args)) validateNativeRun(`${at}.args, command "${path.join(' ')}": run`, own, fileName)
+    assertListsTakeNothing(`${at}.args`, entry.args, false, fileName)
     if (runIsIsolate) {
       throw new Error(`${fileName}: ${at}.args — an isolate run module declares its schema with its own args export; an args block is for native handlers`)
     }

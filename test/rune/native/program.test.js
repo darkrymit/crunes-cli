@@ -9,7 +9,7 @@ const deps = (platform, existing, pathDirs) => ({ platform, env: {}, pathDirs, e
 
 describe('findProgram', () => {
   const WIN = ['C:\\bin\\npm.cmd', 'C:\\bin\\git.exe', 'C:\\bin\\git.cmd', 'C:\\p\\node_modules\\.bin\\git.cmd', 'C:\\p\\.venv\\Scripts\\pytest.exe']
-  const win = (name, projectDir) => findProgram(name, { projectDir }, deps('win32', WIN, ['C:\\other', 'C:\\bin']))
+  const win = (name, projectDir) => findProgram(name, { projectDirs: projectDir ? [projectDir] : [] }, deps('win32', WIN, ['C:\\other', 'C:\\bin']))
 
   it('finds .cmd files on Windows, an .exe first', () => {
     expect(win('npm')).toBe('C:\\bin\\npm.cmd')
@@ -26,8 +26,8 @@ describe('findProgram', () => {
 
   it('looks in the folders Unix tools are installed to', () => {
     const unix = deps('linux', ['/p/node_modules/.bin/eslint', '/p/venv/bin/pytest', '/usr/bin/git'], ['/usr/bin'])
-    expect(findProgram('eslint', { projectDir: '/p' }, unix)).toBe('/p/node_modules/.bin/eslint')
-    expect(findProgram('pytest', { projectDir: '/p' }, unix)).toBe('/p/venv/bin/pytest')
+    expect(findProgram('eslint', { projectDirs: ['/p'] }, unix)).toBe('/p/node_modules/.bin/eslint')
+    expect(findProgram('pytest', { projectDirs: ['/p'] }, unix)).toBe('/p/venv/bin/pytest')
   })
 })
 

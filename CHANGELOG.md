@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Section types**: `text`, `table`, `kv`, `list`, `code` and `json`, beside `markdown` and `tree`; `crunes docs utils section` shows their shapes
 - **`crunes history`**: The latest runs with their duration and how they ended, for this folder or `--all`; `--failed`, `--slow`, a rune's name, `show <id>` with the programs, web hosts and runes it waited for and how long each took, and `clear`. It stays on your computer, for about 30 days, and names the commands and options a rune declares, but no values, file names, messages or output. `settings.history: false` in the global config or `CRUNES_HISTORY=0` turns it off
 - **Runes can report problems**: A section of type `problems` lists errors and warnings with file and line. Any error in it ends the run with status 1; programs get the list as data, and a crash still as an error
+- **Command families without a script**: A command in an `args` block may have a `run` of its own, so `dev test` and `dev up` can start different programs
+- **Several programs in a row**: `run` may be a list, for a rune or a command. The first that fails stops the rest and gives the exit status
+- **`cwd` and `env` in `run`**: The folder and the variables a script or program starts with
 - **`crunes job clear`**: Removes finished jobs and their output, for this folder or `--all`. Finished jobs whose output is older than 7 days also go away by themselves
 - **`crunes cache clear` without a name** removes the expired keys of every bucket `cache list` shows
 - **`crunes config`**: `get`, `set`, `unset`, `list`, `allow` and `deny`, with `--layer` and `--show-origin`. A change that would leave the config unreadable is not saved. A denied permission prints the command that allows it, with the full name of a plugin rune, and `allow` warns about very wide and misspelled rules
