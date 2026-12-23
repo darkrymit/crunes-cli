@@ -8,9 +8,10 @@ const UNSCANNABLE = /^Cannot scan command: /
 /**
  * Returns remediation lines for a permission denial, or null when the message is not one.
  * @param {string} message the error message as thrown
- * @param {{ key: string, lifecycle?: string, configLayers: string }} ctx
+ * @param {{ key: string, lifecycle?: string, configLayers: string, replaces?: string }} ctx
+ *   key and replaces as grantTarget() returns them
  */
-export function permissionHint(message, { key, lifecycle = 'run', configLayers }) {
+export function permissionHint(message, { key, lifecycle = 'run', configLayers, replaces }) {
   const text = String(message ?? '').trim()
 
   // An unscannable command is refused outright; no grant overrides it, so offering
@@ -33,8 +34,13 @@ export function permissionHint(message, { key, lifecycle = 'run', configLayers }
     '',
     `  Add the grant to the rune's entry in the config that declares it:`,
     '',
-    `    "runes": { "${key}": { "permissions": { "${lifecycle}": { "allow": ["${token}"] } } } }`,
+    `    "runes": { ${JSON.stringify(key)}: { "${lifecycle}": { "permissions": { "allow": [${JSON.stringify(token)}] } } } }`,
     '',
+    ...(replaces ? [
+      `  This list replaces the plugin's own, so start from the "allow" list in:`,
+      `    ${replaces}`,
+      '',
+    ] : []),
     `  Looked in: ${configLayers}.`,
   ]
 

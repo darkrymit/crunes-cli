@@ -1,5 +1,5 @@
 import { loadConfig } from '../../core/config.js'
-import { runRune, describeConfigLayers } from '../resolver.js'
+import { runRune, describeConfigLayers, grantTarget } from '../resolver.js'
 import { permissionHint } from './denial-hint.js'
 import { renderSection } from '../../shared/render.js'
 import { output, isVerbose } from '../../shared/output.js'
@@ -257,7 +257,7 @@ export async function handler({
     } catch (err) {
       const msg = isVerbose ? (err.stack || err.message) : err.message
       const hint = permissionHint(err.message, {
-        key,
+        ...(await grantTarget(config, key)),
         lifecycle: 'run',
         configLayers: describeConfigLayers(configRoot ?? projectRoot),
       })

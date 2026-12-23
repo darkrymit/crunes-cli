@@ -77,6 +77,27 @@ export async function resolveRuneFromPlugins(config, runeKey) {
 }
 
 /**
+ * Where a grant for `key` belongs: the entry to write it to and, when a list there would take the place of the one
+ * the plugin ships, the manifest holding that. Follows the order runRune resolves a key in.
+ */
+export async function grantTarget(config, key, lifecycle = 'run') {
+  const localOnly = key.startsWith('project:')
+  const name = localOnly ? key.slice('project:'.length) : key
+  const entry = getRune(config, name)
+  let match = localOnly ? null : await resolvePluginRune(config, name)
+  if (!match && entry?.plugin) {
+    if (scopedPermissions(entry)) return { key: name } // an alias with grants of its own uses only those
+    match = await resolvePluginRune(config, entry.plugin)
+  }
+  if (!match && !entry && !localOnly) match = await resolveRuneFromPlugins(config, name)
+  if (!match) return { key: name }
+
+  const target = `${match.pluginKey}:${match.runeKey}`
+  if (scopedPermissions(config.runes?.[target])?.[lifecycle]?.allow) return { key: target }
+  return { key: target, replaces: join(match.pluginDir, '.crunes-plugin', 'plugin.json') }
+}
+
+/**
  * Run a resolved plugin rune: an isolate module in the sandbox, or a native script or program
  * once it has been trusted in its current form — announced on standard error every time.
  */
