@@ -1,7 +1,8 @@
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { makeProject, runeEntry, runePath } from './helpers.js'
+import { CRUNES_BIN, makeProject, runeEntry, runePath } from './helpers.js'
 
 let project
 afterEach(() => project?.cleanup())
@@ -240,6 +241,52 @@ export async function inputRepl({ type, text }) { if (type === 'line') console.l
     const result = project.run(['repl', '--format', 'json', 'greet'])
     expect(result.code, result.report).toBe(2)
     expect(result.stderr).toContain('--format jsonl')
+  })
+})
+
+describe('a rune that fails', () => {
+  const failing = statement => makeProject({
+    '.crunes/config.json': { runes: { r: { ...runeEntry('r'), repl: runePath('r') } } },
+    [runePath('r')]: `function broken() {\n  ${statement}\n}\nexport async function run() { broken() }\nexport async function inputRepl({ type }) { if (type === 'line') broken() }`,
+  })
+  const PLACE = `at ${runePath('r')}:2:`
+
+  it('says where when it is a mistake in the code, also in a REPL', () => {
+    project = failing('undefined.foo')
+    const run = project.run(['run', 'r'])
+    expect(run.stderr, run.report).toContain("Cannot read properties of undefined (reading 'foo')")
+    expect(run.stderr).toContain(PLACE)
+    expect(JSON.parse(project.run(['run', '--format', 'json', 'r']).stdout).message).toContain(PLACE)
+    expect(project.run(['repl', 'r'], { input: 'x\n' }).stderr).toContain(PLACE)
+  })
+
+  it('says only what it means to say when it throws a message of its own', () => {
+    project = failing("throw new Error('file is required')")
+    expect(project.run(['run', 'r']).stderr).toBe('[err] Rune "r" failed: \nfile is required\n')
+  })
+})
+
+describe('list and doctor', () => {
+  it('list prints no colour and no boxes into a pipe', () => {
+    project = greeter()
+    const result = spawnSync(process.execPath, [CRUNES_BIN, 'list'], { cwd: project.dir, encoding: 'utf8', env: { ...process.env, CRUNES_STORE: path.join(project.dir, 'store') } })
+    expect(result.stdout).toMatch(/^greet\t/)
+    expect(result.stdout).not.toMatch(/[\u001b│─]/)
+  })
+
+  it('doctor reports a rune that cannot be read, or is not there', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { fine: runeEntry('fine'), typo: runeEntry('typo'), gone: runeEntry('gone'), shell: { ...runeEntry('fine'), repl: runePath('typo') } } },
+      [runePath('fine')]: "import { fs } from '@utils'\nexport async function run() {}",
+      [runePath('typo')]: 'export async function run( { return 1 }',
+    })
+    const result = project.run(['doctor'])
+    expect(result.code, result.report).toBe(1)
+    const out = result.stdout + result.stderr
+    expect(out).toContain('[ok] fine → isolate')
+    expect(out).toMatch(/\[err\] typo: SyntaxError|\[err\] typo: Unexpected/)
+    expect(out).toMatch(/\[err\] gone: .*does not exist/)
+    expect(out).toMatch(/\[err\] shell: /)
   })
 })
 
