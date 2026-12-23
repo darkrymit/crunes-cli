@@ -6,7 +6,7 @@ declare namespace tree {
    * @param description Node description shown in the right column
    * @param children Child nodes
    */
-  function node(name: string, description: string, children?: TreeNode[]): TreeNode
+  function node(name: string, description?: string, children?: TreeNode[]): TreeNode
 
   /**
    * Formats a tree to a string. style: "tree" (ASCII art, default) or "list" (nested markdown).
@@ -17,7 +17,7 @@ declare namespace tree {
 
   interface TreeNode {
     name: string
-    description: string
+    description?: string
     children: TreeNode[]
   }
 }
