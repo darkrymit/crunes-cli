@@ -51,9 +51,9 @@ export function makeProject(files = {}) {
     dir,
     write: entries => write(dir, entries),
     writeStore: entries => write(store, entries),
-    run(args, { cwd = dir, input = '', bin = CRUNES_BIN } = {}) {
+    run(args, { cwd = dir, input = '', bin = CRUNES_BIN, env = {} } = {}) {
       const result = spawnSync(process.execPath, [bin, '-p', ...args], {
-        cwd, input, encoding: 'utf8', env: cleanEnv(home, store), timeout: 60_000, windowsHide: true,
+        cwd, input, encoding: 'utf8', env: { ...cleanEnv(home, store), ...env }, timeout: 60_000, windowsHide: true,
       })
       const report = [
         `crunes ${args.join(' ')}`, `  program: ${bin}`, `  folder:  ${cwd}`,

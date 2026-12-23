@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { makeProject, runeEntry, runePath } from './helpers.js'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { CRUNES_BIN, makeProject, runeEntry, runePath } from './helpers.js'
 
 let project
 afterEach(() => project?.cleanup())
@@ -153,4 +155,70 @@ export async function run() {
     // The caller goes on and ends: a loop left running would keep crunes open.
     expect(call('middle')).toMatchObject({ exitCode: 124, ok: false })
   }, 30_000)
+})
+
+describe('runes that call themselves', () => {
+  /** `down <n>` calls itself n times over, `endless` without an end; both say how the call below ended. */
+  const recursive = opts => makeProject({
+    '.crunes/config.json': { runes: { down: runeEntry('down', ['rune.run:*']), endless: runeEntry('endless', ['rune.run:*']), partner: runeEntry('partner', ['rune.run:*']) } },
+    [runePath('down')]: `import { rune } from '@utils'
+export async function run({ _: [n] }) {
+  if (n === '0') return 'bottom'
+  const below = await rune.exec('down', [String(n - 1)], ${opts})
+  if (!below.ok) throw new Error(below.stderr)
+  return below.sections[0].data.content
+}`,
+    ...Object.fromEntries([['endless', 'partner'], ['partner', 'endless']].map(([key, other]) => [runePath(key), `import { rune } from '@utils'
+export async function run() {
+  const below = await rune.exec('${other}', [], ${opts})
+  const error = JSON.parse(below.stdout)
+  throw new Error(error.code + ' ' + error.message)
+}`])),
+  })
+
+  it.each([['in one process', '{}'], ['in processes of their own', "{ stdin: 'x' }"]])('may, and are stopped when the chain has no end, %s', (_name, opts) => {
+    project = recursive(opts)
+    const fine = project.run(['run', 'down', '15'])
+    expect(fine.code, fine.report).toBe(0)
+    expect(fine.stdout.trim()).toBe('bottom')
+
+    const started = Date.now()
+    const result = project.run(['run', 'endless'])
+    expect(result.code, result.report).toBe(1)
+    expect(result.stderr).toContain('CALL_DEPTH')
+    expect(result.stderr).toContain('endless → partner → endless → … ')
+    expect(Date.now() - started).toBeLessThan(20_000)
+  }, 60_000)
+
+  it('may go deeper when the user says so', () => {
+    project = recursive('{}')
+    expect(project.run(['run', 'down', '30']).code).toBe(1)
+    const result = project.run(['run', 'down', '30'], { env: { CRUNES_MAX_CALL_DEPTH: '40' } })
+    expect(result.stdout.trim(), result.report).toBe('bottom')
+  })
+
+  it('are stopped when they are scripts that start crunes', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { self: { run: './self.mjs' } } },
+      'self.mjs': `import { spawnSync } from 'node:child_process'
+process.exit(spawnSync(process.execPath, [${JSON.stringify(CRUNES_BIN)}, 'run', 'self'], { stdio: 'inherit' }).status)`,
+    })
+    const result = project.run(['run', 'self'])
+    expect(result.code, result.report).toBe(1)
+    expect(result.stderr).toContain('Runes call each other too deep: self → self')
+  }, 60_000)
+
+  it('may start themselves again as a job for as long as they like', async () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { daemon: runeEntry('daemon', ['rune.job.start:daemon', 'fs.write:count.txt']) } },
+      [runePath('daemon')]: `import { fs, rune } from '@utils'
+export async function run({ _: [n] }) {
+  await fs.write('count.txt', n)
+  if (n !== '20') await rune.job.start('daemon', [String(Number(n) + 1)])
+}`,
+    })
+    expect(project.run(['run', 'daemon', '1']).code).toBe(0)
+    const file = path.join(project.dir, 'count.txt')
+    await expect.poll(() => existsSync(file) && readFileSync(file, 'utf8'), { timeout: 50_000, interval: 100 }).toBe('20')
+  }, 60_000)
 })

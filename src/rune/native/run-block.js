@@ -4,6 +4,7 @@ import { expandArgv, expandVars } from '../../core/placeholders.js'
 import { parseArgs } from '../api/args-parser.js'
 import { formatRuneIndex, formatCommandPage, selectNode } from '../../docs/help-render.js'
 import { renderSection } from '../../shared/render.js'
+import { childEnv, withCall } from '../call-chain.js'
 import { assertSection } from '../../shared/section.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { getLocalBase } from '../../store/index.js'
@@ -102,7 +103,7 @@ function wantsHelp(rawArgs) {
  * Returns the isolate's result, { directExitCode } for a direct native run, or a string
  * (the captured standard output, or help text) for a captured one.
  */
-export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir, runeCallback, instanceId, extraEnv = {} }) {
+export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir, callChain, instanceId, extraEnv = {} }) {
   const desc = describeRunBlock(entry, configDir)
   const where = `runes["${key}"]`
   const vars = expandVars(entry.vars, { where })
@@ -112,7 +113,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
   if (desc.runtime === 'isolate') {
     const { runRuneInIsolate } = await import('../isolation/runner.js')
     return runRuneInIsolate(desc.command, blockGrants(desc, vars), callArgs, dir, {
-      runeCallback,
+      callChain,
       sections: opts.sections ?? null,
       vars,
       lifecycle: 'run',
@@ -166,7 +167,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
     : [desc.command, ...callArgs]
 
   const env = {
-    ...process.env,
+    ...childEnv(callChain ?? withCall(key)),
     CRUNES_PROJECT_ROOT: dir,
     CRUNES_RUNE_KEY: key,
     CRUNES_LIFECYCLE: 'run',

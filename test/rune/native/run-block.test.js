@@ -28,7 +28,7 @@ beforeAll(() => {
 })
 
 const run = (entry, args = [], opts = {}) =>
-  runRunBlock({ dir, key: 'k', args, entry, opts, configDir: dir, runeCallback: null, instanceId: '1' })
+  runRunBlock({ dir, key: 'k', args, entry, opts, configDir: dir, callChain: null, instanceId: '1' })
 
 describe('runRunBlock — captured (framed invocations)', () => {
   it('returns standard output as the result, with argv before the caller\'s arguments', async () => {

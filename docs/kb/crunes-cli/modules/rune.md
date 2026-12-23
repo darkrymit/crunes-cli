@@ -44,7 +44,15 @@ A called rune always has its own isolate and its own permission context. `rune.e
 
 Without `repl: true` the child is `crunes run <key>` and needs `rune.run:<key>`; with it the child is `crunes repl <key>` and needs `rune.repl:<key>`. The two are distinct grants because a session is a materially larger thing to hand out than a single call.
 
-Because children are separate processes, **they do not share the parent's call stack**, and a sandboxed rune called with `rune.exec`, which runs in the same process, is not checked against it either. Nothing stops runes that call each other in a circle except a `timeout`.
+### Runes that call themselves
+
+**A rune may call itself; a chain of runes that all wait may only be so long.** Recursion over a tree is a fair use, so a repeated key is not an error. What is refused is depth: a level that starts a process of its own costs about 70 MB, and an endless chain would take the machine down.
+
+**The chain travels as `[process id, key]` pairs**, handed over directly inside one process and in `CRUNES_CALL_CHAIN` to every process a rune starts. It is checked in one place, where a rune starts, so `rune.exec`, `rune.spawn`, a script and a `crunes run` in a shell command all count.
+
+**Only callers that still run are counted.** A daemon that starts its successor and ends has nobody waiting for it, so it may do so forever. A job starts a new chain for the same reason. The limit therefore bounds how many runes wait at once, not how often a rune starts itself; `rune.job.start` is a grant of its own.
+
+**It bounds depth, not breadth.** A rune that calls itself twice at each level still multiplies until the limit is reached. A `timeout` is what bounds that.
 
 ## Native handlers
 

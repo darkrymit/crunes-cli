@@ -1,16 +1,16 @@
 import { spawn } from 'node:child_process'
 
 export class RuneSession {
-  constructor(runeKey, args, { cliPath, projectDir, repl = false }) {
+  constructor(runeKey, args, { cliPath, projectDir, repl = false, env = process.env }) {
     this.handlers = new Map()
-    this._spawnArgs = { runeKey, args, cliPath, projectDir }
+    this._spawnArgs = { runeKey, args, cliPath, projectDir, env }
     this._repl = repl
     this.proc = null
     this._pending = null
   }
 
   open() {
-    const { runeKey, args, cliPath, projectDir } = this._spawnArgs
+    const { runeKey, args, cliPath, projectDir, env } = this._spawnArgs
     this._pending = []
     const cliArgs = this._repl
       ? [cliPath, '--cwd', projectDir, 'repl', '--format', 'jsonl', runeKey, ...(args ?? [])]
@@ -20,7 +20,7 @@ export class RuneSession {
       cliArgs,
       {
         stdio: [this._repl ? 'pipe' : 'ignore', 'pipe', 'pipe'],
-        env: { ...process.env, CRUNES_NO_TIMEOUT: '1' },
+        env: { ...env, CRUNES_NO_TIMEOUT: '1' },
         windowsHide: true,
       }
     )

@@ -6,6 +6,7 @@ import { renderSection } from '../../shared/render.js'
 import { output, isVerbose, isPlain } from '../../shared/output.js'
 import { parseArgs } from '../api/args-parser.js'
 import { parseRunArgs } from './run.js'
+import { enterCall } from '../call-chain.js'
 import { denialFields, permissionHint } from './denial-hint.js'
 import { describeConfigLayers } from '../resolver.js'
 import { tailStdin } from '../../job/stdin-tail.js'
@@ -153,6 +154,7 @@ export async function handler({
   const { resolveRuneEntry } = await import('../resolver.js')
   let runeEntry
   try {
+    enterCall(key)
     runeEntry = await resolveRuneEntry(projectRoot, config, key, configRoot)
   } catch (err) {
     output.error(`Cannot start a REPL for "${key}": ${err.message}`)

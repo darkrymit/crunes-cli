@@ -1,7 +1,12 @@
-export class CircularRuneError extends Error {
-  constructor(chain) {
-    super(`Circular rune call: ${chain.join(' → ')}`)
-    this.name = 'CircularRuneError'
+/** A rune at the end of a chain of runes that all wait for the next one. */
+export class CallDepthError extends Error {
+  constructor(keys, max) {
+    const shown = keys.length > 8 ? [...keys.slice(0, 3), '…', ...keys.slice(-3)] : keys
+    super(
+      `Runes call each other too deep: ${shown.join(' → ')} (more than ${max} waiting for each other). ` +
+      `If that is intended, set CRUNES_MAX_CALL_DEPTH to a higher number. To keep running, start a job instead: nothing waits for it.`
+    )
+    this.name = 'CallDepthError'
   }
 }
 
