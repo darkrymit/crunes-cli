@@ -154,6 +154,13 @@ declare namespace lifecycle {
     command(name: string, description: string, callback?: (sub: ArgBuilder) => void): this
 
     /**
+     * Lets run() receive options that are not declared here. Without it, `crunes run` stops
+     * with status 2 before run() when it is given one. On a command, it covers that command
+     * and the ones below it.
+     */
+    allowUnknownOptions(): this
+
+    /**
      * Finalizes and builds the argument schema.
      */
     build(): any

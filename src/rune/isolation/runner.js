@@ -1622,7 +1622,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     if (isVerbose) console.error(`[crunes:debug] extracting ${lifecycle}() result...`)
     const result = await context.evalClosure(
       `return (async () => {
-        return await __crunes_target($0);
+        return globalThis.__crunes_checkOptions($0) ?? await __crunes_target($0);
       })()`,
       [parsedArgs],
       { arguments: { copy: true }, result: { promise: true, copy: true } }

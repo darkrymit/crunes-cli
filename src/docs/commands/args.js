@@ -15,6 +15,15 @@ Runes declare options, positionals, examples, and nested commands using \`export
 - **\`.command(name, description, callback?)\`**: Declares a recursively nested command.
   - The callback receives the subcommand's own builder instance, allowing nested subcommand chains.
 
+- **\`.allowUnknownOptions()\`**: Lets \`run(args)\` receive options you did not declare, for example to pass them on to another program.
+
+A rune that exports \`args\` is stopped with exit status 2 before \`run\` when it is given an option it does not declare, so a typo such as \`--limt 3\` is never ignored. \`--help\` prints the rune's help even when it is not declared. To also check commands and required positionals, start \`run\` with:
+
+\`\`\`javascript
+const stop = rune.guard(args) // import { rune } from '@utils'
+if (stop) return stop
+\`\`\`
+
 ## 2. Declaring Nested Subcommands (Unified Example)
 
 To build a clean command hierarchy with nested arguments/options, define subcommand callbacks recursively:

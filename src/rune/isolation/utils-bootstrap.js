@@ -2013,6 +2013,8 @@ function __allowedArgKeys(node, options) {
       if (lm) {
         const raw = lm[1]
         allowed.add(raw)
+        // The parser reads --no-color as color: false, also when it is declared as --no-color.
+        if (raw.startsWith('no-')) allowed.add(raw.slice(3))
         allowed.add(raw.replace(/-([a-zA-Z0-9])/g, (_, c) => c.toUpperCase()))
       }
     }
@@ -2117,6 +2119,27 @@ globalThis.utils.rune.missingPositionals = (args, opts = {}) => {
     type: 'markdown',
     content: `**[Missing argument]** ${missing.join(', ')}`,
   }, __usageError)
+}
+
+/**
+ * Runs before run(): a mistyped option must not be ignored while the rune does something else.
+ * A rune without args() is left alone, and one that takes any option says so with builder.allowUnknownOptions(). --help works without being declared.
+ */
+const __helpSection = globalThis.utils.rune.helpSection
+const __unknownOptions = globalThis.utils.rune.unknownOptions
+globalThis.__crunes_checkOptions = (args) => {
+  if (!__runeArgsSchema) return null
+  let level = __runeArgsSchema
+  let open = level.allowUnknownOptions
+  for (const name of args.$commands ?? []) {
+    level = level?.commands?.find(c => c.name === name)
+    open ||= level?.allowUnknownOptions
+  }
+  if (open) return null
+  const { node, options } = __resolveSchemaNode(__runeArgsSchema, args.$commands)
+  const declared = __allowedArgKeys(node, options)
+  if (['help', 'h'].some(k => args[k] === true && !declared.has(k))) return __helpSection(args.$command)
+  return __unknownOptions(args)
 }
 
 globalThis.utils.rune.guard = (args, opts = {}) => {
