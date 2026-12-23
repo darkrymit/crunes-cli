@@ -374,6 +374,17 @@ export function buildProgram() {
       await handler({ id, sql, projectDir: projectRoot(), plugin: opts.plugin })
     })
 
+  // What can go wrong here is a value or a file the user gave, not crunes, so no stack trace.
+  const plainly = action => async (...args) => {
+    try {
+      await action(...args)
+    } catch (err) {
+      const { output, isVerbose } = await import('../shared/output.js')
+      output.error(isVerbose ? err.stack : err.message)
+      process.exit(1)
+    }
+  }
+
   const configCmd = program.command('config').description('Read and update crunes configuration')
 
   configCmd
@@ -382,28 +393,28 @@ export function buildProgram() {
     .option('--layer <layer>', 'config layer: global, project, or local')
     .option('--show-origin', 'show the layer and file each value came from')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
-    .action(async (dotPath, opts) => {
+    .action(plainly(async (dotPath, opts) => {
       const { getHandler } = await import('../core/commands/config.js')
       await getHandler({ path: dotPath, layer: opts.layer, showOrigin: !!opts.showOrigin, format: opts.format, configRoot: configRoot() })
-    })
+    }))
 
   configCmd
     .command('set <path> <value>')
     .description('Set a config value (JSON or string) at a dotted path')
     .option('--layer <layer>', 'config layer: global, project, or local', 'project')
-    .action(async (dotPath, value, opts) => {
+    .action(plainly(async (dotPath, value, opts) => {
       const { setHandler } = await import('../core/commands/config.js')
       await setHandler({ path: dotPath, value, layer: opts.layer, configRoot: configRoot() })
-    })
+    }))
 
   configCmd
     .command('unset <path>')
     .description('Remove a config key by dotted path')
     .option('--layer <layer>', 'config layer: global, project, or local', 'project')
-    .action(async (dotPath, opts) => {
+    .action(plainly(async (dotPath, opts) => {
       const { unsetHandler } = await import('../core/commands/config.js')
       await unsetHandler({ path: dotPath, layer: opts.layer, configRoot: configRoot() })
-    })
+    }))
 
   configCmd
     .command('list')
@@ -411,30 +422,30 @@ export function buildProgram() {
     .option('--layer <layer>', 'config layer: global, project, or local')
     .option('--show-origin', 'show layer file paths')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
-    .action(async (opts) => {
+    .action(plainly(async (opts) => {
       const { listHandler } = await import('../core/commands/config.js')
       await listHandler({ layer: opts.layer, showOrigin: !!opts.showOrigin, format: opts.format, configRoot: configRoot() })
-    })
+    }))
 
   configCmd
     .command('allow <rune> <grant>')
     .description('Append a permission grant to a rune')
     .option('--repl', 'target the repl block instead of run')
     .option('--layer <layer>', 'config layer: global, project, or local', 'project')
-    .action(async (rune, grant, opts) => {
+    .action(plainly(async (rune, grant, opts) => {
       const { grantHandler } = await import('../core/commands/config.js')
       await grantHandler({ rune, grant, kind: 'allow', repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
-    })
+    }))
 
   configCmd
     .command('deny <rune> <grant>')
     .description('Append a permission deny rule to a rune')
     .option('--repl', 'target the repl block instead of run')
     .option('--layer <layer>', 'config layer: global, project, or local', 'project')
-    .action(async (rune, grant, opts) => {
+    .action(plainly(async (rune, grant, opts) => {
       const { grantHandler } = await import('../core/commands/config.js')
       await grantHandler({ rune, grant, kind: 'deny', repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
-    })
+    }))
 
   program
     .command('init')

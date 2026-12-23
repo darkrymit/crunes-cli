@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **`--format json`** for `run`, `bench`, `doctor`, `shell explain` and the `list` commands of runes, jobs, caches, databases, plugins, marketplaces and templates; `CRUNES_FORMAT` sets the default for runs
 - **Section types**: `text`, `table`, `kv`, `list`, `code` and `json`, beside `markdown` and `tree`; `crunes docs utils section` shows their shapes
-- **`crunes config`**: `get`, `set`, `unset`, `list`, `allow` and `deny`, with `--layer` and `--show-origin`. A denied permission prints the command that allows it, and `allow` warns about very wide and misspelled rules
+- **`crunes config`**: `get`, `set`, `unset`, `list`, `allow` and `deny`, with `--layer` and `--show-origin`. A change that would leave the config unreadable is not saved. A denied permission prints the command that allows it, and `allow` warns about very wide and misspelled rules
 - **Extending inherited lists**: `allow+`, `allow-`, `deny+`, `deny-`, and `key+` / `key-` in `vars`
 - **Placeholders**: `${env:NAME}`, `${env:NAME:-default}` and `${vars:name}` in permissions and `run.argv`, and the `env` forms in `vars`
 - **REPL**: A terminal interface with saved history, search, completion with descriptions and cancelling; `repl.timeout`; one `done` or `error` event for every JSONL input

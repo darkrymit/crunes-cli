@@ -243,6 +243,49 @@ export async function inputRepl({ type, text }) { if (type === 'line') console.l
   })
 })
 
+describe('config writes', () => {
+  const config = () => readFileSync(path.join(project.dir, '.crunes/config.json'), 'utf8')
+
+  it.each([
+    [['set', 'runes.echo', '{"repl":"echo.rune.js"}'], 'has no run block'],
+    [['set', 'runes.greet.bogus', '1'], 'unknown key "bogus"'],
+    [['set', 'runes.greet.run.timeout', '"soon"'], 'must be a number'],
+    [['unset', 'runes.greet.run'], 'has no run block'],
+    [['allow', 'gret', 'fs.read:x'], 'has no run block'],
+  ])('that would break the config are refused in plain words, and change nothing: %j', (args, message) => {
+    project = greeter()
+    const before = config()
+    const result = project.run(['config', ...args])
+    expect(result.code, result.report).toBe(1)
+    expect(result.stderr).toContain('Not saved')
+    expect(result.stderr).toContain(message)
+    expect(result.stderr).not.toMatch(/FATAL|\n {4}at /)
+    expect(config()).toBe(before)
+    expect(project.run(['run', 'greet']).code).toBe(0)
+  })
+
+  it('may repair a config that is already broken, one step at a time', () => {
+    project = greeter()
+    const broken = JSON.parse(config())
+    broken.runes.one = { repl: 'one.rune.js' }
+    broken.runes.two = { repl: 'two.rune.js' }
+    project.write({ '.crunes/config.json': broken })
+    expect(project.run(['run', 'greet']).code).toBe(1)
+    for (const rune of ['one', 'two']) {
+      const result = project.run(['config', 'unset', `runes.${rune}`])
+      expect(result.code, result.report).toBe(0)
+    }
+    expect(project.run(['run', 'greet']).code).toBe(0)
+  })
+
+  it('may give one layer what another completes', () => {
+    project = greeter()
+    const result = project.run(['config', 'set', '--layer', 'local', 'runes.greet.run.timeout', '5'])
+    expect(result.code, result.report).toBe(0)
+    expect(project.run(['run', 'greet']).code).toBe(0)
+  })
+})
+
 describe('config allow', () => {
   it('adds a very wide or misspelled permission, and warns about it', () => {
     project = greeter()

@@ -1,5 +1,5 @@
 import { getConfigPath, readRawConfig, writeRawConfig } from '../config-writer.js'
-import { validateConfig, mergeConfigs } from '../config.js'
+import { validateConfig, mergeConfigs, loadConfig } from '../config.js'
 import { output } from '../../shared/output.js'
 import { grantWarnings } from '../../rune/permissions/grant-advice.js'
 
@@ -110,6 +110,30 @@ function readLayerForWrite(configRoot, layer) {
   return { filePath, raw }
 }
 
+/** Why crunes could not read the config with this layer in it, or null. */
+function problemWith({ filePath, raw, configRoot }) {
+  try {
+    validateConfig(raw, filePath)
+    loadConfig(configRoot, { unsaved: { filePath, raw } })
+    return null
+  } catch (err) {
+    return err.message
+  }
+}
+
+/**
+ * Write a layer, unless that would leave a config crunes cannot read: every rune would fail, not
+ * only the one that was changed. A config that is broken already may be repaired step by step.
+ */
+async function save({ filePath, raw, configRoot }) {
+  const problem = problemWith({ filePath, raw, configRoot })
+  if (problem && !problemWith({ filePath, raw: readRawConfig(filePath) ?? {}, configRoot })) {
+    throw new Error(`Not saved, because crunes could not read the config any more: ${problem}`)
+  }
+  await writeRawConfig(filePath, raw)
+  if (problem) output.warn(`The config still cannot be read: ${problem}`)
+}
+
 export async function getHandler({ path: dotPath, layer, showOrigin = false, format = 'text', configRoot = process.cwd() }) {
   assertLayer(layer)
   const { loaded, merged } = loadLayers({ configRoot, layer })
@@ -133,8 +157,7 @@ export async function setHandler({ path: dotPath, value, layer = 'project', conf
   const { filePath, raw } = readLayerForWrite(configRoot, layer)
   const parsed = parseJsonValue(value)
   setByPath(raw, dotPath, parsed)
-  validateConfig(raw, filePath)
-  await writeRawConfig(filePath, raw)
+  await save({ filePath, raw, configRoot })
   output.success(`Set ${dotPath} in ${layer} (${filePath})`)
 }
 
@@ -146,8 +169,7 @@ export async function unsetHandler({ path: dotPath, layer = 'project', configRoo
     output.error(`Config key not found in ${layer}: "${dotPath}"`)
     process.exit(1)
   }
-  validateConfig(raw, filePath)
-  await writeRawConfig(filePath, raw)
+  await save({ filePath, raw, configRoot })
   output.success(`Unset ${dotPath} in ${layer} (${filePath})`)
 }
 
@@ -185,8 +207,7 @@ export async function grantHandler({ rune, grant, kind, repl = false, layer = 'p
   if (!entry[block].permissions[list].includes(grant)) {
     entry[block].permissions[list].push(grant)
   }
-  validateConfig(raw, filePath)
-  await writeRawConfig(filePath, raw)
+  await save({ filePath, raw, configRoot })
   output.success(`Added ${list} "${grant}" to ${rune}.${block} in ${layer} (${filePath})`)
   for (const warning of grantWarnings(grant, kind)) output.warn(warning)
 }
