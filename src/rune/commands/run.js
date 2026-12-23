@@ -159,6 +159,7 @@ export async function handler({
   const direct = format === 'text'
   const printedSections = new Set()
   const collectedSections = []
+  const seenNames = new Set()
   let sections
 
   try {
@@ -174,6 +175,7 @@ export async function handler({
       runtime: { lifecycle: 'run', format, plain: !nested && isPlain(), isTTY: !nested && !!process.stdout.isTTY },
       onEvent(event) {
         const { type, level, message, meta, section, rune } = event
+        if (type === 'section') seenNames.add(section.name)
         if (format === 'jsonl') {
           if (type === 'section') {
             if (sectionFilter && !isGlobMatch(section.name, sectionFilter)) return
@@ -240,9 +242,11 @@ export async function handler({
     ? sections.filter(s => isGlobMatch(s.name, sectionFilter))
     : sections
 
+  // A rune may return a section it already emitted; only those are skipped, so two returned
+  // sections that share a name are both printed.
+  const emitted = new Set([...printedSections].map(s => s.name))
   for (const sect of filtered) {
-    const alreadyPrinted = Array.from(printedSections).some(p => p.name === sect.name)
-    if (!alreadyPrinted) {
+    if (!emitted.has(sect.name)) {
       if (format === 'jsonl') {
         io.out(JSON.stringify({
           type: 'section',
@@ -259,9 +263,11 @@ export async function handler({
     }
   }
 
-  if (sectionFilter && printedSections.size === 0 && sections.length > 0) {
-    const available = sections.map(s => s.name).join(', ')
-    io.report('warn', `No sections matched "${sectionFilter.join(', ')}". Available: ${available}`)
+  if (sectionFilter && printedSections.size === 0) {
+    for (const sect of sections) seenNames.add(sect.name)
+    if (seenNames.size > 0) {
+      io.report('warn', `No sections matched "${sectionFilter.join(', ')}". Available: ${[...seenNames].join(', ')}`)
+    }
   }
 
   if (format === 'json') {

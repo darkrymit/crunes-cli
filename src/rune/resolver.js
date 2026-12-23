@@ -10,6 +10,7 @@ import { describeRunBlock, runRunBlock } from './native/run-block.js'
 import { scopedPermissions, blockModule, blockOf } from '../core/rune-entry.js'
 import { overlay } from '../core/extend.js'
 import { expandVars } from '../core/placeholders.js'
+import { assertSection } from '../shared/section.js'
 
 export { getRune, normaliseRune }
 
@@ -197,14 +198,17 @@ export async function runRune(dir, config, key, args, opts = {}, _callStack = []
 }
 
 // A string result becomes a markdown section so rendering, JSONL and section
-// filters only ever see sections. Strings are named output, output-2, … because
-// the run command de-duplicates sections by name.
+// filters only ever see sections. Strings are named output, output-2, … so a filter
+// can tell them apart.
 function normaliseResult(result) {
   if (result == null) return []
-  const items = Array.isArray(result) ? result : [result]
+  const items = (Array.isArray(result) ? result : [result]).filter(item => item != null)
   let strings = 0
   return items.map(item => {
-    if (typeof item !== 'string') return item
+    if (typeof item !== 'string') {
+      assertSection(item)
+      return item
+    }
     strings++
     const name = strings === 1 ? 'output' : `output-${strings}`
     return { name, attrs: {}, data: { type: 'markdown', content: item } }

@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { assertSection } from '../../src/shared/section.js'
+
+const check = data => () => assertSection({ name: 's', data })
+
+describe('assertSection', () => {
+  it('accepts every kind in its documented shape', () => {
+    const tree = { name: 'src', description: 'code', children: [{ name: 'a.js', description: '' }] }
+    for (const data of [
+      { type: 'markdown', content: '' },
+      { type: 'text', content: 'x' },
+      { type: 'code', content: 'x', lang: 'js' },
+      { type: 'tree', root: tree },
+      { type: 'table', columns: ['a'], rows: [] },
+      { type: 'kv', pairs: [['a', null]] },
+      { type: 'list', items: [] },
+      { type: 'json', value: null },
+    ]) expect(check(data), data.type).not.toThrow()
+  })
+
+  it('names the field that is wrong and the ones that were given', () => {
+    expect(check({ type: 'json', data: 1 })).toThrow('"s" of type "json" needs "value" to be given (it has: data)')
+    expect(check({ type: 'markdown' })).toThrow('(it has: nothing else)')
+    expect(check({ type: 'tree', root: { name: 'a', children: [{}] } })).toThrow('needs "root"')
+    expect(check({ type: 'kv', pairs: { a: 1 } })).toThrow('needs "pairs"')
+    expect(check({ type: 'list', items: 'a' })).toThrow('needs "items"')
+  })
+
+  it('refuses types that only look known', () => {
+    expect(check({ type: 'constructor' })).toThrow('unknown type "constructor"')
+    expect(check('text')).toThrow('needs data such as')
+  })
+
+  it('refuses a section without a name', () => {
+    expect(() => assertSection({ data: { type: 'text', content: 'x' } })).toThrow('section.create')
+  })
+})

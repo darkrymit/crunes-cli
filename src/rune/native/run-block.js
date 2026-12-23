@@ -131,7 +131,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
   if (direct && opts.sections && !structured) {
     throw new Error(
       `A section filter cannot apply to "${key}": it is a script rune run on its own, so crunes does not capture its output. ` +
-      `Run it with -s or --format jsonl to filter its result.`
+      `Add --format json or jsonl to filter its result.`
     )
   }
 

@@ -1,0 +1,57 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { makeProject, runeEntry, runePath } from './helpers.js'
+
+let project
+afterEach(() => project?.cleanup())
+
+/** A project with one rune, `r`, whose run() has this body. */
+const runeWith = body => makeProject({
+  '.crunes/config.json': { runes: { r: runeEntry('r') } },
+  [runePath('r')]: `import { section } from '@utils'\nexport async function run() { ${body} }`,
+})
+const text = (name, content) => `section.create('${name}', { type: 'text', content: '${content}' })`
+const contents = result => JSON.parse(result.stdout).sections.map(s => s.data.content)
+
+describe('sections', () => {
+  it('filters sections a rune emits while it runs', () => {
+    project = runeWith(`section.emit(${text('a', 'first')}); section.emit(${text('b', 'second')})`)
+    const result = project.run(['run', '-s', 'a', 'r'])
+    expect(result.code, result.report).toBe(0)
+    expect(result.stdout.trim()).toBe('first')
+    expect(contents(project.run(['run', '--format', 'json', '-s', 'b', 'r']))).toEqual(['second'])
+  })
+
+  it('names the emitted sections when a filter matches none', () => {
+    project = runeWith(`section.emit(${text('a', 'first')})`)
+    expect(project.run(['run', '-s', 'nope', 'r']).stderr).toContain('Available: a')
+  })
+
+  it('prints every returned section, also when two share a name', () => {
+    project = runeWith(`return [${text('file', 'one')}, ${text('file', 'two')}]`)
+    expect(project.run(['run', 'r']).stdout).toBe('one\n\ntwo\n\n')
+    expect(contents(project.run(['run', '--format', 'json', 'r']))).toEqual(['one', 'two'])
+  })
+
+  it('prints a section once when it is emitted and also returned', () => {
+    project = runeWith(`const s = ${text('a', 'first')}; section.emit(s); return s`)
+    expect(contents(project.run(['run', '--format', 'json', 'r']))).toEqual(['first'])
+  })
+
+  const WRONG = {
+    'a table with a misnamed field': [`return section.create('t', { type: 'table', headers: ['a'], rows: [[1]] })`, 'needs "columns"'],
+    'a table whose rows are objects': [`return section.create('t', { type: 'table', columns: ['a'], rows: [{ a: 1 }] })`, 'needs "rows"'],
+    'an unknown type': [`section.emit({ name: 't', data: { type: 'markdwn', content: 'x' } })`, 'unknown type "markdwn"'],
+    'an object that is not a section': [`return { total: 3 }`, 'section.create(name, data)'],
+  }
+  for (const [what, [body, message]] of Object.entries(WRONG)) {
+    it(`fails for ${what}, whatever the format`, () => {
+      project = runeWith(body)
+      for (const format of ['text', 'json', 'jsonl']) {
+        const result = project.run(['run', '--format', format, 'r'])
+        expect(result.code, result.report).toBe(1)
+        expect(result.stderr, result.report).toContain(message)
+        expect(result.stderr).not.toContain('FATAL')
+      }
+    })
+  }
+})
