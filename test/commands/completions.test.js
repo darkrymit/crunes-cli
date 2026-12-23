@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { resolveCompletions } from '../../src/cli/commands/completions.js'
 import { buildProgram } from '../../src/cli/program.js'
+import { getPluginsJsonPath } from '../../src/store/index.js'
 
 const program = buildProgram()
 const TOP = ['run','repl','docs','version','doctor','bench','list','job','shell','cache','schema','sqlite','config','init','create','add','plugin','template','marketplace','completions']
@@ -53,6 +54,10 @@ describe('resolveCompletions — rune key commands', () => {
 })
 
 describe('resolveCompletions — plugin subcommands', () => {
+  // In the store the shared test setup makes, never the developer's own.
+  beforeEach(() => fs.writeFileSync(getPluginsJsonPath(), JSON.stringify({ plugins: { '_local@my-plugin': {} } })))
+  afterEach(() => fs.rmSync(getPluginsJsonPath()))
+
   it('returns plugin subcommands', () => {
     expect(resolveCompletions(['crunes', 'plugin', ''], program)).toEqual(
       ['install', 'uninstall', 'list', 'update', 'trust', 'enable', 'disable', 'create']
@@ -60,30 +65,12 @@ describe('resolveCompletions — plugin subcommands', () => {
   })
 
   it('returns installed plugin names for uninstall', () => {
-    const pluginsJson = path.join(os.homedir(), '.crunes', 'plugins.json')
-    const existed = fs.existsSync(pluginsJson)
-    const original = existed ? fs.readFileSync(pluginsJson, 'utf8') : null
-    fs.mkdirSync(path.dirname(pluginsJson), { recursive: true })
-    fs.writeFileSync(pluginsJson, JSON.stringify({ plugins: { '_local@my-plugin': {} } }))
-
     const result = resolveCompletions(['crunes', 'plugin', 'uninstall', ''], program)
     expect(result).toContain('_local@my-plugin')
-
-    if (original !== null) fs.writeFileSync(pluginsJson, original)
-    else fs.unlinkSync(pluginsJson)
   })
 
   it('returns installed plugin names for enable', () => {
-    const pluginsJson = path.join(os.homedir(), '.crunes', 'plugins.json')
-    const existed = fs.existsSync(pluginsJson)
-    const original = existed ? fs.readFileSync(pluginsJson, 'utf8') : null
-    fs.mkdirSync(path.dirname(pluginsJson), { recursive: true })
-    fs.writeFileSync(pluginsJson, JSON.stringify({ plugins: { '_local@my-plugin': {} } }))
-
     expect(resolveCompletions(['crunes', 'plugin', 'enable', ''], program)).toContain('_local@my-plugin')
-
-    if (original !== null) fs.writeFileSync(pluginsJson, original)
-    else fs.unlinkSync(pluginsJson)
   })
 })
 

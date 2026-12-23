@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import fsPromises from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { getPluginsJsonPath } from '../../store/index.js'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -21,8 +22,7 @@ function loadRuneKeys(dir) {
 
 function loadPluginNames() {
   try {
-    const pluginsPath = path.join(os.homedir(), '.crunes', 'plugins.json')
-    const registry = JSON.parse(fs.readFileSync(pluginsPath, 'utf8'))
+    const registry = JSON.parse(fs.readFileSync(getPluginsJsonPath(), 'utf8'))
     return Object.keys(registry.plugins ?? {})
   } catch { return [] }
 }
