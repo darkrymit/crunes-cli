@@ -4,9 +4,9 @@ Rune-visible cache store: named key/value buckets backed by individual JSON file
 
 ## Files
 
-- **index.js** — Path helpers: `getCachePluginDir(pluginId)`. Registry: `loadCacheBuckets()`, `upsertCacheBucket(resolvedPath, opts)`, `listCacheBuckets()`, `listLocalCacheBuckets(projectDir)`, `resolveKey(id, buckets)`. Mutations: `clearCacheBucket(id)` — removes expired keys. `deleteCacheKey(id, keyName)` — deletes a single key. `deleteCacheBucket(id)` — deletes an entire bucket.
+- **index.js** — Path helpers: `getCachePluginDir(pluginId)`. Registry: `loadCacheBuckets()`, `upsertCacheBucket(resolvedPath, opts)`, `listCacheBuckets()`, `listLocalCacheBuckets(projectDir)`, `listAllCacheBuckets(projectDir, { plugin })` — both, `resolveKey(id, buckets)`. Mutations: `clearCacheBucket(id, projectDir, { plugin })` and `clearAllCacheBuckets(projectDir, { plugin })` — remove expired keys. `deleteCacheKey(id, keyName, projectDir)` — deletes a single key. `deleteCacheBucket(id, projectDir)` — deletes an entire bucket.
 - **commands/list.js** — `handler({ projectDir, plugin })` — lists cache buckets with optional plugin filter.
-- **commands/clear.js** — `handler({ id, projectDir })` — clears expired keys from a cache bucket.
+- **commands/clear.js** — `handler({ id, projectDir, plugin })` — clears expired keys from a cache bucket, or from every one without `id`.
 - **commands/delete.js** — `handler({ id, yes, projectDir })` — deletes a cache bucket with confirmation.
 - **commands/unset.js** — `handler({ id, key, projectDir })` — deletes a specific key from a cache bucket.
 

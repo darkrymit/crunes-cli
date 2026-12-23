@@ -30,13 +30,15 @@ Bucket keys carry a hash so identical names cannot collide across scopes; the ru
 
 ## Expiry is passive
 
-An entry stores an expiry timestamp, or none. Nothing sweeps: expired entries sit there until a `clear` runs, and `clear` removes **only** expired ones.
+An entry stores an expiry timestamp, or none. Nothing sweeps: expired entries sit there until a `clear` runs, and `clear` removes **only** expired ones, from one bucket or, without a name, from every bucket `cache list` shows.
 
 There is no background daemon, and that is the point — the cache is touched only when a rune or the CLI explicitly touches it, so nothing runs on a schedule the user did not ask for.
 
 ## Gotchas
 
 **Permanent entries survive `clear`.** An entry with no expiry is never removed by `clear`. Expecting a full wipe requires `unset` per key, or deleting the bucket.
+
+**Global plugin buckets do not show up.** A project's own buckets are found by reading its folder. Global ones are looked up in the registry, and no code writes to it, so `list`, `clear`, `unset` and `delete` do not know them.
 
 **The registry outlives the directory.** Deleting a cache directory by hand leaves its registry entry, so `cache list` shows buckets that no longer exist. Use the delete command to deregister cleanly.
 

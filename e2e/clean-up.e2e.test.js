@@ -69,3 +69,40 @@ export async function run() { return String((await shell.job.start('sleep 60')).
     expect(JSON.parse(ok(['job', 'list', '--format', 'json']))).toEqual([])
   })
 })
+
+describe('cache clear', () => {
+  const FILL = `import { cache } from '@utils'
+export async function run() {
+  for (const name of ['one', 'two']) {
+    const box = await cache.open('@local-cache', name)
+    await box.set('old', 1, -1)
+    await box.set('kept', 1)
+  }
+  return 'filled'
+}`
+  const fill = () => {
+    project = makeProject({ '.crunes/config.json': { runes: { fill: runeEntry('fill') } }, [runePath('fill')]: FILL })
+    ok(['run', 'fill'])
+  }
+  const files = name => readdirSync(path.join(project.dir, '.crunes/caches/project', name)).filter(f => f.endsWith('.json'))
+  const keys = () => JSON.parse(ok(['cache', 'list', '--format', 'json'])).map(b => b.key)
+
+  it('without a name removes expired keys from every bucket', () => {
+    fill()
+    expect(ok(['cache', 'clear', '--plugin'])).toBe('No cache buckets.\n')
+    expect(ok(['cache', 'clear'])).toBe('Removed 2 expired keys. Looked in 2 cache buckets.\n')
+    expect(files('one')).toEqual(['kept.json'])
+    expect(ok(['cache', 'clear'])).toBe('No expired keys in 2 cache buckets.\n')
+  })
+
+  it('finds the buckets of the project by the key cache list shows, as unset and delete do', () => {
+    fill()
+    const [one, two] = keys()
+    expect(ok(['cache', 'clear', one])).toBe('Removed 1 expired key from "one".\n')
+    ok(['cache', 'unset', one, 'kept'])
+    expect(files('one')).toEqual([])
+    expect(files('two')).toHaveLength(2)
+    ok(['-y', 'cache', 'delete', two])
+    expect(keys()).toEqual([one])
+  })
+})

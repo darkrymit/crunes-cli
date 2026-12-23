@@ -72,6 +72,19 @@ export async function listLocalCacheBuckets(projectDir) {
   return results
 }
 
+/** What `cache list` shows: this project's buckets, then the global ones. */
+export async function listAllCacheBuckets(projectDir, { plugin } = {}) {
+  const buckets = [...await listLocalCacheBuckets(projectDir), ...await listCacheBuckets()]
+  if (plugin === undefined) return buckets
+  return buckets.filter(b =>
+    (b.scope === 'global-plugin' || b.scope === 'local-plugin') && (plugin === true || b.pluginId === plugin))
+}
+
+async function findBucket(id, projectDir, options) {
+  const buckets = Object.fromEntries((await listAllCacheBuckets(projectDir, options)).map(b => [b.key, b]))
+  return buckets[resolveKey(id, buckets)]
+}
+
 export function resolveKey(id, buckets) {
   if (id in buckets) return id
   const matches = Object.keys(buckets).filter(k => k.startsWith(id))
@@ -80,10 +93,18 @@ export function resolveKey(id, buckets) {
   throw new Error(`Ambiguous id "${id}" — matches: ${matches.join(', ')}.`)
 }
 
-export async function clearCacheBucket(id) {
-  const data = await loadCacheBuckets()
-  const key = resolveKey(id, data.buckets)
-  const { path: bucketPath, name } = data.buckets[key]
+export async function clearCacheBucket(id, projectDir, options) {
+  const { path: bucketPath, name } = await findBucket(id, projectDir, options)
+  return { removed: await removeExpired(bucketPath), name }
+}
+
+export async function clearAllCacheBuckets(projectDir, options) {
+  const buckets = await listAllCacheBuckets(projectDir, options)
+  const removed = await Promise.all(buckets.map(b => removeExpired(b.path)))
+  return { removed: removed.reduce((sum, n) => sum + n, 0), buckets: buckets.length }
+}
+
+async function removeExpired(bucketPath) {
   let removed = 0
   try {
     const files = await readdir(bucketPath)
@@ -105,13 +126,11 @@ export async function clearCacheBucket(id) {
   } catch (e) {
     if (e.code !== 'ENOENT') throw e
   }
-  return { removed, name }
+  return removed
 }
 
-export async function deleteCacheKey(id, keyName) {
-  const data = await loadCacheBuckets()
-  const key = resolveKey(id, data.buckets)
-  const { path: bucketPath, name } = data.buckets[key]
+export async function deleteCacheKey(id, keyName, projectDir) {
+  const { path: bucketPath, name } = await findBucket(id, projectDir)
   try {
     await rm(path.join(bucketPath, `${keyName}.json`))
   } catch (e) {
@@ -121,11 +140,11 @@ export async function deleteCacheKey(id, keyName) {
   return { name }
 }
 
-export async function deleteCacheBucket(id) {
-  const data = await loadCacheBuckets()
-  const key = resolveKey(id, data.buckets)
-  const { path: bucketPath, name } = data.buckets[key]
+export async function deleteCacheBucket(id, projectDir) {
+  const { key, path: bucketPath, name } = await findBucket(id, projectDir)
   await rm(bucketPath, { recursive: true, force: true })
+  const data = await loadCacheBuckets()
+  if (!(key in data.buckets)) return { name } // a project's own bucket is only its folder
   delete data.buckets[key]
   const p = getCacheJsonPath()
   await mkdir(dirname(p), { recursive: true })

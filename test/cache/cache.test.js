@@ -134,7 +134,7 @@ describe('cache index — management operations', () => {
     await upsertCacheBucket(bucketPath, { scope: 'global-plugin', projectId: null, pluginId: PLUGIN_ID, location: '@global-plugin-cache', name: 'default' })
     const data = await loadCacheBuckets()
     const key = Object.keys(data.buckets)[0]
-    const result = await clearCacheBucket(key)
+    const result = await clearCacheBucket(key, tmp)
     expect(result.removed).toBe(1)
     expect(result.name).toBe('default')
     const { readdir: rd } = await import('node:fs/promises')
@@ -149,7 +149,7 @@ describe('cache index — management operations', () => {
     await upsertCacheBucket(bucketPath, { scope: 'global-plugin', projectId: null, pluginId: PLUGIN_ID, location: '@global-plugin-cache', name: 'ghost' })
     const data = await loadCacheBuckets()
     const key = Object.keys(data.buckets)[0]
-    const result = await clearCacheBucket(key)
+    const result = await clearCacheBucket(key, tmp)
     expect(result.removed).toBe(0)
   })
 
@@ -162,7 +162,7 @@ describe('cache index — management operations', () => {
     await upsertCacheBucket(bucketPath, { scope: 'global-plugin', projectId: null, pluginId: PLUGIN_ID, location: '@global-plugin-cache', name: 'default' })
     const data = await loadCacheBuckets()
     const key = Object.keys(data.buckets)[0]
-    await deleteCacheKey(key, 'mykey')
+    await deleteCacheKey(key, 'mykey', tmp)
     await expect(access(join(bucketPath, 'mykey.json'))).rejects.toThrow()
   })
 
@@ -173,7 +173,7 @@ describe('cache index — management operations', () => {
     await upsertCacheBucket(bucketPath, { scope: 'global-plugin', projectId: null, pluginId: PLUGIN_ID, location: '@global-plugin-cache', name: 'default' })
     const data = await loadCacheBuckets()
     const key = Object.keys(data.buckets)[0]
-    await expect(deleteCacheKey(key, 'missing')).rejects.toThrow('Key "missing" not found')
+    await expect(deleteCacheKey(key, 'missing', tmp)).rejects.toThrow('Key "missing" not found')
   })
 
   // deleteCacheBucket
@@ -184,7 +184,7 @@ describe('cache index — management operations', () => {
     await upsertCacheBucket(bucketPath, { scope: 'global-plugin', projectId: null, pluginId: PLUGIN_ID, location: '@global-plugin-cache', name: 'default' })
     const data = await loadCacheBuckets()
     const key = Object.keys(data.buckets)[0]
-    const result = await deleteCacheBucket(key)
+    const result = await deleteCacheBucket(key, tmp)
     expect(result.name).toBe('default')
     await expect(access(bucketPath)).rejects.toThrow()
     expect(Object.keys((await loadCacheBuckets()).buckets)).toHaveLength(0)

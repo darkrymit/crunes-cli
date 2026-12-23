@@ -8,7 +8,7 @@ export async function handler({ id, yes, projectDir }) {
   }
   let result
   try {
-    result = await deleteCacheBucket(id)
+    result = await deleteCacheBucket(id, projectDir)
   } catch (err) {
     console.error(`Error: ${err.message}`)
     process.exit(1)

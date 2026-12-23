@@ -1,20 +1,9 @@
-import { listCacheBuckets, listLocalCacheBuckets } from '../index.js'
+import { listAllCacheBuckets } from '../index.js'
 
 function pad(s, n) { return String(s ?? '-').padEnd(n) }
 
-function applyPluginFilter(buckets, plugin) {
-  if (plugin === undefined) return buckets
-  const pluginScopes = new Set(['global-plugin', 'local-plugin'])
-  if (plugin === true) return buckets.filter(b => pluginScopes.has(b.scope))
-  return buckets.filter(b => pluginScopes.has(b.scope) && b.pluginId === plugin)
-}
-
 export async function handler({ projectDir, plugin, format = 'text' }) {
-  const [local, global] = await Promise.all([
-    listLocalCacheBuckets(projectDir),
-    listCacheBuckets(),
-  ])
-  let buckets = applyPluginFilter([...local, ...global], plugin)
+  const buckets = await listAllCacheBuckets(projectDir, { plugin })
 
   if (format === 'json') {
     process.stdout.write(JSON.stringify(buckets, null, 2) + '\n')

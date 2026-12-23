@@ -328,8 +328,8 @@ export function buildProgram() {
     })
 
   cache
-    .command('clear <id>')
-    .description('Remove expired keys from a cache bucket')
+    .command('clear [id]')
+    .description('Remove expired keys from one cache bucket, or from all that "cache list" shows')
     .option('--plugin [pluginId]', 'filter to plugin-related buckets')
     .action(async (id, opts) => {
       const { handler } = await import('../cache/commands/clear.js')

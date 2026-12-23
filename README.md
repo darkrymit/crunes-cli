@@ -74,6 +74,10 @@ crunes job list                      # Running background jobs of this folder; -
 crunes job kill <id>                 # Forcefully terminate a running background job
 crunes job clear                     # Remove finished jobs and their output; --all for every folder
 
+# Caches
+crunes cache list                    # Caches of this project
+crunes cache clear [id]              # Remove expired keys from one cache, or from all of them
+
 # Templates, Plugins, and Markets
 crunes template list                 # List available rune templates
 crunes template create <name>        # Scaffold a new rune template
