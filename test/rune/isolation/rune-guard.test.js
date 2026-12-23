@@ -53,14 +53,14 @@ describe('rune.guard & composable arg guards', () => {
   it('reports unknown root command with fuzzy suggestions using rune.key() prefix, even when --help is passed', async () => {
     const res = await writeAndRun(MULTI_CMD_RUNE, ['lst', '--help'], 'local:demo')
     expect(res.name).toBe('demo-error')
-    expect(res.data.content).toContain('[Unknown command]')
+    expect(res.data.content).toContain('Unknown command:')
     expect(res.data.content).toContain('local:demo list')
   })
 
   it('rejects unknown options before executing', async () => {
     const res = await writeAndRun(MULTI_CMD_RUNE, ['list', '--bogus'])
     expect(res.name).toBe('demo-error')
-    expect(res.data.content).toContain('[Unknown option]')
+    expect(res.data.content).toContain('Unknown option:')
     expect(res.data.content).toContain('--bogus')
   })
 

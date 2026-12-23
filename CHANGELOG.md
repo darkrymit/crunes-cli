@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`doctor`** fails a sandboxed rune whose file is missing or has a syntax error
 - **`list` and `template list`** print plain tab-separated lines into a pipe, and no colour with `NO_COLOR`
 - **A returned section** is printed also when an emitted one had the same name but other content
+- **A mistyped rune name** gets a suggestion, and the runes of plugins are listed too; `config allow` and `deny` say that there is no such rune
 - **Tree nodes without a description** no longer print `undefined`
 - **`-v`**: Works between `run` and the rune key, and after the key belongs to the rune
 - **`template apply`** replaces an existing rune only when told to

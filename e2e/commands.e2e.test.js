@@ -23,12 +23,28 @@ describe('run', () => {
     project = greeter()
     const wrong = project.run(['run', 'greet', '--nmae', 'Ada'])
     expect(wrong.code, wrong.report).toBe(2)
-    expect(wrong.stdout).toContain('[Unknown option]** --nmae')
+    expect(wrong.stdout).toContain('Unknown option: --nmae')
     expect(project.run(['run', '--format', 'json', 'greet', '--nmae', 'Ada']).code).toBe(2)
 
     const right = project.run(['run', 'greet', '--name', 'Ada'])
     expect(right.code, right.report).toBe(0)
     expect(right.stdout).toContain('Hello Ada')
+  })
+
+  it('suggests the rune that was meant, and names those of plugins too', () => {
+    project = greeter()
+    project.writeStore({
+      'tools/.crunes-plugin/plugin.json': { format: '1', name: 'tools', runes: { show: { run: { command: 'show.rune.js' } } } },
+      'plugins.json': { format: '1', plugins: { 'mkt@tools': { version: '1.0.0', path: path.join(project.dir, '../store/tools'), local: true } } },
+    })
+    const config = JSON.parse(readFileSync(path.join(project.dir, '.crunes/config.json'), 'utf8'))
+    project.write({ '.crunes/config.json': { ...config, plugins: { 'mkt@tools': true } } })
+
+    const own = project.run(['run', 'gret'])
+    expect(own.code, own.report).toBe(1)
+    expect(own.stderr).toContain('Unknown key: "gret". Did you mean "greet"? Available: greet, tools:show.')
+    expect(project.run(['run', 'shwo']).stderr).toContain('Did you mean "tools:show"?')
+    expect(project.run(['run', 'zzzzzzz']).stderr).not.toContain('Did you mean')
   })
 
   it("reads a new rune's code once, and its help works on that first run", () => {
@@ -268,7 +284,8 @@ describe('config writes', () => {
     [['set', 'runes.greet.bogus', '1'], 'unknown key "bogus"'],
     [['set', 'runes.greet.run.timeout', '"soon"'], 'must be a number'],
     [['unset', 'runes.greet.run'], 'has no run block'],
-    [['allow', 'gret', 'fs.read:x'], 'has no run block'],
+    [['allow', 'gret', 'fs.read:x'], 'Not saved: there is no rune "gret" in this config. Did you mean "greet"?'],
+    [['deny', 'zzzzzzz', 'fs.read:x'], 'Not saved: there is no rune "zzzzzzz" in this config.'],
   ])('that would break the config are refused in plain words, and change nothing: %j', (args, message) => {
     project = greeter()
     const before = config()

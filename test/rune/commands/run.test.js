@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('../../../src/core/config.js', () => ({ loadConfig: vi.fn() }))
+vi.mock('../../../src/rune/enumerate.js', () => ({ enumerateRunes: async config => Object.keys(config.runes).map(key => ({ key })) }))
 vi.mock('../../../src/rune/resolver.js', () => ({
   runRune: vi.fn(),
   describeConfigLayers: vi.fn(() => 'project config (/fake)'),

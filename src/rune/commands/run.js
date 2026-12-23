@@ -289,10 +289,14 @@ export async function handler({
   }
 
   if (!sections) {
-    const available = Object.keys(config.runes ?? {}).join(', ') || '(none)'
+    const { enumerateRunes } = await import('../enumerate.js')
+    const keys = (await enumerateRunes(config)).map(e => e.key)
+    // A plugin's rune may be typed without the plugin.
+    const byShortName = new Map(keys.map(k => [k.slice(k.lastIndexOf(':') + 1), k]))
+    const meant = closestMatch(key, keys) ?? byShortName.get(closestMatch(key, [...byShortName.keys()]))
     emitError(io, format, {
       code: 'UNKNOWN_RUNE',
-      message: `Unknown key: "${key}". Available: ${available}. Looked in: ${describeConfigLayers(configRoot ?? projectRoot)}.`,
+      message: `Unknown key: "${key}".${meant ? ` Did you mean "${meant}"?` : ''} Available: ${keys.join(', ') || '(none)'}. Looked in: ${describeConfigLayers(configRoot ?? projectRoot)}.`,
       hint: 'crunes list',
     })
     io.exit(1)

@@ -2115,7 +2115,7 @@ globalThis.utils.rune.unknownCommand = (args, opts = {}) => {
   }
   return globalThis.utils.section.create(__errorSectionName(), {
     type: 'markdown',
-    content: `**[Unknown command]** \`${input}\`${hint}`,
+    content: `Unknown command: ${input}${hint}`,
   }, __usageError)
 }
 
@@ -2137,7 +2137,7 @@ globalThis.utils.rune.unknownOptions = (args, opts = {}) => {
   const cmdPart = args.$command ? ` ${args.$command}` : ''
   return globalThis.utils.section.create(__errorSectionName(), {
     type: 'markdown',
-    content: `**[Unknown option]** ${formatted.join(', ')}\n\nRun \`${prefix}${cmdPart} --help\` to see valid options.`,
+    content: `Unknown option: ${formatted.join(', ')}\n\nRun \`${prefix}${cmdPart} --help\` to see valid options.`,
   }, __usageError)
 }
 
@@ -2161,7 +2161,7 @@ globalThis.utils.rune.missingPositionals = (args, opts = {}) => {
   }
   return globalThis.utils.section.create(__errorSectionName(), {
     type: 'markdown',
-    content: `**[Missing argument]** ${missing.join(', ')}`,
+    content: `Missing argument: ${missing.join(', ')}`,
   }, __usageError)
 }
 

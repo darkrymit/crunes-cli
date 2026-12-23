@@ -2,6 +2,7 @@ import { getConfigPath, readRawConfig, writeRawConfig } from '../config-writer.j
 import { validateConfig, mergeConfigs, loadConfig } from '../config.js'
 import { output } from '../../shared/output.js'
 import { grantWarnings } from '../../rune/permissions/grant-advice.js'
+import { closestMatch } from '../../cli/argv.js'
 
 const VALID_LAYERS = new Set(['global', 'project', 'local'])
 
@@ -189,9 +190,25 @@ export async function listHandler({ layer, showOrigin = false, format = 'text', 
   process.stdout.write(JSON.stringify(merged, null, 2) + '\n')
 }
 
+/** A mistyped name would only be reported as an entry without a run block. */
+async function assertRuneExists(rune, configRoot) {
+  let config
+  try {
+    config = loadConfig(configRoot)
+  } catch {
+    return // Broken already: save() decides.
+  }
+  if (config.runes?.[rune] || /@[^:]+:/.test(rune)) return
+  const { grantKey } = await import('../../rune/resolver.js')
+  const full = await grantKey(config, rune)
+  const meant = full === rune ? closestMatch(rune, Object.keys(config.runes ?? {})) : full
+  throw new Error(`Not saved: there is no rune "${rune}" in this config.${meant ? ` Did you mean "${meant}"?` : ' See: crunes list'}`)
+}
+
 export async function grantHandler({ rune, grant, kind, repl = false, layer = 'project', configRoot = process.cwd() }) {
   assertLayer(layer)
   const { filePath, raw } = readLayerForWrite(configRoot, layer)
+  await assertRuneExists(rune, configRoot)
   const block = repl ? 'repl' : 'run'
   raw.runes ??= {}
   raw.runes[rune] ??= {}
