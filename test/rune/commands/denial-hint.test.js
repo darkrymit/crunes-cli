@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { permissionHint } from '../../../src/rune/commands/denial-hint.js'
+import { denialFields, permissionHint } from '../../../src/rune/commands/denial-hint.js'
 
 const CTX = { key: 'inventory', configLayers: 'project config (/p/.crunes)' }
 
@@ -52,5 +52,19 @@ describe('permissionHint', () => {
   it('keeps a value containing a colon intact', () => {
     const out = permissionHint("'http.fetch:GET::**/q/health' is not permitted.", CTX)
     expect(out).toContain("crunes config allow inventory 'http.fetch:GET::**/q/health'")
+  })
+})
+
+describe('denialFields', () => {
+  it('gives the narrowest grant as one command, quoted for a shell', () => {
+    expect(denialFields("'fs.read:src/a.js' is not permitted.", CTX))
+      .toEqual({ code: 'PERMISSION_DENIED', hint: "crunes config allow inventory 'fs.read:src/a.js'" })
+    expect(denialFields("'shell.run:echo 'hi'' is not permitted.", CTX).hint)
+      .toBe(`crunes config allow inventory 'shell.run:echo '\\''hi'\\'''`)
+  })
+
+  it('offers no command when no grant could help, and nothing for other errors', () => {
+    expect(denialFields("Cannot scan command: 'eval' at offset 0 is not supported.", CTX)).toEqual({ code: 'PERMISSION_DENIED' })
+    expect(denialFields('no luck', CTX)).toBeNull()
   })
 })

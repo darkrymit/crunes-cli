@@ -6,7 +6,7 @@ import { renderSection } from '../../shared/render.js'
 import { output, isVerbose, isPlain } from '../../shared/output.js'
 import { parseArgs } from '../api/args-parser.js'
 import { parseRunArgs } from './run.js'
-import { permissionHint } from './denial-hint.js'
+import { denialFields, permissionHint } from './denial-hint.js'
 import { describeConfigLayers } from '../resolver.js'
 import { tailStdin } from '../../job/stdin-tail.js'
 
@@ -206,6 +206,16 @@ export async function handler({
       key, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
     })
     output.error(`Failed to start REPL for "${key}": ${msg}${hint ?? ''}`)
+    if (jsonlMode) {
+      process.stdout.write(JSON.stringify({
+        type: 'error',
+        rune: key,
+        instance: instanceId,
+        code: 'START_FAILED',
+        message: msg,
+        ...denialFields(err.message, { key, lifecycle: 'repl' }),
+      }) + '\n')
+    }
     process.exit(1)
   }
 
@@ -321,6 +331,7 @@ export async function handler({
           ...(id != null ? { id } : {}),
           code: { AbortError: 'INTERRUPTED', TimeoutError: 'TIMEOUT' }[err?.name] ?? 'STEP_ERROR',
           message: msg,
+          ...denialFields(err.message, { key, lifecycle: 'repl' }),
         }) + '\n')
       } else {
         const hint = permissionHint(err.message, {

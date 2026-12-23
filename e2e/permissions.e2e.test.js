@@ -28,6 +28,35 @@ describe('a rune that writes a file', () => {
     expect(result.stderr).toContain("crunes config allow writer 'fs.write:out/result.txt'")
   })
 
+  it('tells a program what was denied and the one command that allows it', () => {
+    project = projectWith([])
+    for (const format of ['json', 'jsonl']) {
+      const result = project.run(['run', '--format', format, 'writer'])
+      expect(result.code, result.report).toBe(1)
+      expect(JSON.parse(result.stdout)).toEqual({
+        type: 'error',
+        code: 'PERMISSION_DENIED',
+        message: `Rune "writer" failed: \n'fs.write:out/result.txt' is not permitted.`,
+        hint: "crunes config allow writer 'fs.write:out/result.txt'",
+      })
+    }
+  })
+
+  it('tells a program in a REPL session too, at the start and for an input', () => {
+    for (const [body, input] of [[`repl() { await fs.write('a.txt', '') }\nexport async function inputRepl() {}`, ''], [`inputRepl({ type }) { if (type === 'line') await fs.write('a.txt', '') }`, '{"type":"line","text":"x","id":"1"}\n']]) {
+      project = makeProject({
+        '.crunes/config.json': { runes: { shell: { ...runeEntry('shell'), repl: { command: runePath('shell') } } } },
+        [runePath('shell')]: `import { fs } from '@utils'\nexport async function run() {}\nexport async function ${body}`,
+      })
+      const result = project.run(['repl', '--format', 'jsonl', 'shell'], { input })
+      const events = result.stdout.trim().split('\n').map(line => JSON.parse(line))
+      expect(events, result.report).toContainEqual(expect.objectContaining({
+        type: 'error', code: 'PERMISSION_DENIED', hint: "crunes config allow shell 'fs.write:a.txt' --repl",
+      }))
+      project.cleanup()
+    }
+  })
+
   it('writes the file once the permission is granted', () => {
     project = projectWith(['fs.write:out/**'])
 

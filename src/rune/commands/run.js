@@ -1,7 +1,7 @@
 import { loadConfig, CONFIG_HINT } from '../../core/config.js'
 import { RuneTimeoutError, TIMEOUT_STATUS } from '../../core/errors.js'
 import { runRune, describeConfigLayers } from '../resolver.js'
-import { permissionHint } from './denial-hint.js'
+import { denialFields, permissionHint } from './denial-hint.js'
 import { renderSection } from '../../shared/render.js'
 import { output, isVerbose, isPlain } from '../../shared/output.js'
 import { exitWhenIdle } from '../../shared/exit.js'
@@ -21,9 +21,10 @@ const PROCESS_IO = {
   exitLater: code => { process.exitCode = code },
 }
 
-function emitError(io, format, { code, message, hint }) {
-  io.report('error', message)
-  if (hint) io.err(`hint: ${hint}\n`)
+/** `advice` is a longer explanation for people, printed in place of the hint. */
+function emitError(io, format, { code, message, hint, advice }) {
+  io.report('error', `${message}${advice ?? ''}`)
+  if (hint && !advice) io.err(`hint: ${hint}\n`)
   if (format === 'json' || format === 'jsonl') {
     io.out(JSON.stringify({
       type: 'error',
@@ -217,14 +218,12 @@ export async function handler({
       return io.exitWhenIdle(TIMEOUT_STATUS)
     }
     const msg = isVerbose ? (err.stack || err.message) : err.message
-    const hint = permissionHint(err.message, {
-      key,
-      lifecycle: 'run',
-      configLayers: describeConfigLayers(configRoot ?? projectRoot),
-    })
+    const denied = { key, lifecycle: 'run', configLayers: describeConfigLayers(configRoot ?? projectRoot) }
     emitError(io, format, {
       code: 'RUN_FAILED',
-      message: `Rune "${key}" failed: \n${msg}${hint ?? ''}`,
+      message: `Rune "${key}" failed: \n${msg}`,
+      advice: permissionHint(err.message, denied),
+      ...denialFields(err.message, denied),
     })
     return io.exitWhenIdle(1)
   }
