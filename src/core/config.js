@@ -338,34 +338,38 @@ export const CONFIG_HINT = 'Fix the file named above, then check it with: crunes
 
 export const ROOTLESS = Symbol.for('crunes.rootless')
 
-function readLayer(filePath, label, base, layer) {
-  if (!existsSync(filePath)) return null
+function readLayer(filePath, label, base, layer, unsaved) {
   let parsed
-  try {
-    parsed = JSON.parse(readFileSync(filePath, 'utf8'))
-  } catch (err) {
-    throw new Error(`${label} is invalid JSON: ${err.message}`)
+  if (unsaved?.filePath === filePath) {
+    parsed = structuredClone(unsaved.raw)
+  } else {
+    if (!existsSync(filePath)) return null
+    try {
+      parsed = JSON.parse(readFileSync(filePath, 'utf8'))
+    } catch (err) {
+      throw new Error(`${label} is invalid JSON: ${err.message}`)
+    }
   }
   validateConfig(parsed, label, { base, layer })
   return parsed
 }
 
-export function loadConfig(dir) {
+export function loadConfig(dir, { unsaved = null } = {}) {
   const layers = []
 
   if (process.env.CRUNES_NO_GLOBAL !== '1') {
     const storeRoot = getStorePath()
     const globalPath = join(storeRoot, 'config.json')
-    const globalRaw = readLayer(globalPath, globalPath, storeRoot, 'global')
+    const globalRaw = readLayer(globalPath, globalPath, storeRoot, 'global', unsaved)
     if (globalRaw) layers.push(absolutizeEntryPaths(globalRaw, storeRoot, 'global'))
   }
 
-  const sharedRaw = readLayer(join(dir, '.crunes', 'config.json'), 'config.json', dir, 'project')
+  const sharedRaw = readLayer(join(dir, '.crunes', 'config.json'), 'config.json', dir, 'project', unsaved)
   const rootless = sharedRaw === null
 
   if (sharedRaw) {
     layers.push(absolutizeEntryPaths(sharedRaw, dir, 'project'))
-    const localRaw = readLayer(join(dir, '.crunes', 'config.local.json'), 'config.local.json', dir, 'local')
+    const localRaw = readLayer(join(dir, '.crunes', 'config.local.json'), 'config.local.json', dir, 'local', unsaved)
     if (localRaw) layers.push(absolutizeEntryPaths(localRaw, dir, 'local'))
   }
 

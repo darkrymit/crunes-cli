@@ -56,6 +56,7 @@ describe('crunes config command handlers', () => {
   })
 
   it('allow appends without replacing existing grants and supports --repl', async () => {
+    await setHandler({ path: 'runes.m.repl', value: 'm.rune.js', configRoot: tmpDir })
     await grantHandler({ rune: 'm', grant: 'fs.read:*', kind: 'allow', configRoot: tmpDir })
     await grantHandler({ rune: 'm', grant: 'shell.run:git', kind: 'allow', configRoot: tmpDir })
     await grantHandler({ rune: 'm', grant: 'fs.read:a', kind: 'allow', repl: true, configRoot: tmpDir })
