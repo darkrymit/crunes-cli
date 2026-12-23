@@ -10,7 +10,7 @@ resource: src/store/
 
 Two layers hold everything persistent, and they answer different questions.
 
-**The store** — `~/.crunes/`, or whatever `$CRUNES_STORE` names — is machine-wide: installed plugins, marketplace caches, job records, cache and sqlite data, the global config, and global runes and templates. It is shared by every project on the machine.
+**The store** — `~/.crunes/`, or whatever `$CRUNES_STORE` names — is machine-wide: installed plugins, marketplace caches, job records, the run history, cache and sqlite data, the global config, and global runes and templates. It is shared by every project on the machine.
 
 **The project** — `.crunes/` — is per-project: registered runes, which plugins are enabled, permission overrides and variables. Plus `project.local.json`, a gitignored identity file, and `config.local.json`, a gitignored override layer.
 

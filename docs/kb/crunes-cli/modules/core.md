@@ -32,6 +32,7 @@ There is no `<store>/config.local.json`: the global layer is already machine-loc
 | `runes`, `templates` | merged by name, then field by field | a layer adds an entry or changes one field without erasing the one beneath |
 | `vars`, and `allow` and `deny` in a block's `permissions` | each key replaced, or extended with `key+` and `key-` | a layer that wants one more entry does not restate, and later fall behind, the list beneath it |
 | `plugins` | boolean map, merged | `false` must be able to override `true` |
+| `settings` | global layer only, refused elsewhere | how crunes behaves for a person is not for a shared project to decide |
 
 **`src/core/extend.js` is the only code that extends a value.** `key` replaces, `key-` removes exact entries or those a `/regex/` matches, `key+` adds; within a layer removal runs first. An object value is extended by its fields. `key` beside `key+` or `key-` in one file is refused. The rule is stated for authors in the [Permission concept](kb:crunes/concepts/permission.md).
 

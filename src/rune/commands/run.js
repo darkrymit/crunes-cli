@@ -8,6 +8,7 @@ import { output, isVerbose, isPlain } from '../../shared/output.js'
 import { exitAfterRune } from '../../shared/exit.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { statusOf } from '../../shared/section.js'
+import { dropRecord, recordCall, recordFailure, recordStart } from '../../history/index.js'
 import { closestMatch } from '../../cli/argv.js'
 
 const VALID_FORMATS = new Set(['text', 'json', 'jsonl'])
@@ -129,14 +130,16 @@ class CapturedExit extends Error {
  * `crunes run --format jsonl` would have given: the same text, sections and exit status.
  * `signal` stops it, and `callChain` holds the runes waiting for it.
  */
-export async function runCaptured({ key, runeArgs, projectRoot, signal, callChain }) {
-  let stdout = '', stderr = '', exitCode = 0
+export async function runCaptured({ key, runeArgs, projectRoot, signal, callChain, caller }) {
+  const ended = recordCall({ rune: key }, caller)
+  let stdout = '', stderr = '', exitCode = 0, code
   const sections = []
   const io = {
     out: text => {
       stdout += text
       const event = JSON.parse(text)
       if (event.type === 'section') sections.push(event.section)
+      if (event.type === 'error') code = event.code
     },
     err: text => { stderr += text },
     report: (level, message) => { stderr += `${level === 'error' ? '✗' : '⚠'} ${message}\n` },
@@ -145,11 +148,13 @@ export async function runCaptured({ key, runeArgs, projectRoot, signal, callChai
     exitLater: code => { exitCode = code },
   }
   try {
-    await handler({ key, runeArgs, projectRoot, format: 'jsonl', io, nested: { signal, callChain } })
+    await handler({ key, runeArgs, projectRoot, format: 'jsonl', io, nested: { signal, callChain, call: ended.call } })
   } catch (err) {
     if (!(err instanceof CapturedExit)) throw err
     exitCode = err.code
   }
+  if (exitCode === 1 && sections.some(statusOf)) code ??= 'PROBLEMS'
+  ended({ exit: exitCode, code })
   return { sections, stdout, stderr, exitCode, ok: exitCode === 0 }
 }
 
@@ -201,6 +206,10 @@ export async function handler({
   let status = 0
   const noteStatus = section => { status = Math.max(status, statusOf(section)) }
   let sections
+
+  // What a called rune does is noted by runCaptured, in the entry of the run it is part of.
+  const failed = (code, about) => { if (!nested) recordFailure(code, about) }
+  if (!nested) recordStart(key, projectRoot)
 
   const runeStarted = performance.now()
   const timing = () => (time ? timeSince(runeStarted) : undefined)
@@ -263,6 +272,7 @@ export async function handler({
     if (isVerbose) console.error(`[crunes:debug] Rune "${key}" completed with ${sections?.length ?? 0} sections`)
   } catch (err) {
     if (err instanceof RuneTimeoutError) {
+      failed('TIMEOUT', err)
       emitError(io, format, { code: 'TIMEOUT', message: err.message, timing: timing() })
       printTime()
       return io.exitAfterRune(TIMEOUT_STATUS)
@@ -270,13 +280,13 @@ export async function handler({
     const msg = errorText(err, projectRoot)
     const denied = { key: await grantKey(config, key), lifecycle: 'run', configLayers: describeConfigLayers(configRoot ?? projectRoot) }
     const denial = denialFields(err.message, denied)
+    const code = err instanceof CallDepthError ? 'CALL_DEPTH' : err instanceof NoSectionError ? 'NO_SECTION' : denial?.code ?? 'RUN_FAILED'
+    failed(code, err)
     emitError(io, format, {
-      code: 'RUN_FAILED',
       message: err instanceof NoSectionError ? msg : `Rune "${key}" failed: \n${msg}`,
       advice: permissionHint(err.message, denied),
       ...denial,
-      ...(err instanceof CallDepthError && { code: 'CALL_DEPTH' }),
-      ...(err instanceof NoSectionError && { code: 'NO_SECTION' }),
+      code,
       timing: timing(),
     })
     printTime()
@@ -289,6 +299,7 @@ export async function handler({
   }
 
   if (!sections) {
+    if (!nested) dropRecord()
     const { enumerateRunes } = await import('../enumerate.js')
     const keys = (await enumerateRunes(config)).map(e => e.key)
     // A plugin's rune may be typed without the plugin.
@@ -332,6 +343,7 @@ export async function handler({
   if (sectionFilter && printedSections.size === 0) {
     for (const sect of sections) seenNames.add(sect.name)
     if (seenNames.size > 0) {
+      failed('NO_SECTION')
       emitError(io, format, { code: 'NO_SECTION', message: new NoSectionError(sectionFilter, seenNames).message, timing: timing() })
       printTime()
       return io.exitAfterRune(status || 1)
@@ -343,5 +355,8 @@ export async function handler({
   }
   printTime()
 
-  if (status) io.exitLater(status)
+  if (status) {
+    failed(status === 2 ? 'USAGE_ERROR' : 'PROBLEMS')
+    io.exitLater(status)
+  }
 }

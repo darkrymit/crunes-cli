@@ -6,6 +6,7 @@ import { formatRuneIndex, formatCommandPage, selectNode } from '../../docs/help-
 import { renderSection } from '../../shared/render.js'
 import { childEnv, withCall } from '../call-chain.js'
 import { checkedSection, statusOf } from '../../shared/section.js'
+import { recordUse } from '../../history/index.js'
 import { NoSectionError } from '../../core/errors.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { getLocalBase } from '../../store/index.js'
@@ -144,6 +145,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
   let parsed = null
   if (schema) {
     parsed = parseArgs(args, schema)
+    recordUse(args, parsed, schema, opts.nested?.call)
     if (wantsHelp(args)) {
       const text = helpText(schema, parsed, key)
       if (!direct) return text

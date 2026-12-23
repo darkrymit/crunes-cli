@@ -45,5 +45,6 @@ export class RuneTimeoutError extends Error {
   constructor(runeKey, limitMs) {
     super(`Rune "${runeKey ?? 'rune'}" timed out after ${limitMs / 1000}s and was stopped.`)
     this.name = 'RuneTimeoutError'
+    this.limitMs = limitMs
   }
 }

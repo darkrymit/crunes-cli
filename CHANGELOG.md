@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`--format json`** for `run`, `doctor`, `shell explain` and the `list` commands of runes, jobs, caches, databases, plugins, marketplaces and templates; `CRUNES_FORMAT` sets the default for runs
 - **`crunes run --time`**: The time of a run on standard error, split into starting crunes and the rune itself, also when it fails; a `timing` field with `--format json`, a last `timing` event with `jsonl`
 - **Section types**: `text`, `table`, `kv`, `list`, `code` and `json`, beside `markdown` and `tree`; `crunes docs utils section` shows their shapes
+- **`crunes history`**: The latest runs with their duration and how they ended, for this folder or `--all`; `--failed`, `--slow`, a rune's name, `show <id>` with the programs, web hosts and runes it waited for and how long each took, and `clear`. It stays on your computer, for about 30 days, and names the commands and options a rune declares, but no values, file names, messages or output. `settings.history: false` in the global config or `CRUNES_HISTORY=0` turns it off
 - **Runes can report problems**: A section of type `problems` lists errors and warnings with file and line. Any error in it ends the run with status 1; programs get the list as data, and a crash still as an error
 - **`crunes config`**: `get`, `set`, `unset`, `list`, `allow` and `deny`, with `--layer` and `--show-origin`. A change that would leave the config unreadable is not saved. A denied permission prints the command that allows it, with the full name of a plugin rune, and `allow` warns about very wide and misspelled rules
 - **Extending inherited lists**: `allow+`, `allow-`, `deny+`, `deny-`, and `key+` / `key-` in `vars`
@@ -51,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A returned section** is printed also when an emitted one had the same name but other content
 - **A mistyped rune name** gets a suggestion, and the runes of plugins are listed too; `config allow` and `deny` say that there is no such rune
 - **Tree nodes without a description** no longer print `undefined`
+- **`config set`, `allow` and `deny` with `--layer global`** make the global config when there is none yet
 - **`-v`**: Works between `run` and the rune key, and after the key belongs to the rune
 - **`template apply`** replaces an existing rune only when told to
 - **`version`** never offers an older version

@@ -15,9 +15,10 @@ export const BUILTIN_ALLOWLIST = new Set([
  * Check every command position and redirect target in a command string.
  * Throws PermissionError on the first failure. Fail-closed: a command that
  * cannot be scanned is denied regardless of what grants exist.
+ * Returns the names of the programs it starts.
  */
 export function checkShellCommand(cmd, shellKind, checkPermission) {
-  if (!checkPermission) return
+  if (!checkPermission) return []
 
   let scanned
   try {
@@ -32,12 +33,15 @@ export function checkShellCommand(cmd, shellKind, checkPermission) {
     throw e
   }
 
+  const programs = []
   for (const command of scanned.commands) {
     if (BUILTIN_ALLOWLIST.has(command.program)) continue
     checkPermission('shell.run', command.segment)
+    programs.push(command.program.split(/[\\/]/).pop().replace(/\.exe$/i, ''))
   }
 
   for (const redirect of scanned.redirects) {
     checkPermission(redirect.mode === 'write' ? 'fs.write' : 'fs.read', redirect.target)
   }
+  return programs
 }

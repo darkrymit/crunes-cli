@@ -36,7 +36,7 @@ export function createSectionUtils(patterns) {
   }
 }
 
-export function createUtils(dir, checkPermission = null, pluginDir = null, permissions = { allow: [], deny: [] }, vars = {}, requestedSections = null, pluginId = null, projectName = undefined, { allowStdin = true, stdin = undefined, env = undefined } = {}) {
+export function createUtils(dir, checkPermission = null, pluginDir = null, permissions = { allow: [], deny: [] }, vars = {}, requestedSections = null, pluginId = null, projectName = undefined, { allowStdin = true, stdin = undefined, env = undefined, call = undefined } = {}) {
   const fs     = createFsUtils(dir, checkPermission, pluginDir, pluginId)
   const sqlite = createSqliteUtils(dir, checkPermission, { pluginId, projectName })
   // Commands and runes this one waits for; a rune stopped by its time limit takes them with it.
@@ -58,7 +58,7 @@ export function createUtils(dir, checkPermission = null, pluginDir = null, permi
     tree: treeUtils,
     section: createSectionUtils(requestedSections),
     fs,
-    shell:   createShellUtils(dir, checkPermission, { trackChild, baseEnv: env }),
+    shell:   createShellUtils(dir, checkPermission, { trackChild, baseEnv: env, call }),
     json:    createJsonUtils(dir, fs),
     get yaml() {
       return _yaml ??= createYamlUtils(dir, fs)

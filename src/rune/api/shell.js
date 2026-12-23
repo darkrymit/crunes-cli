@@ -4,6 +4,7 @@ import { spawnDetachedJob } from '../../job/spawn-detached.js'
 import { resolveShell } from './shell-resolve.js'
 import { jobEnv } from '../call-chain.js'
 import { checkShellCommand } from '../permissions/shell-check.js'
+import { recordCall } from '../../history/index.js'
 
 const ANSI_RE = /\x1b\[[0-9;]*m/g
 
@@ -162,13 +163,14 @@ export class ShellSession {
   }
 }
 
-export function createShellUtils(dir, checkPermission, { trackChild = () => {}, baseEnv = () => process.env } = {}) {
+export function createShellUtils(dir, checkPermission, { trackChild = () => {}, baseEnv = () => process.env, call = null } = {}) {
   const activeSessions = new Set()
 
   async function exec(cmd, { throw: shouldThrow = true, trim = true, timeout = 30000, env, stdin, binary = false, shell: shellMode } = {}) {
     // Resolve first: the scanner's grammar depends on which shell will run it.
     const resolved = resolveShell(shellMode)
-    checkShellCommand(cmd, resolved.kind, checkPermission)
+    const programs = checkShellCommand(cmd, resolved.kind, checkPermission)
+    const ended = recordCall({ run: programs.join(' + ') || 'shell' }, call)
 
     const result = await new Promise((resolve, reject) => {
       const proc = spawn(cmd, [], {
@@ -241,7 +243,11 @@ export function createShellUtils(dir, checkPermission, { trackChild = () => {}, 
         clearTimeout(timer)
         reject(err)
       })
+    }).catch(err => {
+      ended({ code: err instanceof ShellError ? 'TIMEOUT' : 'FAILED' })
+      throw err
     })
+    ended(result.exitCode === null ? { code: 'KILLED' } : { exit: result.exitCode })
 
     if (result.exitCode !== 0 && shouldThrow) {
       const finalStdout = trim && typeof result.stdout === 'string' ? result.stdout.trim() : result.stdout

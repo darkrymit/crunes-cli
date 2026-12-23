@@ -31,6 +31,7 @@ import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
 import { childEnv, jobEnv, withCall } from '../call-chain.js'
 import { noteIsolateStillEnding } from '../../shared/exit.js'
 import { checkedSection } from '../../shared/section.js'
+import { notingFiles, recordCall, recordCutOff, recordUse } from '../../history/index.js'
 import { keepingErrorCodes, systemCode } from './error-code.js'
 import { extractSchema } from './schema-builder.js'
 import { withTimeLimit, DEFAULT_BUSY_LIMIT_MS } from './time-limit.js'
@@ -124,12 +125,26 @@ async function canRunHere(dir, runeKey) {
   return runsInSandbox(config, runeKey, dir).catch(() => false)
 }
 
-async function injectUtils(isolate, context, utils, callChain, vars, projectDir, checkPermission, sections, onEvent, runeContext, memoryMb) {
+const FILE_ACCESS = /^\$__utils_(fs_(?!watch|resolve)|(json|yaml|xml|csv)_(read|write|append|headers|count))/
+const STREAM_STEP = /(Stream|readLines)_[a-z]+$/
+
+/** Note a web request by its host alone. Returns what to call with how it ended. */
+function recordRequest(url, caller) {
+  let host = 'unknown'
+  try { host = new URL(url).host } catch { /* the request fails and says why */ }
+  const ended = recordCall({ http: host }, caller)
+  return (res, err) => ended(err ? { code: err.name === 'PermissionError' ? 'PERMISSION_DENIED' : systemCode(err) ?? 'FAILED' } : { status: res.status })
+}
+
+async function injectUtils(isolate, context, utils, callChain, vars, projectDir, checkPermission, sections, onEvent, runeContext, memoryMb, call = null) {
   const currentRuneKey = runeContext?.key ?? null
   callChain ??= withCall(currentRuneKey ?? 'rune')
   const jail = context.global
   const setOps = []
-  const setGlobal = (k, v) => setOps.push(jail.set(k, keepingErrorCodes(v)))
+  const setGlobal = (k, v) => {
+    if (FILE_ACCESS.test(k)) v = new ivm.Reference(notingFiles(v.deref(), !STREAM_STEP.test(k)))
+    setOps.push(jail.set(k, keepingErrorCodes(v)))
+  }
   // Wrap async Reference callbacks so their rejected promises are caught on the
   // host side, preventing Node unhandledRejection events. ivm still receives the
   // rejection via its own internal .then() chain and propagates it into the isolate.
@@ -485,10 +500,11 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
     if (!repl && opts?.stdin == null && await canRunHere(targetCwd, runeKey)) {
       const { runCaptured } = await import('../commands/run.js')
       const controller = new AbortController()
-      const running = runCaptured({ key: runeKey, runeArgs: args ?? [], projectRoot: targetCwd, signal: controller.signal, callChain })
+      const running = runCaptured({ key: runeKey, runeArgs: args ?? [], projectRoot: targetCwd, signal: controller.signal, callChain, caller: call })
       const untrack = utils.trackStop(() => { controller.abort(); return running.catch(() => {}) })
       return running.finally(untrack)
     }
+    const ended = recordCall({ rune: runeKey }, call)
     const cliPath = process.argv[1]
     const cliArgs = repl
       ? [cliPath, '--cwd', targetCwd, 'repl', '--format', 'jsonl', runeKey, ...(args ?? [])]
@@ -517,6 +533,7 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
     child.stdout.on('data', chunk => { stdout += chunk })
     child.stderr.on('data', chunk => { stderr += chunk })
     const exitCode = await new Promise(resolve => child.on('close', resolve))
+    ended({ exit: exitCode })
     const sections = []
     for (const line of stdout.split('\n')) {
       if (!line.trim()) continue
@@ -987,6 +1004,7 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
       body = new Uint8Array(body.data)
     }
     const signal = await signalFrom(signalListenerRef)
+    const ended = recordRequest(url, call)
     try {
       const res = await utils.http.fetch(url, { ...opts, headers, body, signal })
       const headerPairs = typeof res.headers?.entries === 'function'
@@ -1001,8 +1019,10 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
           await onChunk.apply(undefined, [chunk, null], { arguments: { copy: true }, result: { promise: true } })
         }
       }
+      ended(res)
       await onEnd.apply(undefined, [], { result: { promise: true } })
     } catch (err) {
+      ended(null, err)
       await onError.apply(undefined, [err.message, systemCode(err)], { arguments: { copy: true }, result: { promise: true } })
     }
   }))
@@ -1028,6 +1048,7 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
         }
       }
     })
+    const ended = recordRequest(url, call)
     try {
       const signal = await signalFrom(signalListenerRef)
       const res = await utils.http.fetch(url, { ...opts, duplex: 'half', body: nodeReadable, signal })
@@ -1040,8 +1061,10 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
       for await (const chunk of res.body) {
         await onChunk.apply(undefined, [chunk, null], { arguments: { copy: true }, result: { promise: true } })
       }
+      ended(res)
       await onEnd.apply(undefined, [], { result: { promise: true } })
     } catch (err) {
+      ended(null, err)
       await onError.apply(undefined, [err.message, systemCode(err)], { arguments: { copy: true }, result: { promise: true } })
     }
   }))
@@ -1552,6 +1575,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     // The caller's standard input is the caller's.
     stdin: nested ? Readable.from([]) : undefined,
     env: () => childEnv(callChain),
+    call: nested?.call,
   })
 
   if (isVerbose) console.error(`[crunes:debug] creating Isolate...`)
@@ -1580,7 +1604,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
       runeContext.argsSchema = cachedSchema ?? null
     }
     const [utilsMod, , , runeSrc] = await Promise.all([
-      injectUtils(isolate, context, utils, callChain, vars, projectDir, checkPermission, sections, wrappedOnEvent, runeContext, isolateMemoryMb),
+      injectUtils(isolate, context, utils, callChain, vars, projectDir, checkPermission, sections, wrappedOnEvent, runeContext, isolateMemoryMb, nested?.call),
       injectConsole(isolate, context, wrappedOnEvent),
       pluginDir != null ? context.global.set('CRUNES_PLUGIN_ROOT', pluginDir) : Promise.resolve(),
       fs.readFile(runeFile, 'utf8'),
@@ -1616,6 +1640,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     // use(args) always receives a parsed args object; args._ holds data positionals (command tokens stripped), args.$raw holds the original array.
     const schema = await extractSchema(context, 'args')
     const parsedArgs = parseArgs(args, schema)
+    if (lifecycle === 'run') recordUse(args, parsedArgs, schema, nested?.call)
     // The cache knows only the rune's own file. What args() returned now may come from a file it
     // reads or imports, and it decides which options are refused.
     const schemaJson = JSON.stringify(schema ?? null)
@@ -1661,6 +1686,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     })
   } catch (err) {
     timedOut = err instanceof RuneTimeoutError || err instanceof RuneStoppedError
+    if (timedOut) recordCutOff(nested?.call)
     // Nothing but the memory limit ends an isolate before the cleanup below does.
     if (isolate.isDisposed) throw new Error(`Rune "${runeKey ?? 'rune'}" ran out of memory. A rune may use ${isolateMemoryMb} MB.`)
     throw err

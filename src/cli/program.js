@@ -1,6 +1,8 @@
 import path from 'node:path'
-import { Command, Option } from 'commander'
+import { Command, InvalidArgumentError, Option } from 'commander'
 import { configure as configureOutput } from '../shared/output.js'
+import { getHistoryPath } from '../store/index.js'
+import { KEEP_DAYS } from '../history/index.js'
 
 export function buildProgram() {
   const program = new Command()
@@ -230,6 +232,42 @@ export function buildProgram() {
     .action(async (opts) => {
       const { handler } = await import('../rune/commands/list.js')
       await handler({ format: opts.format, plain: !!program.opts().plain || !!opts.plain, projectRoot: projectRoot(), configRoot: configRoot(), global: !!opts.global })
+    })
+
+  const history = program
+    .command('history')
+    .description('Show the latest runs: when, how long and how they ended')
+    .argument('[rune]', 'only runs of this rune')
+    .option('-a, --all', 'runs of every folder, not only this one')
+    .option('--failed', 'only runs that failed or never finished')
+    .option('--slow', 'the slowest first')
+    .option('-n, --limit <n>', 'how many to show', value => {
+      if (!/^[1-9]\d*$/.test(value)) throw new InvalidArgumentError('It must be a whole number above 0.')
+      return Number(value)
+    }, 20)
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
+    .addHelpText('after', () => `\nEntries stay on this computer for about ${KEEP_DAYS} days, in ${getHistoryPath()}\n` +
+      'They name the commands and options a rune declares, never their values, file names or output.\nTurn it off with: crunes config set --layer global settings.history false')
+    .action(async (rune, opts) => {
+      const { handler } = await import('../history/commands/list.js')
+      await handler({ rune, projectRoot: projectRoot(), ...opts })
+    })
+
+  history
+    .command('show <id>')
+    .description('Show one run and what it waited for: programs, web requests and runes')
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
+    .action(async (id, opts) => {
+      const { handler } = await import('../history/commands/show.js')
+      await handler({ id, format: opts.format })
+    })
+
+  history
+    .command('clear')
+    .description('Remove all entries')
+    .action(async () => {
+      const { handler } = await import('../history/commands/clear.js')
+      await handler()
     })
 
   // Job management commands

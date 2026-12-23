@@ -11,6 +11,7 @@ import { denialFields, permissionHint } from './denial-hint.js'
 import { errorText } from './error-text.js'
 import { describeConfigLayers } from '../resolver.js'
 import { PERMISSION_STATUS } from '../../core/errors.js'
+import { recordFailure, recordStart } from '../../history/index.js'
 import { tailStdin } from '../../job/stdin-tail.js'
 
 export function parseReplReturn(value) {
@@ -202,6 +203,7 @@ export async function handler({
   // The isolate's timers do not hold Node open. Once piped input has ended, nothing else would either,
   // and crunes would leave in the middle of an input. This does until the session is closed.
   const keepAlive = setInterval(() => {}, 2 ** 30)
+  recordStart(key, projectRoot, { repl: true })
 
   let session
   try {
@@ -216,6 +218,7 @@ export async function handler({
       key: allowKey, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
     })
     const denial = denialFields(err.message, { key: allowKey, lifecycle: 'repl' })
+    recordFailure(denial?.code ?? 'START_FAILED', err)
     output.error(`Failed to start REPL for "${key}": ${msg}${hint ?? ''}`)
     if (jsonlMode) {
       process.stdout.write(JSON.stringify({

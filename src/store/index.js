@@ -30,6 +30,10 @@ export function getLocalBase(projectDir) {
   return isRootless(projectDir) ? getRootlessBase(projectDir) : path.join(projectDir, '.crunes')
 }
 
+export function getHistoryPath() {
+  return path.join(getStorePath(), 'history')
+}
+
 export function getProjectsJsonPath() {
   return path.join(getStorePath(), 'projects.json')
 }

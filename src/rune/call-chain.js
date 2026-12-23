@@ -55,5 +55,5 @@ export function childEnv(chain) {
 /** The environment of a background job: nobody waits for it, so a new chain starts with it. */
 export function jobEnv() {
   const { [CHAIN_VARIABLE]: _, ...env } = process.env
-  return env
+  return { ...env, CRUNES_JOB: '1' }
 }

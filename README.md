@@ -63,6 +63,12 @@ crunes docs intro                    # Compile workspace and ecosystem handbook
 crunes docs rune <key...>            # Show arguments schema, help, and usages
 crunes docs utils [namespaces...]    # Show detailed signatures for the @utils API
 
+# Run History (kept on this computer)
+crunes history [rune]                # Latest runs in this folder: when, how long, how they ended
+crunes history --all --failed        # Failed runs of every folder; --slow sorts by duration
+crunes history show <id>             # One run: the programs, web requests and runes it waited for
+crunes history clear                 # Remove all entries
+
 # Background Daemon Jobs
 crunes job list                      # List background jobs for the project
 crunes job kill <id>                 # Forcefully terminate a running background job

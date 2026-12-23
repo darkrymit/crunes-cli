@@ -104,8 +104,9 @@ function readLayerForWrite(configRoot, layer) {
   const filePath = getConfigPath({ configRoot, layer })
   const raw = readRawConfig(filePath)
   if (raw === null) {
-    if (layer === 'local') return { filePath, raw: {} }
-    output.error(`No config found at ${filePath}. Run: crunes init${layer === 'global' ? ' -g' : ''}`)
+    // Only a project has to be made on purpose.
+    if (layer !== 'project') return { filePath, raw: {} }
+    output.error(`No config found at ${filePath}. Run: crunes init`)
     process.exit(1)
   }
   return { filePath, raw }

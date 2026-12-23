@@ -7,7 +7,7 @@ import { closestMatch } from '../cli/argv.js'
 import { assertOperators, fold, settle } from './extend.js'
 import { assertPlaceholders } from './placeholders.js'
 
-const TOP_LEVEL_KEYS = ['format', 'name', 'runes', 'plugins', 'templates', 'marketplaces', '$schema']
+const TOP_LEVEL_KEYS = ['format', 'name', 'runes', 'plugins', 'templates', 'marketplaces', 'settings', '$schema']
 const RUNE_ENTRY_KEYS = ['run', 'args', 'repl', 'name', 'description', 'vars', 'plugin']
 const TEMPLATE_ENTRY_KEYS = ['path', 'plugin', 'name', 'description', 'permissions']
 
@@ -293,10 +293,21 @@ export function validateMergedRunBlocks(config, label = 'config') {
   }
 }
 
+/** How crunes itself behaves for one person, on this computer. */
+function validateSettings(settings, fileName) {
+  if (!isObject(settings)) throw new Error(`${fileName}: settings must be an object`)
+  assertKnownKeys(settings, ['history'], 'settings', fileName)
+  if (settings.history !== undefined && typeof settings.history !== 'boolean') {
+    throw new Error(`${fileName}: settings.history must be true or false, got ${JSON.stringify(settings.history)}`)
+  }
+}
+
 export function validateConfig(config, fileName = 'config.json') {
   if (isObject(config)) {
     assertKnownKeys(config, TOP_LEVEL_KEYS, 'config', fileName)
   }
+
+  if (config.settings !== undefined) validateSettings(config.settings, fileName)
 
   if (config.runes && typeof config.runes === 'object') {
     for (const [runeKey, entry] of Object.entries(config.runes)) {
@@ -351,6 +362,10 @@ function readLayer(filePath, label, base, layer, unsaved) {
     }
   }
   validateConfig(parsed, label, { base, layer })
+  // A project everyone shares must not decide what is recorded on each one's computer.
+  if (layer !== 'global' && parsed.settings !== undefined) {
+    throw new Error(`${label}: settings belong in the global config (${join(getStorePath(), 'config.json')})`)
+  }
   return parsed
 }
 
