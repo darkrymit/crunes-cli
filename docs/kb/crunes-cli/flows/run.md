@@ -89,4 +89,4 @@ A script rune in text format goes further: crunes captures nothing, and the scri
 
 `--format jsonl` is not only for humans piping output. It is also what `rune.exec` returns when one rune calls another, whether that ran inside this process or as a child, so the same path serves interactive streaming and inter-rune communication.
 
-A child process receives `CRUNES_NO_TIMEOUT=1`, and a rune called inside this process is marked `nested`. Either lifts the 30-second limit on computing for the child; the parent's own limit still covers it. A `timeout` the child declares itself applies either way.
+A called rune has the same 30-second limit on computing as one run directly. Its caller cannot stand in for it: a caller that waits is not computing, so its own limit never passes. Jobs and spawned runes receive `CRUNES_NO_TIMEOUT=1`, which lifts that limit, because they are meant to run on. A `timeout` a rune declares itself always applies.
