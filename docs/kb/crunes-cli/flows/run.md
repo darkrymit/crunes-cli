@@ -1,29 +1,21 @@
 ---
 type: flow
 title: crunes run
-description: From argv to sections — prefix-only flag parsing, optional batch splitting, tiered key resolution, isolate setup and the two waves in which output reaches stdout.
+description: From argv to sections — prefix-only flag parsing, tiered key resolution, isolate setup and the two waves in which output reaches stdout.
 tags: [flow, run, isolate]
 resource: src/rune/commands/run.js
 ---
 
 # `crunes run`
 
-One or more rune keys are resolved, each rune executes in its own isolate, and sections reach stdout progressively rather than all at the end.
+One rune key is resolved, the rune executes in its own isolate, and sections reach stdout progressively rather than all at the end.
 
 ```mermaid
 flowchart TD
     argv([crunes run argv]) --> parse_flags[parse flags from the prefix<br/>stop at first non-flag token]
-    parse_flags --> batch{--batch given?}
-    batch -->|yes| split_segments[split remainder on +]
-    batch -->|no| one_segment[remainder is one segment]
-    split_segments --> each_segment[for each segment]
-    one_segment --> each_segment
-    each_segment --> parse_segment[extract key, rune args, section filter]
-    parse_segment --> resolve_key[resolve the key]
+    parse_flags --> resolve_key[resolve the key]
     resolve_key --> run_isolate[run in isolate]
-    run_isolate --> more{more segments?}
-    more -->|yes| each_segment
-    more -->|no| done([done])
+    run_isolate --> done([done])
 ```
 
 ## Flag parsing stops early
@@ -32,7 +24,7 @@ flowchart TD
 
 This is what gives a rune author their own argument space. A rune may declare `--format` without colliding with the command's `--format`, because the command stopped reading before it got there.
 
-`-b` / `--batch` is opt-in for the same reason. Without it, `+` is an ordinary argument; with it, `+` separates independent invocations. Making batching the default would silently break any rune that uses `+` in its own arguments.
+One invocation runs one rune. Running several is the shell's job: `crunes run a && crunes run b`.
 
 ## Resolution tiers
 
@@ -71,6 +63,8 @@ Permissions are computed **before** the isolate exists, and the checker is bound
 
 **The time limit surrounds all of it.** With `run.timeout` set, everything counts, waiting included; when it passes, the isolate is disposed, the commands and child runes it was waiting for are stopped, and the exit status is 124. Without one, a rune may wait for as long as it needs, and only computing for 30 seconds without a pause is stopped. V8's own timeout is not used: it ends with the first `await`, so a loop after one would never be stopped.
 
+**After a rune was stopped, crunes must not call `process.exit()`.** `isolate.dispose()` returns before the isolate's own thread has ended, and exiting shuts V8 down under it: Node crashes, or hangs waiting for the thread. `exitWhenIdle` sets the status and lets Node finish, which waits for that thread because it holds the event loop open.
+
 The isolate is disposed immediately after. Nothing is pooled or reused, so no state can leak between invocations — see [the isolate boundary](/patterns/sandbox-isolation.md).
 
 ## Output arrives in two waves
@@ -79,15 +73,17 @@ The isolate is disposed immediately after. Nothing is pooled or reused, so no st
 
 **After execution**, a flush emits anything the rune returned but never emitted progressively.
 
-A rune therefore has two ways to produce a section and need not choose deliberately: emitting streams it, returning it flushes it, and returning something already emitted does not duplicate it.
+A rune therefore has two ways to produce a section and need not choose deliberately: emitting streams it, returning it flushes it, and returning a section that was already emitted does not print it again. That is decided by name, so a returned section is skipped when an emitted one has the same name; two returned sections may share one.
 
-The section filter (`key[-s name]`) applies to this output after the rune finishes, never inside the isolate.
+The section filter (`run -s name <key>`) applies to this output after the rune finishes, never inside the isolate.
 
-## One rune reads like a program; several are labelled
+**A section is checked where the rune hands it over** — created, emitted or returned — so a wrong shape is an error in every format. Checking only while rendering let JSON output pass what text output could not print.
 
-A single rune in text format is **direct**: sections print as plain markdown, and log lines go to standard error unlabelled. A batch, JSONL, a job or `bench` is **framed**: each text line is labelled `[instance:key:type]` so one rune's output can be told from another's. In every text mode, results go to standard output and logs to standard error — the label was standing in for that separation, and is only needed when several runes share a stream.
+## Text output is only the content
 
-A script rune run alone goes further: crunes captures nothing, and the script's streams and exit code are the caller's own. The deciding flag is computed once in the run command and passed down as `direct`.
+In text format sections print their content, with a heading only when the rune sets `title`. Log lines go to standard error unlabelled. With `--format json` or `jsonl`, and in jobs and rune-to-rune calls, sections and logs are structured data instead.
+
+A script rune in text format goes further: crunes captures nothing, and the script's streams and exit code are the caller's own. The deciding flag is computed once in the run command and passed down as `direct`.
 
 ## The JSONL format is also a wire protocol
 

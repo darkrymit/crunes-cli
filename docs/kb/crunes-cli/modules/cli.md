@@ -16,9 +16,9 @@ The entry point. `cli.js` performs two mutations before Commander is constructed
 
 **The `--no-node-snapshot` re-spawn.** On Node 20+, the process re-launches itself with the flag and the parent exits. It must happen in the module body, before any import chain can reach `isolated-vm` — see [the re-spawn decision](/decisions/node-snapshot-respawn.md).
 
-**The `-v` rewrite.** Commander binds `-v` to `--version` automatically, which is not what someone typing `crunes run -v` means. So `-v` is rewritten to `--verbose` — but **only when a subcommand is present**, detected as a token at `process.argv[2]` not starting with `-`.
+**The `-v` rewrite.** Commander binds `-v` to `--version` automatically, which is not what someone typing `crunes run -v` means. So `-v` is read as `--verbose` — but **only after a subcommand and before the rune key**. After the key it belongs to the rune, like every other flag.
 
-The consequence is exactly the behaviour wanted at both ends: `crunes -v` prints the version, `crunes run -v` is verbose. And one edge follows from the implementation: `crunes --config=/path -v` has a token at `[2]` starting with `-`, so the subcommand check fails and `-v` remains `--version`.
+The consequence is exactly the behaviour wanted at both ends: `crunes -v` prints the version, `crunes run -v` is verbose.
 
 ## Global flags apply once
 

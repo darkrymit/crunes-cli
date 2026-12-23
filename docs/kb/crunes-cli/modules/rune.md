@@ -58,7 +58,7 @@ A `run` block whose command is not a `*.rune.js` module never touches the isolat
 
 ## Decisions folded here
 
-**The section filter runs after execution, not inside the isolate.** `key[-s name]` matches against returned section names once the rune has finished. A rune may still filter internally for performance, but the full result is computed when it does not, so the filter can never change what a rune would have produced.
+**The section filter runs after execution, not inside the isolate.** `run -s name <key>` matches against returned section names once the rune has finished. A rune may still filter internally for performance, but the full result is computed when it does not, so the filter can never change what a rune would have produced.
 
 **`$__hostRequire` is deleted after evaluation, not before.** The built-in modules need it while they resolve each other during evaluation; rune code that runs later must not have it. Removing it earlier breaks the builtins, leaving it is a sandbox escape. See [the isolate boundary](/patterns/sandbox-isolation.md).
 

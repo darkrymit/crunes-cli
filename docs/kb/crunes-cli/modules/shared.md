@@ -1,7 +1,7 @@
 ---
 type: module
 title: shared
-description: The three cross-cutting utilities with no domain knowledge — section rendering, the global output sink, and the two matchers whose difference is which values have path-segment boundaries.
+description: The cross-cutting utilities with no domain knowledge — section rendering, the global output sink, and the two matchers whose difference is which values have path-segment boundaries.
 tags: [module, rendering, output, matching]
 resource: src/shared/
 ---
@@ -24,7 +24,7 @@ The failure mode worth remembering: using the path matcher on a shell command me
 
 ## Rendering
 
-`renderSection` produces the section body used in the batch flush after a run. `formatSection` produces the CLI-prefixed form (`[instanceId:rune:section] name`) used by REPL and streaming output. They are distinct, and picking the wrong one produces output that looks almost right.
+`renderSection` produces a section's text output: its content, with a heading only when `title` is set. A wrong section never gets this far — `assertSection` refuses it where the rune hands it over, with the same message in every output format.
 
 Trees are drawn with box characters and names padded to a fixed width so descriptions align. A name longer than the width pushes its column out — cosmetic, with no overflow handling.
 
@@ -40,6 +40,4 @@ Trees are drawn with box characters and names padded to a fixed width so descrip
 
 **The verbosity flag must be read at use, never cached at import.** A module doing `const v = verbose` at the top of the file captures `false` before `configureOutput` ever runs, and stays false forever. Nothing in the language prevents this.
 
-**An unknown section type renders as nothing.** A type that is neither `tree` nor `markdown` returns null from the renderer, so the section emits a header and no body, with no warning.
-
-**An empty section disappears entirely.** No title, no name, no renderable data renders to an empty string and is filtered out of the output. Intentional for conditional output; indistinguishable from a misnamed data field.
+**An empty section disappears entirely.** No title and no content renders to nothing and is left out of the output. That is intentional, so a rune can return a section conditionally.

@@ -1,7 +1,7 @@
 ---
 type: flow
 title: crunes repl
-description: A session in one isolate — repl() initialises once, inputRepl() handles each event, and the host owns readline, slash commands, completion and multiline while the rune sees only cooked input events.
+description: A session in one isolate — repl() initialises once, inputRepl() handles each event, and the host owns the terminal, slash commands, completion and multiline while the rune sees only cooked input events.
 tags: [flow, repl, session]
 resource: src/rune/commands/repl.js
 ---
@@ -21,9 +21,9 @@ flowchart TD
     banner -->|no| show_prompt
     show_banner --> show_prompt[show prompt]
     show_prompt --> input_source{input source}
-    input_source -->|TTY| readline[readline: keys, tab, interrupts]
+    input_source -->|TTY| terminal[pi-tui: keys, history, tab, interrupts]
     input_source -->|piped JSONL| parse_jsonl[parse stdin as input-event JSON]
-    readline --> enqueue[enqueue input event]
+    terminal --> enqueue[enqueue input event]
     parse_jsonl --> enqueue
     enqueue --> classify{what kind of input?}
     classify -->|exit| eof_event[enqueue an eof event]
@@ -35,7 +35,7 @@ flowchart TD
     as_command --> call_input[call inputRepl]
     as_line --> call_input
     call_input --> signal{returned signal}
-    signal -->|done| end_session[call disposeRepl, close readline]
+    signal -->|done| end_session[call disposeRepl, close the input]
     signal -->|prompt or nothing| update_prompt[update prompt]
     update_prompt --> enqueue
     end_session --> finished([session ended])
@@ -43,7 +43,7 @@ flowchart TD
 
 ## The host owns the terminal, the rune owns the semantics
 
-Readline, slash commands, tab completion and multiline buffering are all host concerns. The rune never sees a keystroke — only a cooked input event whose `type` is `line`, `command` or `eof`.
+Keys, history, slash commands, tab completion and multiline input are all host concerns. The rune never sees a keystroke — only a cooked input event whose `type` is `line`, `command` or `eof`.
 
 That split is what lets the same rune serve an interactive terminal and a programmatic client with no branch in the rune.
 
@@ -61,9 +61,13 @@ Ctrl+C or `repl.timeout` ends the wait for an input, not the code working on it:
 
 ## Multiline and completion
 
-**Multiline is TTY-only.** Ctrl+Enter buffers the current line and shows a continuation prompt indented to the main prompt's width; the next Enter flushes the buffer as one `line` event containing newlines. Ctrl+C on a non-empty buffer clears it and re-prompts instead of interrupting the session.
+**Multiline is TTY-only.** Enter sends; Shift+Enter, Alt+Enter or Ctrl+J inserts a newline, and the whole text arrives as one `line` event.
 
-**Completion is delegated.** If the rune exports `completeInputRepl(tokens)`, it is wired to the readline completer. Tokens are the input split on whitespace with the partial word last; the host filters the returned candidates by prefix.
+**The terminal interface owns the screen.** Whatever is written to standard output or error around it is drawn over, so sections and log lines both go through the writers it registers.
+
+**Every way out sends `eof`.** `/exit`, Ctrl+D and Ctrl+C on an empty line all tell the rune that input has ended before its cleanup runs, as the end of piped input does.
+
+**Completion is delegated.** If the rune exports `completeInputRepl(tokens)`, it is wired to Tab. Tokens are the input split on whitespace with the partial word last; the host filters the returned candidates by prefix.
 
 ## Permissions are a separate block
 
