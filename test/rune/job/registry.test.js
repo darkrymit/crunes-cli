@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
+import { tmpdir, uptime } from 'node:os'
 import { join } from 'node:path'
-import { createJob, getJob, cleanJobs, listJobs, deleteJob, resolveJobId } from '../../../src/job/registry.js'
+import { createJob, getJob, clearJobs, removeOldJobs, isRunning, listJobs, deleteJob, resolveJobId, jobStdoutPath } from '../../../src/job/registry.js'
+import { elapsedMs, wmicTime } from '../../../src/job/process-start.js'
+import { sleeper } from '../../job/sleeper.js'
 
 describe('job registry', () => {
   let tmp, projectDir
@@ -10,8 +12,10 @@ describe('job registry', () => {
   beforeEach(async () => {
     tmp        = await mkdtemp(join(tmpdir(), 'crunes-jobs-'))
     projectDir = join(tmp, 'proj')
+    process.env.CRUNES_STORE = join(tmp, 'store')
   })
   afterEach(async () => {
+    delete process.env.CRUNES_STORE
     await rm(tmp, { recursive: true, force: true })
   })
 
@@ -28,21 +32,26 @@ describe('job registry', () => {
     expect(await getJob(projectDir, 'no-such-id')).toBeNull()
   })
 
-  it('cleanJobs removes records for dead PIDs', async () => {
+  it('clearJobs removes records for dead PIDs', async () => {
     const { id } = await createJob(999999999, { spawnedBy: 'test', runeKey: 'r', projectDir, args: [] })
-    await cleanJobs(projectDir)
+    await clearJobs(projectDir)
     expect(await getJob(projectDir, id)).toBeNull()
   })
 
-  it('cleanJobs keeps records for alive PIDs', async () => {
-    const { id } = await createJob(process.pid, { spawnedBy: 'test', runeKey: 'r', projectDir, args: [] })
-    await cleanJobs(projectDir)
-    expect(await getJob(projectDir, id)).not.toBeNull()
+  it('clearJobs keeps records for alive PIDs', async () => {
+    const child = sleeper()
+    try {
+      const { id } = await createJob(child.pid, { spawnedBy: 'test', runeKey: 'r', projectDir, args: [] })
+      await clearJobs(projectDir)
+      expect(await getJob(projectDir, id)).not.toBeNull()
+    } finally {
+      child.kill()
+    }
   })
 
-  it('cleanJobs is a no-op when jobs dir does not exist', async () => {
+  it('clearJobs is a no-op when jobs dir does not exist', async () => {
     const nonexistent = join(tmp, 'no-such-proj')
-    await expect(cleanJobs(nonexistent)).resolves.toBeUndefined()
+    await expect(clearJobs(nonexistent)).resolves.toBe(0)
   })
 
   it('listJobs returns all records for a project', async () => {
@@ -64,6 +73,76 @@ describe('job registry', () => {
 
   it('deleteJob is a no-op for unknown id', async () => {
     await expect(deleteJob(projectDir, 'no-such-id')).resolves.toBeUndefined()
+  })
+
+  const DAY = 86_400_000
+  /** A job started some days ago whose output was last written `quiet` days ago. */
+  async function oldJob(pid, days, quiet = days, dir = projectDir) {
+    const { id } = await createJob(pid, { spawnedBy: 'test', runeKey: 'r', projectDir: dir, args: [] })
+    const log = jobStdoutPath(dir, id)
+    const file = join(log, '..', 'job.json')
+    await writeFile(file, JSON.stringify({ ...JSON.parse(await readFile(file, 'utf8')), startedAt: new Date(Date.now() - days * DAY).toISOString() }))
+    await writeFile(log, 'output')
+    const at = new Date(Date.now() - quiet * DAY)
+    await utimes(log, at, at)
+    return id
+  }
+
+  it('removeOldJobs takes what finished more than 7 days ago, also of other folders without a project', async () => {
+    const other = join(tmp, 'other')
+    const old = await oldJob(999999999, 8)
+    const oldElsewhere = await oldJob(999999999, 8, 8, other)
+    const recent = await oldJob(999999999, 6)
+    const daemon = await oldJob(999999999, 30, 0)
+    expect(await removeOldJobs(projectDir)).toBe(2)
+    expect(await getJob(projectDir, old)).toBeNull()
+    expect(await getJob(other, oldElsewhere)).toBeNull()
+    expect(await getJob(projectDir, recent)).not.toBeNull()
+    expect(await getJob(projectDir, daemon)).not.toBeNull()
+  })
+
+  it('is a job\'s process only when it started with the job', async () => {
+    const at = ms => new Date(Date.now() - ms).toISOString()
+    const child = sleeper()
+    try {
+      for (const fresh of [false, true]) {
+        expect(await isRunning({ pid: child.pid, startedAt: at(0) }, { fresh })).toBe(true)
+        expect(await isRunning({ pid: child.pid, startedAt: at(90_000) }, { fresh })).toBe(false)
+        expect(await isRunning({ pid: child.pid, startedAt: at(uptime() * 1000 + 3_600_000) }, { fresh })).toBe(false)
+      }
+    } finally {
+      child.kill()
+    }
+  })
+
+  it('finds a process that started after the system was last asked', async () => {
+    const first = sleeper()
+    let second
+    try {
+      const startedAt = new Date().toISOString()
+      expect(await isRunning({ pid: first.pid, startedAt })).toBe(true)
+      second = sleeper()
+      expect(await isRunning({ pid: second.pid, startedAt: new Date().toISOString() })).toBe(true)
+    } finally {
+      first.kill()
+      second?.kill()
+    }
+  })
+
+  it('reads how long ps says a process has run', () => {
+    expect(['00:07', '03:07', '02:03:07', '12-02:03:07'].map(elapsedMs)).toEqual([7000, 187_000, 7_387_000, 1_044_187_000])
+  })
+
+  it('reads the times wmic prints, whatever the time zone', () => {
+    const at = Date.UTC(2026, 11, 23, 19, 24, 33, 91)
+    expect(['20261223212433.091000+120', '20261223142433.091000-300', '20261223192433.091000+000'].map(wmicTime)).toEqual([at, at, at])
+  })
+
+  it('a job that is being started has no process number yet and is kept', async () => {
+    const { id } = await createJob(null, { spawnedBy: 'test', runeKey: 'r', projectDir, args: [] })
+    expect(await clearJobs(projectDir)).toBe(0)
+    expect(await getJob(projectDir, id)).not.toBeNull()
+    expect(await isRunning({ pid: null, startedAt: new Date(Date.now() - 120_000).toISOString() })).toBe(false)
   })
 })
 

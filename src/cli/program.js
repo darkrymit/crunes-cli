@@ -275,11 +275,22 @@ export function buildProgram() {
 
   jobs
     .command('list')
-    .description('List background jobs for the current project')
+    .description('List the running background jobs of this folder')
+    .option('-a, --all', 'jobs of every folder, not only this one')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (opts) => {
       const { handler } = await import('../job/commands/list.js')
-      await handler({ format: opts.format, projectDir: projectRoot() })
+      await handler({ format: opts.format, projectDir: projectRoot(), all: !!opts.all })
+    })
+
+  jobs
+    .command('clear')
+    .description('Remove finished jobs of this folder and their output')
+    .option('-a, --all', 'jobs of every folder, not only this one')
+    .addHelpText('after', '\nRunning jobs are kept. Finished ones also go away by themselves after about 7 days.')
+    .action(async (opts) => {
+      const { handler } = await import('../job/commands/clear.js')
+      await handler({ projectDir: projectRoot(), all: !!opts.all })
     })
 
   jobs

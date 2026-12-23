@@ -10,7 +10,7 @@ import { createOsInfo } from '../api/os.js'
 import { createModuleResolver } from './resolver.js'
 import { DENY_BUILTINS } from './builtins.js'
 import { createJob, getJob } from '../../job/index.js'
-import { updateJobPid, jobStdoutPath, jobStderrPath, jobStdinPath, jobPgidPath } from '../../job/registry.js'
+import { isNumberReused, isRunning, updateJobPid, jobStdoutPath, jobStderrPath, jobStdinPath, jobPgidPath } from '../../job/registry.js'
 import { killWindowsShellJob } from '../../job/kill-tree.js'
 import { spawnDetachedJob } from '../../job/spawn-detached.js'
 import { EOF_SENTINEL } from '../../job/stdin-tail.js'
@@ -444,7 +444,7 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
     const sig = signal ?? 'SIGTERM'
     if (!VALID_SIGNALS.has(sig)) throw new Error(`Invalid signal: ${sig}`)
     const record = await getJob(projectDir, id)
-    if (!record) return
+    if (!record || await isNumberReused(record)) return
     if (process.platform === 'win32') {
       await killWindowsShellJob(projectDir, record)
     } else {
@@ -454,8 +454,7 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
   setGlobal('$__utils_shell_job_exists', asyncRef(async (id) => {
     checkPermission('shell.job.exists', null)
     const record = await getJob(projectDir, id)
-    if (!record) return false
-    try { process.kill(record.pid, 0); return true } catch { return false }
+    return record !== null && await isRunning(record)
   }))
   setGlobal('$__utils_shell_job_stdout', asyncRef(async (id) => {
     checkPermission('shell.job.read', null)
@@ -619,14 +618,13 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
     if (!VALID_SIGNALS.has(sig)) throw new Error(`Invalid signal: ${sig}`)
     checkPermission('rune.job.kill', null)
     const record = await getJob(projectDir, id)
-    if (!record) return
+    if (!record || await isNumberReused(record)) return
     try { process.kill(record.pid, sig) } catch { /* already gone */ }
   }))
   setGlobal('$__utils_rune_job_exists', asyncRef(async (id) => {
     checkPermission('rune.job.exists', null)
     const record = await getJob(projectDir, id)
-    if (!record) return false
-    try { process.kill(record.pid, 0); return true } catch { return false }
+    return record !== null && await isRunning(record)
   }))
   setGlobal('$__utils_rune_job_stdout', asyncRef(async (id) => {
     checkPermission('rune.job.read', null)

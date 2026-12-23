@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFile
 import path from 'node:path'
 import { getHistoryPath, getStorePath } from '../store/index.js'
 import { readCallChain } from '../rune/call-chain.js'
-import { isAlive } from '../job/registry.js'
+import { isRunning } from '../job/registry.js'
 
 export const KEEP_DAYS = 30
 /** Looking for old entries means listing them all, so only one run in this many does it. */
@@ -198,7 +198,7 @@ const sameFolder = (a, b) => comparable(path.resolve(a)) === comparable(path.res
  * Recorded runs, the latest first, each with its `state`: done, running or unfinished.
  * A run started by another rune is part of that one's entry, and shown by itself only when its name is asked for.
  */
-export function readHistory({ cwd = null, rune = null, pid = null, failed = false, slow = false, limit = Infinity } = {}) {
+export async function readHistory({ cwd = null, rune = null, pid = null, failed = false, slow = false, limit = Infinity } = {}) {
   const found = []
   const inFolder = cwd && comparable(`~${folderName(cwd)}.jsonl`)
   for (const name of names().sort().reverse()) {
@@ -207,7 +207,7 @@ export function readHistory({ cwd = null, rune = null, pid = null, failed = fals
     const run = read(name)
     if (!run || (cwd && !sameFolder(run.cwd, cwd))) continue
     if (rune ? !sameRune(rune, run.rune) : run.parent && !pid) continue
-    const state = run.exit !== undefined ? 'done' : isAlive(run.pid) ? 'running' : 'unfinished'
+    const state = run.exit !== undefined ? 'done' : await isRunning({ pid: run.pid, startedAt: run.at }) ? 'running' : 'unfinished'
     if (failed && !(state === 'done' ? run.exit : state === 'unfinished')) continue
     found.push({ ...run, state })
     if (!slow && found.length === limit) break

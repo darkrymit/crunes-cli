@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { createJob } from '../../../src/job/registry.js'
+import { sleeper } from '../sleeper.js'
 import { handler } from '../../../src/job/commands/list.js'
 
 const META = { spawnedBy: 'server', runeKey: 'worker', args: [] }
@@ -30,10 +31,11 @@ describe('jobs list handler', () => {
   })
 
   it('prints job rows containing rune key and spawned-by', async () => {
-    await createJob(process.pid, { ...META, projectDir: projDir })
+    const child = sleeper()
+    await createJob(child.pid, { ...META, projectDir: projDir })
     const logs = []
     vi.spyOn(console, 'log').mockImplementation((...a) => logs.push(a.join(' ')))
-    await handler({ projectDir: projDir })
+    try { await handler({ projectDir: projDir }) } finally { child.kill() }
     const out = logs.join('\n')
     expect(out).toMatch(/worker/)
     expect(out).toMatch(/server/)

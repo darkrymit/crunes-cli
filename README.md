@@ -70,8 +70,9 @@ crunes history show <id>             # One run: the programs, web requests and r
 crunes history clear                 # Remove all entries
 
 # Background Daemon Jobs
-crunes job list                      # List background jobs for the project
+crunes job list                      # Running background jobs of this folder; --all for every folder
 crunes job kill <id>                 # Forcefully terminate a running background job
+crunes job clear                     # Remove finished jobs and their output; --all for every folder
 
 # Templates, Plugins, and Markets
 crunes template list                 # List available rune templates

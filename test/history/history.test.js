@@ -2,7 +2,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getHistoryPath } from '../../src/store/index.js'
-import { recordCall, recordEnd, recordStart, removeOld } from '../../src/history/index.js'
+import { readHistory, recordCall, recordEnd, recordStart, removeOld } from '../../src/history/index.js'
+import { sleeper } from '../job/sleeper.js'
 import { duration, result } from '../../src/history/commands/list.js'
 
 beforeEach(() => {
@@ -18,6 +19,22 @@ describe('removeOld', () => {
     }
     removeOld(Date.parse('2026-12-23T12:00:00.000Z'))
     expect(readdirSync(getHistoryPath()).sort()).toEqual(kept)
+  })
+})
+
+describe('a run without an end', () => {
+  it('is not running when another program has its number', async () => {
+    const other = sleeper()
+    const entry = at => writeFileSync(path.join(getHistoryPath(), `${at.replaceAll(':', '')}~${other.pid}~app.jsonl`),
+      JSON.stringify({ at, rune: 'x', cwd: process.cwd(), pid: other.pid }) + '\n')
+    try {
+      entry(new Date().toISOString())
+      entry(new Date(Date.now() - 120_000).toISOString())
+      entry('2020-01-01T00:00:00.000Z')
+      expect((await readHistory()).map(run => run.state)).toEqual(['running', 'unfinished', 'unfinished'])
+    } finally {
+      other.kill()
+    }
   })
 })
 

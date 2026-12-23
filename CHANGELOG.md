@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING — time limits count everything**: `timeout` includes waiting, also in plugin runes, and ends with status 124. Without one, 30 seconds of computing without a pause stops a rune, also one that another rune called. A `fetch` that gets no answer fails after 30 seconds unless it has a `signal`
 - **BREAKING — a denied permission ends with status 77**, in `run` and when a REPL cannot start; it was 1
 - **A script's exit status** is crunes's own with `--format jsonl` and for a rune that calls it, as in text; it was 1
+- **`job list` only shows**: It used to delete the finished jobs it found. It lists the running ones, says how many have finished, and `--all` covers every folder
 - **Exit status 2 for wrong usage**: Unknown flags and commands suggest the closest name
 - **Global flags** such as `--cwd` and `-p` may stand anywhere before the rune key
 - **`rune.exec` runs sandboxed runes inside the same crunes**, several times faster; scripts, `repl` and `stdin` still start another one
@@ -32,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Section types**: `text`, `table`, `kv`, `list`, `code` and `json`, beside `markdown` and `tree`; `crunes docs utils section` shows their shapes
 - **`crunes history`**: The latest runs with their duration and how they ended, for this folder or `--all`; `--failed`, `--slow`, a rune's name, `show <id>` with the programs, web hosts and runes it waited for and how long each took, and `clear`. It stays on your computer, for about 30 days, and names the commands and options a rune declares, but no values, file names, messages or output. `settings.history: false` in the global config or `CRUNES_HISTORY=0` turns it off
 - **Runes can report problems**: A section of type `problems` lists errors and warnings with file and line. Any error in it ends the run with status 1; programs get the list as data, and a crash still as an error
+- **`crunes job clear`**: Removes finished jobs and their output, for this folder or `--all`. Finished jobs whose output is older than 7 days also go away by themselves
 - **`crunes config`**: `get`, `set`, `unset`, `list`, `allow` and `deny`, with `--layer` and `--show-origin`. A change that would leave the config unreadable is not saved. A denied permission prints the command that allows it, with the full name of a plugin rune, and `allow` warns about very wide and misspelled rules
 - **Extending inherited lists**: `allow+`, `allow-`, `deny+`, `deny-`, and `key+` / `key-` in `vars`
 - **Placeholders**: `${env:NAME}`, `${env:NAME:-default}` and `${vars:name}` in permissions and `run.argv`, and the `env` forms in `vars`
@@ -51,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`list` and `template list`** print plain tab-separated lines into a pipe, and no colour with `NO_COLOR`
 - **A returned section** is printed also when an emitted one had the same name but other content
 - **A mistyped rune name** gets a suggestion, and the runes of plugins are listed too; `config allow` and `deny` say that there is no such rune
+- **`job kill`, and `job.kill` in a rune, could stop another program**: Process numbers are used again, so an ended job may share its number with a program of today. A process now counts as the job only when it started with it, also for `job.exists` and `job list`
 - **Tree nodes without a description** no longer print `undefined`
 - **`config set`, `allow` and `deny` with `--layer global`** make the global config when there is none yet
 - **`-v`**: Works between `run` and the rune key, and after the key belongs to the rune

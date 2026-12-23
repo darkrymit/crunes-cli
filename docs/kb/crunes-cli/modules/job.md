@@ -1,7 +1,7 @@
 ---
 type: module
 title: job
-description: Background process tracking as one file per job with no central index, lazily garbage-collected at read time, plus the poll-based stdin log that lets a REPL job survive a parent restart.
+description: Background process tracking as one file per job with no central index, cleaned up by a command and now and then when a job starts, plus the poll-based stdin log that lets a REPL job survive a parent restart.
 tags: [module, job, process]
 resource: src/job/
 ---
@@ -16,7 +16,9 @@ A single `jobs.json` would need read-modify-write on every spawn, and concurrent
 
 The cost is that listing means scanning a directory rather than reading one file — cheap, because job records are tiny.
 
-**Garbage collection is lazy and happens at read time.** Listing walks the directory, checks which pids are alive, and removes records for dead ones. Dead jobs therefore accumulate between listings and vanish at the next one. The alternative — cleaning up when a process exits — needs a daemon or a reliable exit hook, and a SIGKILLed process has neither.
+**Finished jobs are removed in two ways.** `crunes job clear` removes them all, in this folder or with `--all` in every known one. And about one job start in a hundred removes those whose output is older than 7 days, here and in folders without a project; other projects look after their own. The age is that of the last output, not of the start, so a daemon that ran for weeks keeps the log that says why it stopped.
+
+`job list` only shows. It once deleted the finished jobs it found, which left piles where nobody listed, and removed logs where somebody only wanted to look. Cleaning up when a process exits would need a daemon or a reliable exit hook, and a SIGKILLed process has neither.
 
 Jobs are filed under a [project identity](/modules/project.md) rather than a path, which keeps directory names short and keeps project locations out of filenames. A job spawned outside any project has no project association, appears in global listings with a placeholder, and is valid.
 
@@ -40,11 +42,16 @@ The design survives a parent restart: the child keeps tailing for as long as it 
 
 ## Gotchas
 
-**A SIGKILLed rune leaves a stale record.** It had no chance to clean up, and nothing removes the record until someone lists. Repeated testing without listing accumulates dead files; one list clears them.
+**A pid alone proves nothing.** Windows hands numbers out again soon: of 1,539 finished jobs on one computer, 46 looked alive. So a process counts as the job only when it started within a minute of the record, and nobody else is signalled, neither by `job kill` nor by the `job.kill` functions of a rune.
 
-**Pid reuse produces false positives.** The only stored liveness evidence is the pid, so a recycled pid makes a long-dead job look alive. Rare, but real on a busy machine, and there is no second signal to disambiguate.
+- Asking the system takes about a quarter of a second on Windows with `wmic`, and seconds with PowerShell, which stands in where `wmic` is gone. It is asked only for a pid that is in use, once for a whole list, and once per job for a rune that keeps asking `exists`. A kill always asks again.
+- A job from before the computer last started needs no question. That rule is not enough by itself: Windows does not count a shutdown with Fast Startup as a new start.
+- When the system does not answer, the pid is believed.
+- A pid reused within a minute of the job's start still passes, and moving the clock by more than a minute can make a running job look finished on Unix, where only the age of a process is known.
 
-**Logs grow without bound.** Nothing truncates, rotates or caps stdout, stderr or `stdin.log`. A chatty long-running job consumes disk until its record is deleted.
+`shell.job.kill` still signals for a job whose own process has ended: on Unix the group can outlive the shell that led it.
+
+**Logs grow without bound.** Nothing truncates, rotates or caps stdout, stderr or `stdin.log` while a job runs. A chatty long-running job consumes disk until its record is deleted.
 
 **`shell.job.kill` kills the process tree.** The stored pid is the shell, and jobs resolve their shell the same way `shell.exec` does — bash on every platform by default, not `cmd.exe` on Windows, unless the job passes `shell: 'cmd'`. On Windows `taskkill /F /T` alone is not enough for bash: it follows Windows parent pids, and a Git Bash program that execs a second script (as `mvnw` does) leaves its child with a dead parent. A REPL bash job therefore records its Git Bash process group in `pgid` beside its logs, and the kill ends that group first. The group id can be reused, so it is trusted only while the job's own process is alive; if that died first, its children stay. `crunes job kill` does the same for shell jobs on Windows. On Unix shell jobs are `detached: true` so the shell leads a process group and the signal goes to `-pid`. Killing only the shell on Unix would orphan the children of a compound command.
 

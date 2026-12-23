@@ -12,7 +12,7 @@ function nested(calls, parent, depth = 0) {
 
 export async function handler({ id, format = 'text' }) {
   // A process id is used again some day; the latest run with it is the one just seen in the list.
-  const [run] = readHistory({ pid: id, limit: 1 })
+  const [run] = await readHistory({ pid: id, limit: 1 })
   if (!run) {
     output.error(`No run "${id}" in the history. See: crunes history --all`)
     process.exit(1)

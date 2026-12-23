@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
 import { getPluginRunePath, runRuneInIsolate, getArgsSchema, getReplSchema } from '../../../src/rune/isolation/runner.js'
+import { sleeper } from '../../job/sleeper.js'
 import { createJob, jobStdinPath } from '../../../src/job/registry.js'
 
 vi.mock('pg', () => {
@@ -199,6 +200,32 @@ describe('rune.job.* permission enforcement', () => {
     const result = await runRuneInIsolate(runeFile, { allow: ['rune.job.kill'], deny: [] }, [], tmp)
     expect(result[0].data.content).toBe('ok')
   })
+
+  for (const kind of ['rune', 'shell']) {
+    it(`${kind}.job.kill and exists leave a program alone that has the number of an earlier job`, async () => {
+      const other = sleeper()
+      const exited = new Promise(resolve => other.once('exit', () => resolve('exited')))
+      try {
+        const { id } = await createJob(other.pid, { type: kind, spawnedBy: 'server', runeKey: 'worker', projectDir: tmp, args: [] })
+        const file = join(jobStdinPath(tmp, id), '..', 'job.json')
+        await writeFile(file, JSON.stringify({ ...JSON.parse(await readFile(file, 'utf8')), startedAt: new Date(Date.now() - 3_600_000).toISOString() }))
+        const runeFile = join(tmp, 'rune.js')
+        await writeFile(runeFile, [
+          'import { rune, shell, section } from "@utils"',
+          'export async function run() {',
+          `  const exists = await ${kind}.job.exists(${JSON.stringify(id)})`,
+          `  await ${kind}.job.kill(${JSON.stringify(id)})`,
+          '  return [section.create("x", { type: "markdown", content: String(exists) })]',
+          '}',
+        ].join('\n'))
+        const result = await runRuneInIsolate(runeFile, { allow: [`${kind}.job.kill`, `${kind}.job.exists`], deny: [] }, [], tmp)
+        expect(result[0].data.content).toBe('false')
+        expect(await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 500, 'still there'))])).toBe('still there')
+      } finally {
+        other.kill('SIGKILL')
+      }
+    })
+  }
 
   it('rune.job.kill is a no-op for a job from a different project (structural isolation)', async () => {
     const otherProject = join(tmp, 'other')

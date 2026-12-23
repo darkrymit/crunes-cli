@@ -40,7 +40,7 @@ export const shownRune = ({ rune, use = [] }) => [rune, ...use].join(' ')
 export const shownTime = run => duration(run.state === 'running' ? Date.now() - Date.parse(run.at) : run.ms)
 
 export async function handler({ rune = null, projectRoot, all = false, failed = false, slow = false, limit = 20, format = 'text' }) {
-  const runs = readHistory({ cwd: all ? null : projectRoot, rune, failed, slow, limit })
+  const runs = await readHistory({ cwd: all ? null : projectRoot, rune, failed, slow, limit })
   if (format === 'json') {
     process.stdout.write(JSON.stringify(runs, null, 2) + '\n')
     return
