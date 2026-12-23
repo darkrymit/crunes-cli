@@ -956,7 +956,8 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
   const signalFrom = async (signalListenerRef) => {
     if (!signalListenerRef) return null
     const ctrl = new AbortController()
-    await signalListenerRef.apply(undefined, [new ivm.Reference(() => ctrl.abort())], { arguments: { reference: true } })
+    // Passed as it is: `{ arguments: { reference: true } }` would wrap it again, and calling that does nothing.
+    await signalListenerRef.apply(undefined, [new ivm.Reference(() => ctrl.abort())])
     return ctrl.signal
   }
   setGlobal('$__utils_http_fetch', new ivm.Reference(async (urlRef, optsRef, onChunk, onEnd, onError, signalListenerRef) => {
