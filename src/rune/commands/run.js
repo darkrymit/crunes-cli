@@ -1,5 +1,5 @@
 import { loadConfig, CONFIG_HINT } from '../../core/config.js'
-import { CallDepthError, NoSectionError, RuneTimeoutError, ScriptExitError, TIMEOUT_STATUS } from '../../core/errors.js'
+import { CallDepthError, NoSectionError, PERMISSION_STATUS, RuneTimeoutError, ScriptExitError, TIMEOUT_STATUS } from '../../core/errors.js'
 import { runRune, describeConfigLayers, grantKey } from '../resolver.js'
 import { denialFields, permissionHint } from './denial-hint.js'
 import { errorText } from './error-text.js'
@@ -7,6 +7,7 @@ import { renderSection } from '../../shared/render.js'
 import { output, isVerbose, isPlain } from '../../shared/output.js'
 import { exitAfterRune } from '../../shared/exit.js'
 import { isGlobMatch } from '../../shared/match.js'
+import { statusOf } from '../../shared/section.js'
 import { closestMatch } from '../../cli/argv.js'
 
 const VALID_FORMATS = new Set(['text', 'json', 'jsonl'])
@@ -196,6 +197,9 @@ export async function handler({
   const printedSections = new Set()
   const collectedSections = []
   const seenNames = new Set()
+  // Whatever -s leaves out counts too.
+  let status = 0
+  const noteStatus = section => { status = Math.max(status, statusOf(section)) }
   let sections
 
   const runeStarted = performance.now()
@@ -221,7 +225,10 @@ export async function handler({
       runtime: { lifecycle: 'run', format, plain: !nested && isPlain(), isTTY: !nested && !!process.stdout.isTTY },
       onEvent(event) {
         const { type, level, message, meta, section, rune } = event
-        if (type === 'section') seenNames.add(section.name)
+        if (type === 'section') {
+          seenNames.add(section.name)
+          noteStatus(section)
+        }
         if (format === 'jsonl') {
           if (type === 'section') {
             if (sectionFilter && !isGlobMatch(section.name, sectionFilter)) return
@@ -262,17 +269,18 @@ export async function handler({
     }
     const msg = errorText(err, projectRoot)
     const denied = { key: await grantKey(config, key), lifecycle: 'run', configLayers: describeConfigLayers(configRoot ?? projectRoot) }
+    const denial = denialFields(err.message, denied)
     emitError(io, format, {
       code: 'RUN_FAILED',
       message: err instanceof NoSectionError ? msg : `Rune "${key}" failed: \n${msg}`,
       advice: permissionHint(err.message, denied),
-      ...denialFields(err.message, denied),
+      ...denial,
       ...(err instanceof CallDepthError && { code: 'CALL_DEPTH' }),
       ...(err instanceof NoSectionError && { code: 'NO_SECTION' }),
       timing: timing(),
     })
     printTime()
-    return io.exitAfterRune(err instanceof ScriptExitError ? err.exitCode : 1)
+    return io.exitAfterRune(err instanceof ScriptExitError ? err.exitCode : denial ? PERMISSION_STATUS : 1)
   }
 
   if (sections?.directExitCode !== undefined) {
@@ -315,14 +323,14 @@ export async function handler({
     }
   }
 
-  const usageError = [...sections, ...printedSections].some(s => s?.attrs?.error === 'usage')
+  sections.forEach(noteStatus)
 
   if (sectionFilter && printedSections.size === 0) {
     for (const sect of sections) seenNames.add(sect.name)
     if (seenNames.size > 0) {
       emitError(io, format, { code: 'NO_SECTION', message: new NoSectionError(sectionFilter, seenNames).message, timing: timing() })
       printTime()
-      return io.exitAfterRune(usageError ? 2 : 1)
+      return io.exitAfterRune(status || 1)
     }
   }
 
@@ -331,5 +339,5 @@ export async function handler({
   }
   printTime()
 
-  if (usageError) io.exitLater(2)
+  if (status) io.exitLater(status)
 }

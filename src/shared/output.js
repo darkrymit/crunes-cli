@@ -19,7 +19,7 @@ export function configure({ plain = false, verbose = false } = {}) {
   if (!useColor()) chalk.level = 0;
 }
 
-const sym = {
+export const sym = {
   ok:   () => _plain ? '[ok]'   : chalk.green('✓'),
   err:  () => _plain ? '[err]'  : chalk.red('✗'),
   warn: () => _plain ? '[warn]' : chalk.yellow('⚠'),

@@ -10,6 +10,7 @@ import { enterCall } from '../call-chain.js'
 import { denialFields, permissionHint } from './denial-hint.js'
 import { errorText } from './error-text.js'
 import { describeConfigLayers } from '../resolver.js'
+import { PERMISSION_STATUS } from '../../core/errors.js'
 import { tailStdin } from '../../job/stdin-tail.js'
 
 export function parseReplReturn(value) {
@@ -214,6 +215,7 @@ export async function handler({
     const hint = permissionHint(err.message, {
       key: allowKey, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
     })
+    const denial = denialFields(err.message, { key: allowKey, lifecycle: 'repl' })
     output.error(`Failed to start REPL for "${key}": ${msg}${hint ?? ''}`)
     if (jsonlMode) {
       process.stdout.write(JSON.stringify({
@@ -222,10 +224,10 @@ export async function handler({
         instance: instanceId,
         code: 'START_FAILED',
         message: msg,
-        ...denialFields(err.message, { key: allowKey, lifecycle: 'repl' }),
+        ...denial,
       }) + '\n')
     }
-    process.exit(1)
+    process.exit(denial ? PERMISSION_STATUS : 1)
   }
 
   function buildHelpText() {

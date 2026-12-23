@@ -5,7 +5,7 @@ import { parseArgs } from '../api/args-parser.js'
 import { formatRuneIndex, formatCommandPage, selectNode } from '../../docs/help-render.js'
 import { renderSection } from '../../shared/render.js'
 import { childEnv, withCall } from '../call-chain.js'
-import { checkedSection } from '../../shared/section.js'
+import { checkedSection, statusOf } from '../../shared/section.js'
 import { NoSectionError } from '../../core/errors.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { getLocalBase } from '../../store/index.js'
@@ -195,6 +195,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
   let wrongSection = null
   const names = []
   let matched = false
+  let status = 0
   const wanted = sec => !opts.sections || isGlobMatch(sec.name, opts.sections)
   const onLine = line => {
     const parsedLine = parseOutputLine(line)
@@ -212,6 +213,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
       }
       if (direct) {
         names.push(parsedLine.section.name)
+        status = Math.max(status, statusOf(parsedLine.section))
         if (wanted(parsedLine.section)) {
           matched = true
           process.stdout.write(renderSection(parsedLine.section) + '\n\n')
@@ -230,7 +232,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
   if (wrongSection) throw wrongSection
   if (direct) {
     if (result.exitCode === 0 && names.length > 0 && !matched) throw new NoSectionError(opts.sections, names)
-    return { directExitCode: result.exitCode }
+    return { directExitCode: result.exitCode || status }
   }
   const plain = text.join('\n').replace(/\n+$/, '')
   return plain ? [...sections, plain] : sections

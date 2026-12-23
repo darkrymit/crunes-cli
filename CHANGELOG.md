@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING — unknown config keys are refused**, with the closest known key suggested
 - **BREAKING — `-p` is `--plain` everywhere**: The plugin filter of `cache` and `sqlite` commands is `--plugin`
 - **BREAKING — time limits count everything**: `timeout` includes waiting, also in plugin runes, and ends with status 124. Without one, 30 seconds of computing without a pause stops a rune, also one that another rune called. A `fetch` that gets no answer fails after 30 seconds unless it has a `signal`
+- **BREAKING — a denied permission ends with status 77**, in `run` and when a REPL cannot start; it was 1
 - **A script's exit status** is crunes's own with `--format jsonl` and for a rune that calls it, as in text; it was 1
 - **Exit status 2 for wrong usage**: Unknown flags and commands suggest the closest name
 - **Global flags** such as `--cwd` and `-p` may stand anywhere before the rune key
@@ -29,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`--format json`** for `run`, `doctor`, `shell explain` and the `list` commands of runes, jobs, caches, databases, plugins, marketplaces and templates; `CRUNES_FORMAT` sets the default for runs
 - **`crunes run --time`**: The time of a run on standard error, split into starting crunes and the rune itself, also when it fails; a `timing` field with `--format json`, a last `timing` event with `jsonl`
 - **Section types**: `text`, `table`, `kv`, `list`, `code` and `json`, beside `markdown` and `tree`; `crunes docs utils section` shows their shapes
+- **Runes can report problems**: A section of type `problems` lists errors and warnings with file and line. Any error in it ends the run with status 1; programs get the list as data, and a crash still as an error
 - **`crunes config`**: `get`, `set`, `unset`, `list`, `allow` and `deny`, with `--layer` and `--show-origin`. A change that would leave the config unreadable is not saved. A denied permission prints the command that allows it, with the full name of a plugin rune, and `allow` warns about very wide and misspelled rules
 - **Extending inherited lists**: `allow+`, `allow-`, `deny+`, `deny-`, and `key+` / `key-` in `vars`
 - **Placeholders**: `${env:NAME}`, `${env:NAME:-default}` and `${vars:name}` in permissions and `run.argv`, and the `env` forms in `vars`

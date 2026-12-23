@@ -3,6 +3,8 @@ const isText = v => typeof v === 'string'
 const isPrintable = v => isText(v) || typeof v === 'number'
 const isRows = v => Array.isArray(v) && v.every(Array.isArray)
 const isTreeNode = v => isObject(v) && isText(v.name) && (v.children == null || (Array.isArray(v.children) && v.children.every(isTreeNode)))
+const isProblem = v => isObject(v) && ['error', 'warning'].includes(v.severity) && isText(v.message) &&
+  (v.file == null || isText(v.file)) && (v.line == null || (Number.isInteger(v.line) && v.line > 0))
 
 /** What each section kind must carry to be displayed: [field, what it must be, check]. */
 const REQUIRED = {
@@ -14,6 +16,7 @@ const REQUIRED = {
   kv: [['pairs', 'an array of [key, value] arrays', isRows]],
   list: [['items', 'an array', Array.isArray]],
   json: [['value', 'given', v => v !== undefined]],
+  problems: [['items', 'an array of { severity: "error" | "warning", message, file?, line? }', v => Array.isArray(v) && v.every(isProblem)]],
 }
 
 const DOCS_HINT = 'See: crunes docs utils section'
@@ -43,4 +46,10 @@ export function checkedSection(section) {
   assertSectionData(section.name, section.data)
   if (typeof section.data.content !== 'number') return section
   return { ...section, data: { ...section.data, content: String(section.data.content) } }
+}
+
+/** The exit status a section asks for: 2 when the rune was called wrongly, 1 when it found errors. */
+export function statusOf(section) {
+  if (section?.attrs?.error === 'usage') return 2
+  return section?.data?.type === 'problems' && section.data.items.some(p => p.severity === 'error') ? 1 : 0
 }

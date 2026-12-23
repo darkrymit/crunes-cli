@@ -23,7 +23,7 @@ describe('a rune that writes a file', () => {
 
     const result = project.run(['run', 'writer'])
 
-    expect(result.code, result.report).toBe(1)
+    expect(result.code, result.report).toBe(77)
     expect(existsSync(path.join(project.dir, 'out')), result.report).toBe(false)
     expect(result.stderr).toContain("crunes config allow writer 'fs.write:out/result.txt'")
   })
@@ -32,7 +32,7 @@ describe('a rune that writes a file', () => {
     project = projectWith([])
     for (const format of ['json', 'jsonl']) {
       const result = project.run(['run', '--format', format, 'writer'])
-      expect(result.code, result.report).toBe(1)
+      expect(result.code, result.report).toBe(77)
       expect(JSON.parse(result.stdout)).toEqual({
         type: 'error',
         code: 'PERMISSION_DENIED',
@@ -53,6 +53,8 @@ describe('a rune that writes a file', () => {
       expect(events, result.report).toContainEqual(expect.objectContaining({
         type: 'error', code: 'PERMISSION_DENIED', hint: "crunes config allow shell 'fs.write:a.txt' --repl",
       }))
+      // Without its start there is no session; a denied input is reported and the session goes on.
+      expect(result.code, result.report).toBe(input ? 0 : 77)
       project.cleanup()
     }
   })

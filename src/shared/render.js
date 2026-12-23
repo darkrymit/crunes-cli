@@ -1,4 +1,4 @@
-import { isPlain, useColor } from './output.js'
+import { isPlain, sym, useColor } from './output.js'
 
 /**
  * Renders a single data object to a plain or terminal-formatted string.
@@ -26,6 +26,8 @@ export function render(data, opts = {}) {
       return data.content ?? ''
     case 'json':
       return data.value === undefined ? '' : JSON.stringify(data.value, null, 2)
+    case 'problems':
+      return renderProblems(data.items)
     default:
       throw new Error(`Unknown section kind: "${data.type}"`)
   }
@@ -131,6 +133,19 @@ function renderKv(pairs = []) {
   const strPairs = pairs.map(([k, v]) => [String(k ?? ''), String(v ?? '')])
   const maxKey = Math.max(...strPairs.map(([k]) => k.length))
   return strPairs.map(([k, v]) => `${k.padEnd(maxKey)}  ${v}`).join('\n')
+}
+
+function renderProblems(items) {
+  if (items.length === 0) return `${sym.ok()} No problems`
+  const places = items.map(({ file, line }) => (file ? `${file}${line ? `:${line}` : ''}` : ''))
+  const width = Math.max(...places.map(p => p.length))
+  const lines = items.map(({ severity, message }, i) => {
+    const mark = severity === 'error' ? sym.err() : sym.warn()
+    // Only the words --plain uses as marks differ in length.
+    return `${isPlain() ? mark.padEnd(6) : mark} ${width ? `${places[i].padEnd(width)}  ` : ''}${message.replaceAll('\n', '\n    ')}`
+  })
+  const count = (severity, n = items.filter(p => p.severity === severity).length) => (n ? [`${n} ${severity}${n === 1 ? '' : 's'}`] : [])
+  return [...lines, [...count('error'), ...count('warning')].join(', ')].join('\n')
 }
 
 function renderList(items = []) {

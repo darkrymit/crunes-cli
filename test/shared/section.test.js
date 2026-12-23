@@ -15,6 +15,7 @@ describe('checkedSection', () => {
       { type: 'kv', pairs: [['a', null]] },
       { type: 'list', items: [] },
       { type: 'json', value: null },
+      { type: 'problems', items: [{ severity: 'warning', message: 'x' }, { severity: 'error', message: 'x', file: 'a.js', line: 1 }] },
     ]) expect(check(data), data.type).not.toThrow()
   })
 

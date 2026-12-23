@@ -13,6 +13,9 @@ export class CallDepthError extends Error {
 /** Exit status for a rune stopped by its time limit — the convention of timeout(1). */
 export const TIMEOUT_STATUS = 124
 
+/** Exit status for a rune that was denied a permission. crunes itself ends no other failure with it. */
+export const PERMISSION_STATUS = 77
+
 /** A rune stopped because the rune that called it was. */
 export class RuneStoppedError extends Error {
   constructor(runeKey) {

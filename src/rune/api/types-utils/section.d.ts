@@ -8,13 +8,15 @@ declare namespace section {
     | { type: 'kv'; pairs: [string, unknown][] }
     | { type: 'list'; items: string[] }
     | { type: 'code'; content: string; lang?: string }
-    | { type: 'json'; value: unknown };
+    | { type: 'json'; value: unknown }
+    /** What a check found. With any `error` in it the run ends with status 1; warnings alone do not fail it. */
+    | { type: 'problems'; items: { severity: 'error' | 'warning'; message: string; file?: string; line?: number }[] };
 
   /**
    * Creates a section object to be returned or emitted by a rune.
    *
    * @param name   Unique section identifier used for filtering and JSON/JSONL output.
-   * @param data   Section payload (`markdown`, `text`, `tree`, `table`, `kv`, `list`, `code`, or `json`).
+   * @param data   Section payload (`markdown`, `text`, `tree`, `table`, `kv`, `list`, `code`, `json`, or `problems`).
    * @param opts   Optional metadata: `title` (opt-in text heading) and `attrs` (JSON/JSONL attributes).
    * @returns A section object ready to be returned or passed to `emit`.
    */
