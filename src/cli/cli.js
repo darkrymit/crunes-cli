@@ -31,13 +31,6 @@ process.on('unhandledRejection', (reason) => {
 
 process.argv = hoistGlobalFlags(process.argv)
 
-// -v is contextual: acts as --verbose when a command is present, --version when used alone
-const hasCommand = process.argv.length > 2 && !process.argv[2].startsWith('-')
-if (hasCommand) {
-  const vIndex = process.argv.indexOf('-v')
-  if (vIndex !== -1) process.argv[vIndex] = '--verbose'
-}
-
 // Commander resolves --help against the root program before it rejects an unknown
 // command, so `crunes nosuch --help` printed the root help and exited 0 — which reads
 // as "nosuch exists". Reject the unknown name first, whatever follows it.

@@ -6,7 +6,8 @@ const COMMAND_VALUED = new Set(['--format', '-s', '--section', '--runs'])
 /**
  * Hoists global flags (`--cwd`, `--ccd`, `-p/--plain`, `-y/--yes`, `--verbose`)
  * to the front of argv so they work anywhere before the rune key (or on any
- * subcommand), while leaving everything from `<rune>` onward untouched.
+ * subcommand), while leaving everything from `<rune>` onward untouched. `-v` after a
+ * command is hoisted as `--verbose`.
  */
 export function hoistGlobalFlags(argv) {
   if (argv.length <= 2) return argv
@@ -23,6 +24,12 @@ export function hoistGlobalFlags(argv) {
     if (tok === '--' || sawCmd === 'completions') {
       body.push(...rest.slice(i))
       break
+    }
+
+    // After a command -v means --verbose; alone, or before one, it is --version.
+    if (tok === '-v' && sawCmd) {
+      globals.push('--verbose')
+      continue
     }
 
     if (GLOBAL_BOOL.has(tok)) {
