@@ -54,4 +54,19 @@ describe('sections', () => {
       }
     })
   }
+
+  it('fails for a wrong section a script prints, whatever the format, after the ones that are right', () => {
+    const line = (name, data) => `console.log(JSON.stringify({ type: 'section', section: { name: '${name}', data: ${data} } }))`
+    project = makeProject({
+      '.crunes/config.json': { runes: { r: { run: { command: './script.mjs', output: 'sections' } } } },
+      'script.mjs': `${line('a', "{ type: 'text', content: 'fine' }")}\n${line('b', "{ type: 'txt' }")}`,
+    })
+    for (const format of ['text', 'json', 'jsonl']) {
+      const result = project.run(['run', '--format', format, 'r'])
+      expect(result.code, result.report).toBe(1)
+      expect(result.stderr, result.report).toContain('unknown type "txt"')
+      expect(result.stderr).not.toContain('FATAL')
+      if (format !== 'json') expect(result.stdout).toContain('fine')
+    }
+  })
 })
