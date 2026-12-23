@@ -196,6 +196,10 @@ export async function handler({
     }
   }
 
+  // The isolate's timers do not hold Node open. Once piped input has ended, nothing else would either,
+  // and crunes would leave in the middle of an input. This does until the session is closed.
+  const keepAlive = setInterval(() => {}, 2 ** 30)
+
   let session
   try {
     session = await runeEntry.createReplSession(runeArgs, {
@@ -244,6 +248,7 @@ export async function handler({
   const closeSession = () => closing ??= (async () => {
     abandoned = session.hasUnfinishedInput?.() ?? false
     await session.dispose().catch(() => {})
+    clearInterval(keepAlive)
   })()
   const leave = async () => {
     await closeSession()
@@ -417,7 +422,6 @@ export async function handler({
 
   const stdinLogPath = process.env.CRUNES_STDIN_LOG
   if (stdinLogPath) {
-    const keepAlive = setInterval(() => {}, 10_000)
     const tail = tailStdin(stdinLogPath, {
       onLine: dispatchLine,
       onEof: () => {
@@ -427,7 +431,7 @@ export async function handler({
         })
       },
     })
-    eofPromise.then(() => { tail.stop(); clearInterval(keepAlive) })
+    eofPromise.then(() => { tail.stop() })
     await eofPromise
     await queue
     await leave()

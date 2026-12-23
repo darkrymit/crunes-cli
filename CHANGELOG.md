@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Security: **Global denies** no longer disappear when a project entry sets only `allow` for the same rune
 - **Input a program does not read** no longer stops crunes with `EPIPE`
 - **A rune that runs out of memory** says so instead of "Isolate is already disposed"
+- **Piped REPL input is worked through to its end**: crunes left with status 0 as soon as a rune waited on a timer, dropping the rest
 - **`fetch` stops when its `signal` is cancelled**: Inside a sandboxed rune the signal was ignored, so `AbortSignal.timeout()` never ended a request
 - **Error codes reach runes**: `err.code`, such as `ENOENT` for a missing file or `ECONNREFUSED` for a failed `fetch`, was always undefined inside a sandboxed rune
 - **`-v`**: Works between `run` and the rune key, and after the key belongs to the rune
