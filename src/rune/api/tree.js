@@ -13,9 +13,13 @@ export function format(root, options = {}) {
   return formatTree(root);
 }
 
+function treeLine({ name, description }) {
+  return description ? `${name.padEnd(12)}${description}` : name;
+}
+
 function formatTree(root) {
   if (!root) return '';
-  const lines = [`${root.name.padEnd(12)}${root.description}`];
+  const lines = [treeLine(root)];
   appendTreeChildren(root.children ?? [], '', lines);
   return lines.join('\n');
 }
@@ -26,14 +30,14 @@ function appendTreeChildren(children, prefix, lines) {
     const isLast = i === children.length - 1;
     const connector = isLast ? '└── ' : '├── ';
     const childPrefix = prefix + (isLast ? '    ' : '│   ');
-    lines.push(`${prefix}${connector}${child.name.padEnd(12)}${child.description}`);
+    lines.push(`${prefix}${connector}${treeLine(child)}`);
     appendTreeChildren(child.children ?? [], childPrefix, lines);
   }
 }
 
 function formatList(node, bullet, depth) {
   const indent = '  '.repeat(depth);
-  const lines = [`${indent}${bullet} **${node.name}** — ${node.description}`];
+  const lines = [`${indent}${bullet} **${node.name}**${node.description ? ` — ${node.description}` : ''}`];
   for (const child of (node.children ?? [])) {
     lines.push(formatList(child, bullet, depth + 1));
   }

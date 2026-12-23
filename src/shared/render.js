@@ -46,9 +46,13 @@ export function renderSection(section, opts = {}) {
   return parts.filter(Boolean).join('\n') || null
 }
 
+function treeLine({ name, description }) {
+  return description ? `${name.padEnd(12)}${description}` : name
+}
+
 function renderTree(root, plain = false) {
   if (!root) return null
-  const lines = [`${root.name.padEnd(12)}${root.description}`]
+  const lines = [treeLine(root)]
   appendChildren(root.children ?? [], '', lines, plain)
   return lines.join('\n')
 }
@@ -61,7 +65,7 @@ function appendChildren(children, prefix, lines, plain) {
       ? (isLast ? '`-- ' : '|-- ')
       : (isLast ? '└── ' : '├── ')
     const childPrefix = prefix + (isLast ? '    ' : (plain ? '|   ' : '│   '))
-    lines.push(`${prefix}${connector}${child.name.padEnd(12)}${child.description}`)
+    lines.push(`${prefix}${connector}${treeLine(child)}`)
     appendChildren(child.children ?? [], childPrefix, lines, plain)
   }
 }
