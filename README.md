@@ -55,7 +55,7 @@ crunes init                          # Create .crunes/config.json in current pro
 crunes create [key]                  # Scaffold a new rune and register it in config
 crunes run <key> [args...]           # Run a rune
 crunes repl <key> [args...]          # Run a rune in interactive REPL mode
-crunes bench <key>                   # Time a rune, start-up included (fast/ok/slow)
+crunes run --time <key>              # Run a rune and say how long it took, start-up included
 crunes list                          # List all registered local and plugin runes
 
 # Interactive Documentation (Dynamic CLI Help)

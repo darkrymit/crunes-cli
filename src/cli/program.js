@@ -58,7 +58,8 @@ export function buildProgram() {
       '  [run-flags] <key> [rune-args...]\n\n' +
       'Command flags:\n' +
       '  --format text|json|jsonl  output format (default: text)\n' +
-      '  -s, --section s1,s2       filter output sections (globs supported)\n\n' +
+      '  -s, --section s1,s2       filter output sections (globs supported)\n' +
+      '  --time                    say how long the run took, on standard error\n\n' +
       'Key prefixes:\n' +
       '  project:name              resolve from project config only\n' +
       '  plugin:name               resolve directly from an enabled plugin\n' +
@@ -69,8 +70,8 @@ export function buildProgram() {
     .passThroughOptions()
     .action(async (args, _opts, _command) => {
       const { handler, parseRunArgs } = await import('../rune/commands/run.js')
-      const { key, sections, runeArgs, format } = parseRunArgs(args)
-      await handler({ key, sections, runeArgs, format, projectRoot: projectRoot(), configRoot: configRoot() })
+      const { key, sections, runeArgs, format, time } = parseRunArgs(args)
+      await handler({ key, sections, runeArgs, format, time, projectRoot: projectRoot(), configRoot: configRoot() })
     })
 
   program
@@ -218,26 +219,6 @@ export function buildProgram() {
     .action(async (opts) => {
       const { handler } = await import('./commands/doctor.js')
       await handler({ format: opts.format, projectRoot: projectRoot() })
-    })
-
-  program
-    .command('bench [args...]')
-    .description('Time a rune as you would run it, start-up included: fast, ok, or slow.')
-    .addHelpText('after',
-      '\nGlobal flags (e.g. --cwd, -p) may appear anywhere before the rune key.\n\n' +
-      'Syntax:\n' +
-      '  [--runs <n>] [--warmup] [-s s1,s2] <key> [rune-args...]\n\n' +
-      'Command flags:\n' +
-      '  --runs <n>           number of runs (default: 1)\n' +
-      '  --warmup             warmup run before timing\n' +
-      '  -s, --section s1,s2  filter output sections\n' +
-      '  --format text|json   output format (default: text)'
-    )
-    .allowUnknownOption()
-    .passThroughOptions()
-    .action(async (args, _opts, _command) => {
-      const { handler, parseBenchArgs } = await import('../rune/commands/benchmark.js')
-      await handler({ ...parseBenchArgs(args), plain: !!program.opts().plain, projectRoot: projectRoot(), configRoot: configRoot() })
     })
 
   program

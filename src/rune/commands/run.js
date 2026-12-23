@@ -23,7 +23,7 @@ const PROCESS_IO = {
 }
 
 /** `advice` is a longer explanation for people, printed in place of the hint. */
-function emitError(io, format, { code, message, hint, advice }) {
+function emitError(io, format, { code, message, hint, advice, timing }) {
   io.report('error', `${message}${advice ?? ''}`)
   if (hint && !advice) io.err(`hint: ${hint}\n`)
   if (format === 'json' || format === 'jsonl') {
@@ -32,12 +32,20 @@ function emitError(io, format, { code, message, hint, advice }) {
       code,
       message,
       ...(hint ? { hint } : {}),
+      ...(timing && format === 'json' ? { timing } : {}),
     }) + '\n')
   }
 }
 
+/** Whole milliseconds since Node started, split where the rune took over. */
+function timeSince(runeStarted) {
+  const totalMs = Math.round(performance.now())
+  const startMs = Math.round(runeStarted)
+  return { totalMs, startMs, runeMs: totalMs - startMs }
+}
+
 const USAGE = {
-  run: 'Usage: crunes run [--format text|json|jsonl] [-s s1,s2] <rune> [rune-args...]',
+  run: 'Usage: crunes run [--format text|json|jsonl] [-s s1,s2] [--time] <rune> [rune-args...]',
   repl: 'Usage: crunes repl [--format text|jsonl] [-s s1,s2] <rune> [rune-args...]',
 }
 
@@ -63,6 +71,7 @@ export function parseRunArgs(argv, command = 'run') {
   const usageError = message => usageExit(message, argv, command)
   let format = process.env.CRUNES_FORMAT || 'text'
   let sections = null
+  let time = false
   let i = 0
 
   while (i < argv.length) {
@@ -84,8 +93,11 @@ export function parseRunArgs(argv, command = 'run') {
     } else if (tok.startsWith('-s=')) {
       sections = tok.slice(3).split(',').map(s => s.trim()).filter(Boolean)
       i++
+    } else if (tok === '--time' && command === 'run') {
+      time = true
+      i++
     } else if (tok.startsWith('-')) {
-      const suggestion = closestMatch(tok.split('=')[0], RUN_FLAGS)
+      const suggestion = closestMatch(tok.split('=')[0], command === 'run' ? [...RUN_FLAGS, '--time'] : RUN_FLAGS)
       const hint = suggestion ? ` Did you mean "${suggestion}"?` : ''
       usageError(`Unknown option or misplaced flag: "${tok}".${hint}`)
     } else {
@@ -99,7 +111,7 @@ export function parseRunArgs(argv, command = 'run') {
 
   const key = argv[i] ?? null
   const runeArgs = argv.slice(i + 1)
-  return { key, sections, runeArgs, format }
+  return { key, sections, runeArgs, format, ...(time && { time }) }
 }
 
 function writeSection(io, section) {
@@ -147,6 +159,7 @@ export async function handler({
   format = process.env.CRUNES_FORMAT || 'text',
   projectRoot = process.cwd(),
   configRoot = projectRoot,
+  time = false,
   io = PROCESS_IO,
   nested = null,
 } = {}) {
@@ -184,6 +197,16 @@ export async function handler({
   const collectedSections = []
   const seenNames = new Set()
   let sections
+
+  const runeStarted = performance.now()
+  const timing = () => (time ? timeSince(runeStarted) : undefined)
+  /** With `json` the times are part of the one document instead. */
+  const printTime = () => {
+    if (!time || format === 'json') return
+    const took = timing()
+    if (format === 'jsonl') io.out(JSON.stringify({ type: 'timing', rune: key, timing: took }) + '\n')
+    else io.err(`time: ${took.totalMs} ms (starting crunes ${took.startMs} ms, ${key} ${took.runeMs} ms)\n`)
+  }
 
   try {
     if (isVerbose) console.error(`[crunes:debug] Loading rune "${key}"`)
@@ -233,7 +256,8 @@ export async function handler({
     if (isVerbose) console.error(`[crunes:debug] Rune "${key}" completed with ${sections?.length ?? 0} sections`)
   } catch (err) {
     if (err instanceof RuneTimeoutError) {
-      emitError(io, format, { code: 'TIMEOUT', message: err.message })
+      emitError(io, format, { code: 'TIMEOUT', message: err.message, timing: timing() })
+      printTime()
       return io.exitAfterRune(TIMEOUT_STATUS)
     }
     const msg = errorText(err, projectRoot)
@@ -245,11 +269,16 @@ export async function handler({
       ...denialFields(err.message, denied),
       ...(err instanceof CallDepthError && { code: 'CALL_DEPTH' }),
       ...(err instanceof NoSectionError && { code: 'NO_SECTION' }),
+      timing: timing(),
     })
+    printTime()
     return io.exitAfterRune(err instanceof ScriptExitError ? err.exitCode : 1)
   }
 
-  if (sections?.directExitCode !== undefined) return io.exit(sections.directExitCode)
+  if (sections?.directExitCode !== undefined) {
+    printTime()
+    return io.exit(sections.directExitCode)
+  }
 
   if (!sections) {
     const available = Object.keys(config.runes ?? {}).join(', ') || '(none)'
@@ -291,14 +320,16 @@ export async function handler({
   if (sectionFilter && printedSections.size === 0) {
     for (const sect of sections) seenNames.add(sect.name)
     if (seenNames.size > 0) {
-      emitError(io, format, { code: 'NO_SECTION', message: new NoSectionError(sectionFilter, seenNames).message })
+      emitError(io, format, { code: 'NO_SECTION', message: new NoSectionError(sectionFilter, seenNames).message, timing: timing() })
+      printTime()
       return io.exitAfterRune(usageError ? 2 : 1)
     }
   }
 
   if (format === 'json') {
-    io.out(JSON.stringify({ rune: key, sections: collectedSections }, null, 2) + '\n')
+    io.out(JSON.stringify({ rune: key, sections: collectedSections, timing: timing() }, null, 2) + '\n')
   }
+  printTime()
 
   if (usageError) io.exitLater(2)
 }

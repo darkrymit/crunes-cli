@@ -12,7 +12,7 @@ Entry point and program assembly for the crunes CLI. Full docs: `docs/kb/crunes-
 
 ## Related Modules
 
-- `rune` — Provides `run`, `list`, `create`, `check`, `benchmark` command handlers.
+- `rune` — Provides `run`, `list`, `create`, `check` command handlers.
 - `plugin` — Provides `crunes plugin *` command handlers.
 - `marketplace` — Provides `crunes marketplace *` command handlers.
 - `template` — Provides `crunes template *` command handlers.

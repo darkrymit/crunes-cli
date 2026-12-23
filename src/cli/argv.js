@@ -1,6 +1,6 @@
 const GLOBAL_VALUED = new Set(['--cwd', '--ccd'])
 const GLOBAL_BOOL = new Set(['-p', '--plain', '-y', '--yes', '--verbose'])
-const PASSTHROUGH_CMDS = new Set(['run', 'repl', 'bench'])
+const PASSTHROUGH_CMDS = new Set(['run', 'repl'])
 const COMMAND_VALUED = new Set(['--format', '-s', '--section', '--runs'])
 
 /**
@@ -58,7 +58,7 @@ export function hoistGlobalFlags(argv) {
         body.push(tok)
         continue
       }
-      // First non-flag token after run/repl/bench is `<rune>`; keep everything from here verbatim.
+      // First non-flag token after run/repl is `<rune>`; keep everything from here verbatim.
       body.push(...rest.slice(i))
       break
     }

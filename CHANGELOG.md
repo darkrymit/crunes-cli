@@ -8,8 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.15.0] - Unreleased
 
 ### Changed
-- **BREAKING — one rune per run**: `-b`, `+`, `--fail-fast` and the `batch` config block are gone, from `run` and `bench`; chain runes in your shell (`crunes run a && crunes run b`). A config that still has `batch` is refused
-- **BREAKING — section filter**: `crunes run -s a,b <rune>` replaces `<rune>[-s a,b]`, also for `repl` and `bench`. A filter that matches none of a rune's sections ends with status 1; it was a warning
+- **BREAKING — one rune per run**: `-b`, `+`, `--fail-fast` and the `batch` config block are gone; chain runes in your shell (`crunes run a && crunes run b`). A config that still has `batch` is refused
+- **BREAKING — `crunes bench` is gone**: `crunes run --time <rune>` says how long a run took
+- **BREAKING — section filter**: `crunes run -s a,b <rune>` replaces `<rune>[-s a,b]`, also for `repl`. A filter that matches none of a rune's sections ends with status 1; it was a warning
 - **BREAKING — text output is only the content**: No section names or attributes; a heading appears when the rune sets `title`. Read `--format json` or `jsonl` from programs
 - **BREAKING — undeclared options**: A rune that exports `args` stops with status 2 before it runs when given an option it does not declare; `builder.allowUnknownOptions()` turns that off. `--help` works without being declared
 - **BREAKING — wrong sections fail**: A section of an unknown type, or without the data its type needs, fails the rune in every format. Returning anything but text or sections does too. A number as text content still counts as text
@@ -23,10 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`rune.exec` runs sandboxed runes inside the same crunes**, several times faster; scripts, `repl` and `stdin` still start another one
 - **Runes may call themselves**: A call fails once 16 runes wait for each other, unless `CRUNES_MAX_CALL_DEPTH` says otherwise. Jobs start a new chain, so a daemon may restart itself
 - **Faster start**: The program is one file, and large libraries load on first use
-- **`bench`** measures a rune as you start it, and fails when the rune does
 
 ### Added
-- **`--format json`** for `run`, `bench`, `doctor`, `shell explain` and the `list` commands of runes, jobs, caches, databases, plugins, marketplaces and templates; `CRUNES_FORMAT` sets the default for runs
+- **`--format json`** for `run`, `doctor`, `shell explain` and the `list` commands of runes, jobs, caches, databases, plugins, marketplaces and templates; `CRUNES_FORMAT` sets the default for runs
+- **`crunes run --time`**: The time of a run on standard error, split into starting crunes and the rune itself, also when it fails; a `timing` field with `--format json`, a last `timing` event with `jsonl`
 - **Section types**: `text`, `table`, `kv`, `list`, `code` and `json`, beside `markdown` and `tree`; `crunes docs utils section` shows their shapes
 - **`crunes config`**: `get`, `set`, `unset`, `list`, `allow` and `deny`, with `--layer` and `--show-origin`. A change that would leave the config unreadable is not saved. A denied permission prints the command that allows it, with the full name of a plugin rune, and `allow` warns about very wide and misspelled rules
 - **Extending inherited lists**: `allow+`, `allow-`, `deny+`, `deny-`, and `key+` / `key-` in `vars`

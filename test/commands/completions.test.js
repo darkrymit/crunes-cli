@@ -7,7 +7,7 @@ import { buildProgram } from '../../src/cli/program.js'
 import { getPluginsJsonPath } from '../../src/store/index.js'
 
 const program = buildProgram()
-const TOP = ['run','repl','docs','version','doctor','bench','list','job','shell','cache','schema','sqlite','config','init','create','add','plugin','template','marketplace','completions']
+const TOP = ['run','repl','docs','version','doctor','list','job','shell','cache','schema','sqlite','config','init','create','add','plugin','template','marketplace','completions']
 
 describe('resolveCompletions — top level', () => {
   it('returns all subcommands when only crunes typed', () => {
@@ -41,11 +41,6 @@ describe('resolveCompletions — rune key commands', () => {
     const result = resolveCompletions(['crunes', 'run', ''], program, { cwd: dir })
     expect(result).toContain('release')
     expect(result).toContain('pkg-info')
-  })
-
-  it('completes rune keys for bench', () => {
-    const result = resolveCompletions(['crunes', 'bench', ''], program, { cwd: dir })
-    expect(result).toContain('release')
   })
 
   it('returns empty when config missing', () => {

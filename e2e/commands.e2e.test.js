@@ -58,36 +58,6 @@ describe('list', () => {
   })
 })
 
-describe('bench', () => {
-  it('measures a rune as a user starts it', () => {
-    project = greeter()
-    const result = project.run(['bench', '--runs', '2', '--format', 'json', 'greet'])
-    expect(result.code, result.report).toBe(0)
-    const report = JSON.parse(result.stdout)
-    expect(report).toMatchObject({ rune: 'greet', runs: 2 })
-    // Starting Node alone takes longer than this; timing only the rune's own code took less.
-    expect(report.averageMs).toBeGreaterThan(40)
-  })
-
-  it('fails for an unknown rune, a failing rune and a wrong option', () => {
-    project = makeProject({
-      '.crunes/config.json': { runes: { broken: runeEntry('broken') } },
-      [runePath('broken')]: 'export async function run() { throw new Error("no luck") }',
-    })
-    const unknown = project.run(['bench', 'nosuch'])
-    expect(unknown.code, unknown.report).toBe(1)
-    expect(unknown.stderr).toContain('Unknown key: "nosuch"')
-    expect(unknown.stdout).not.toContain('fast')
-
-    const broken = project.run(['bench', 'broken'])
-    expect(broken.code, broken.report).toBe(1)
-    expect(broken.stderr).toContain('no luck')
-
-    expect(project.run(['bench', '--bogus', 'broken']).code).toBe(2)
-    expect(project.run(['bench']).code).toBe(2)
-  })
-})
-
 describe('-v', () => {
   it('is --verbose before the rune, and the rune\'s own after it', () => {
     project = makeProject({

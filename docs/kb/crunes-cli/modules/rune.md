@@ -10,7 +10,7 @@ resource: src/rune/
 
 The largest module, and the one every other exists to serve. It resolves a key, computes the effective permission set, builds an isolate, evaluates the rune, and collects what it returns.
 
-**Submodules:** `isolation/` (isolate lifecycle and the utils bridge), `api/` (the host-side implementation of every `@utils` namespace), `permissions/` (effective-set computation and per-call checkers), `commands/` (`run`, `repl`, `list`, `create`, `benchmark`).
+**Submodules:** `isolation/` (isolate lifecycle and the utils bridge), `api/` (the host-side implementation of every `@utils` namespace), `permissions/` (effective-set computation and per-call checkers), `commands/` (`run`, `repl`, `list`, `create`).
 
 ## Key resolution
 
