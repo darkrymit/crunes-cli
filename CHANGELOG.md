@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **BREAKING — one rune per run**: `-b`, `+`, `--fail-fast` and the `batch` config block are gone, from `run` and `bench`; chain runes in your shell (`crunes run a && crunes run b`). A config that still has `batch` is refused
-- **BREAKING — section filter**: `crunes run -s a,b <rune>` replaces `<rune>[-s a,b]`, also for `repl` and `bench`
+- **BREAKING — section filter**: `crunes run -s a,b <rune>` replaces `<rune>[-s a,b]`, also for `repl` and `bench`. A filter that matches none of a rune's sections ends with status 1; it was a warning
 - **BREAKING — text output is only the content**: No section names or attributes; a heading appears when the rune sets `title`. Read `--format json` or `jsonl` from programs
 - **BREAKING — undeclared options**: A rune that exports `args` stops with status 2 before it runs when given an option it does not declare; `builder.allowUnknownOptions()` turns that off. `--help` works without being declared
 - **BREAKING — wrong sections fail**: A section of an unknown type, or without the data its type needs, fails the rune in every format. Returning anything but text or sections does too. A number as text content still counts as text
