@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { parseFlags } from '../api/args-parser.js'
+import { closestMatch } from '../../cli/argv.js'
+import { UsageError } from '../../core/errors.js'
 
 const SCHEMA_KEYS = ['positionals', 'options', 'examples', 'commands']
 const NODE_KEYS = {
@@ -185,7 +187,25 @@ export function validateParsed(schema, parsed, key) {
     }
   }
 
-  if (problems.length) throw new Error(`Invalid arguments for "${key}":\n  ${problems.join('\n  ')}\n${usage}`)
+  if (problems.length) throw new UsageError(`Invalid arguments for "${key}":\n  ${problems.join('\n  ')}\n${usage}`)
+}
+
+/**
+ * Stop a call that names none of the declared commands, instead of starting the bare program.
+ * Where positionals are declared beside the commands, a call without a command is one of its own.
+ */
+export function assertCommand(schema, parsed, key) {
+  const { node } = nodeFor(schema, parsed.$commands ?? [])
+  if (!node.commands?.length || node.positionals?.length) return
+  const at = [key, ...(parsed.$commands ?? [])].join(' ')
+  const typed = parsed.$rest?.[0]
+  const meant = typed === undefined ? null : closestMatch(String(typed), node.commands.map(c => c.name))
+  const width = Math.max(...node.commands.map(c => c.name.length))
+  throw new UsageError([
+    typed === undefined ? `"${at}" needs a command:` : `"${at}" has no command "${typed}".${meant ? ` Did you mean "${meant}"?` : ''} Commands:`,
+    ...node.commands.map(c => `  ${c.name.padEnd(width)}  ${c.description}`.trimEnd()),
+    `Run \`crunes run ${at} --help\` for usage.`,
+  ].join('\n'))
 }
 
 /** `to` tokens with {value} filled in. */
@@ -199,29 +219,34 @@ function flagToken(option, key) {
 }
 
 /**
- * The program arguments a parsed call becomes in mapped mode: the matched command path, then
- * every option in force in declaration order, then the positionals. Each argument becomes its
+ * The program arguments a parsed call becomes in mapped mode: the options of the rune, then each
+ * matched command with its own options, then the positionals. So an option goes where it is
+ * declared, as `docker compose -f <file> up -d` needs. Each argument becomes its
  * `to` tokens — with {value} filled in — or, without one, its own flag and value. A boolean is
  * passed only when true; an option the caller left unset and that has no default is omitted.
  */
 export function mapToArgv(schema, parsed) {
   const tokens = []
+  const addOptions = options => {
+    for (const o of options ?? []) {
+      const { key, type } = parseFlags(o.flags)
+      const value = parsed[key]
+      if (value === undefined || value === false) continue
+      if (type === 'boolean' && !o.type) {
+        if (value === true) tokens.push(...(o.to !== undefined ? expand(o.to) : [flagToken(o, key)]))
+        continue
+      }
+      for (const v of Array.isArray(value) ? value : [value]) {
+        tokens.push(...(o.to !== undefined ? expand(o.to, v) : [flagToken(o, key), String(v)]))
+      }
+    }
+  }
   let node = schema
+  addOptions(node.options)
   for (const name of parsed.$commands ?? []) {
     node = (node.commands ?? []).find(c => c.name === name) ?? node
     tokens.push(...expand(node.to ?? name))
-  }
-  for (const o of nodeFor(schema, parsed.$commands ?? []).options) {
-    const { key, type } = parseFlags(o.flags)
-    const value = parsed[key]
-    if (value === undefined || value === false) continue
-    if (type === 'boolean' && !o.type) {
-      if (value === true) tokens.push(...(o.to !== undefined ? expand(o.to) : [flagToken(o, key)]))
-      continue
-    }
-    for (const v of Array.isArray(value) ? value : [value]) {
-      tokens.push(...(o.to !== undefined ? expand(o.to, v) : [flagToken(o, key), String(v)]))
-    }
+    addOptions(node.options)
   }
   for (const p of node.positionals ?? []) {
     const [, name] = p.spec.match(POSITIONAL_SPEC)

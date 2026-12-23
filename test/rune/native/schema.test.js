@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { isInlineSchema, normaliseJsonSchema, loadJsonSchema, validateParsed, mapToArgv, undeclaredArgs } from '../../../src/rune/native/schema.js'
+import { isInlineSchema, normaliseJsonSchema, loadJsonSchema, validateParsed, mapToArgv, undeclaredArgs, assertCommand } from '../../../src/rune/native/schema.js'
 import { parseArgs } from '../../../src/rune/api/args-parser.js'
 
 describe('normaliseJsonSchema — the JSON args format', () => {
@@ -130,6 +130,23 @@ describe('mapToArgv — a schema rewritten into the program\'s own arguments', (
     const s = normaliseJsonSchema({ commands: [{ name: 'recent', to: ['log', '--oneline'], options: [{ flags: '--max <n>', to: '-n{value}' }] }, { name: 'show' }] })
     expect(mapToArgv(s, parseArgs(['recent', '--max', '3'], s))).toEqual(['log', '--oneline', '-n3'])
     expect(mapToArgv(s, parseArgs(['show'], s))).toEqual(['show'])
+  })
+
+  it('puts an option where it is declared: before the commands, or after its own', () => {
+    const s = normaliseJsonSchema({
+      options: [{ flags: '--file <f>', to: ['-f', '{value}'] }],
+      commands: [{ name: 'db', options: [{ flags: '--ns <n>' }], commands: [{ name: 'dump', options: [{ flags: '--gzip' }], positionals: [{ spec: '<to>' }] }] }],
+    })
+    expect(mapToArgv(s, parseArgs(['db', 'dump', 'out', '--gzip', '--ns', 'x', '--file', 'a.yml'], s)))
+      .toEqual(['-f', 'a.yml', 'db', '--ns', 'x', 'dump', '--gzip', 'out'])
+  })
+
+  it('needs a command where commands are declared, unless positionals stand beside them', () => {
+    const commands = [{ name: 'up' }]
+    const call = (schema, argv) => { const s = normaliseJsonSchema(schema); return () => assertCommand(s, parseArgs(argv, s), 'lab') }
+    expect(call({ commands }, [])).toThrow('"lab" needs a command')
+    expect(call({ commands }, ['up'])).not.toThrow()
+    expect(call({ commands, positionals: [{ spec: '[service]' }] }, [])).not.toThrow()
   })
 
   it('refuses a `to` that is not a string or strings', () => {

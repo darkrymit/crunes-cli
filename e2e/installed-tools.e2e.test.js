@@ -44,3 +44,49 @@ describe('a rune that starts an installed tool', () => {
     expect([result.stdout.trim(), result.code], result.report).toEqual(['hello', 0])
   })
 })
+
+describe('a rune with mapped commands', () => {
+  const start = () => {
+    project = makeProject({
+      'show.js': 'console.log(process.argv.slice(2).join(" "))',
+      '.crunes/config.json': { runes: { lab: {
+        run: { command: './show.js', argv: ['compose'], pass: 'mapped' },
+        args: {
+          options: [{ flags: '--env <name>', choices: ['dev', 'prod'], to: ['-f', '{value}.yml'] }],
+          commands: [
+            { name: 'up', description: 'Start it', to: ['up', '-d'], options: [{ flags: '--build' }] },
+            { name: 'db', commands: [{ name: 'dump', description: 'Save it' }] },
+          ],
+        },
+      } } },
+    })
+  }
+
+  it('puts each option where it is declared', () => {
+    start()
+    expect(run('lab', 'up', '--build', '--env', 'prod').stdout.trim()).toBe('compose -f prod.yml up -d --build')
+  })
+
+  it.each([
+    [['lab'], '"lab" needs a command:\n  up  Start it\n  db\n'],
+    [['lab', 'db'], '"lab db" needs a command:\n  dump  Save it\n'],
+    [['lab', 'upp'], '"lab" has no command "upp". Did you mean "up"? Commands:\n'],
+    [['lab', 'up', '--env', 'x'], '--env <name> must be one of "dev", "prod"'],
+    [['lab', 'up', '--nope'], 'unknown option --nope'],
+  ])('%j ends with status 2 and starts nothing', (args, message) => {
+    start()
+    const result = run(...args)
+    expect(result.code, result.report).toBe(2)
+    expect(result.stderr).toContain(message)
+    expect(result.stdout).toBe('')
+    const [error] = run('--format', 'jsonl', ...args).stdout.trim().split('\n').map(JSON.parse)
+    expect(error).toMatchObject({ type: 'error', code: 'USAGE_ERROR' })
+  })
+
+  it('still answers --help', () => {
+    start()
+    const result = run('lab', '--help')
+    expect(result.code, result.report).toBe(0)
+    expect(result.stdout).toContain('up')
+  })
+})

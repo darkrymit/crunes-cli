@@ -22,7 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A script's exit status** is crunes's own with `--format jsonl` and for a rune that calls it, as in text; it was 1
 - **`job list` only shows**: It used to delete the finished jobs it found. It lists the running ones, says how many have finished, and `--all` covers every folder
 - **`plugin list`** says which config enables a plugin: `[enabled: global]` instead of `[enabled]`
-- **Exit status 2 for wrong usage**: Unknown flags and commands suggest the closest name.
+- **BREAKING — mapped options go where they are declared**: With `run.pass: "mapped"`, an option of the rune itself comes before the command, as `docker compose -f <file> up` needs; one of a command comes after it
+- **BREAKING — a mapped rune with commands needs one**: `crunes run lab` shows the commands instead of starting the bare program, and a misspelled one gets a suggestion
+- **Exit status 2 for wrong usage**: Unknown flags and commands suggest the closest name. Wrong arguments for a script rune end with it too; it was 1
 - **Global flags** such as `--cwd` and `-p` may stand anywhere before the rune key
 - **`rune.exec` runs sandboxed runes inside the same crunes**, several times faster; scripts, `repl` and `stdin` still start another one
 - **Runes may call themselves**: A call fails once 16 runes wait for each other, unless `CRUNES_MAX_CALL_DEPTH` says otherwise. Jobs start a new chain, so a daemon may restart itself

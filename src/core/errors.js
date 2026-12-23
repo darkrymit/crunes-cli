@@ -24,6 +24,17 @@ export class RuneStoppedError extends Error {
   }
 }
 
+/** Exit status for a call that is wrong before anything has run. */
+export const USAGE_STATUS = 2
+
+/** A rune called with arguments it does not take. */
+export class UsageError extends Error {
+  constructor(message) {
+    super(message)
+    this.name = 'UsageError'
+  }
+}
+
 /** `-s` asked for sections by names that none of the rune's sections has. */
 export class NoSectionError extends Error {
   constructor(wanted, names) {

@@ -7,14 +7,14 @@ import { renderSection } from '../../shared/render.js'
 import { childEnv, withCall } from '../call-chain.js'
 import { checkedSection, statusOf } from '../../shared/section.js'
 import { recordUse } from '../../history/index.js'
-import { NoSectionError } from '../../core/errors.js'
+import { NoSectionError, UsageError } from '../../core/errors.js'
 import { LAYER } from '../../core/config.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { getLocalBase } from '../../store/index.js'
 import { isPathCommand, runtimeOf, resolveInterpreter, assertNotMissedRename } from './runtime.js'
 import { spawnNative } from './spawn.js'
 import { startOf } from './program.js'
-import { isInlineSchema, normaliseJsonSchema, loadJsonSchema, validateParsed, mapToArgv, undeclaredArgs } from './schema.js'
+import { isInlineSchema, normaliseJsonSchema, loadJsonSchema, validateParsed, mapToArgv, undeclaredArgs, assertCommand } from './schema.js'
 
 /** A block written as a string is shorthand for { command }. */
 export function normaliseBlock(block) {
@@ -160,13 +160,14 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
       process.stdout.write(text + '\n')
       return { directExitCode: 0 }
     }
+    if (desc.pass === 'mapped') assertCommand(schema, parsed, key)
     validateParsed(schema, parsed, key)
     // Mapped: the schema is the rune's whole surface. Nothing it does not declare reaches the
     // program, and what it does declare is rewritten into the program's own arguments.
     if (desc.pass === 'mapped') {
       const undeclared = undeclaredArgs(schema, parsed, args)
       if (undeclared.length) {
-        throw new Error(`Invalid arguments for "${key}":\n  ${undeclared.join('\n  ')}\nRun \`crunes run ${key} --help\` for usage.`)
+        throw new UsageError(`Invalid arguments for "${key}":\n  ${undeclared.join('\n  ')}\nRun \`crunes run ${key} --help\` for usage.`)
       }
       callArgs = [...fixedArgs, ...mapToArgv(schema, parsed)]
     }

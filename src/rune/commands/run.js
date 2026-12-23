@@ -1,5 +1,5 @@
 import { loadConfig, CONFIG_HINT } from '../../core/config.js'
-import { CallDepthError, NoSectionError, PERMISSION_STATUS, RuneTimeoutError, ScriptExitError, TIMEOUT_STATUS } from '../../core/errors.js'
+import { CallDepthError, NoSectionError, PERMISSION_STATUS, RuneTimeoutError, ScriptExitError, TIMEOUT_STATUS, UsageError, USAGE_STATUS } from '../../core/errors.js'
 import { runRune, describeConfigLayers, grantKey } from '../resolver.js'
 import { denialFields, permissionHint } from './denial-hint.js'
 import { errorText } from './error-text.js'
@@ -276,6 +276,12 @@ export async function handler({
       emitError(io, format, { code: 'TIMEOUT', message: err.message, timing: timing() })
       printTime()
       return io.exitAfterRune(TIMEOUT_STATUS)
+    }
+    if (err instanceof UsageError) {
+      failed('USAGE_ERROR', err)
+      emitError(io, format, { code: 'USAGE_ERROR', message: err.message, timing: timing() })
+      printTime()
+      return io.exitAfterRune(USAGE_STATUS)
     }
     const msg = errorText(err, projectRoot)
     const denied = { key: await grantKey(config, key), lifecycle: 'run', configLayers: describeConfigLayers(configRoot ?? projectRoot) }
