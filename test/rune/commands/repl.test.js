@@ -207,7 +207,7 @@ describe('onEvent stderr routing', () => {
   })
 })
 
-describe('parseReplArgs — bracket syntax', () => {
+describe('parseReplArgs', () => {
   it('parses bare key', () => {
     expect(parseReplArgs(['myrepl'])).toMatchObject({ key: 'myrepl', sections: null, runeArgs: [] })
   })

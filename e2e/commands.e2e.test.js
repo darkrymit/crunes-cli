@@ -87,6 +87,30 @@ describe('bench', () => {
   })
 })
 
+describe('-v', () => {
+  it('is --verbose before the rune, and the rune\'s own after it', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { echo: runeEntry('echo') } },
+      [runePath('echo')]: 'export async function run(args) { return JSON.stringify(args.$raw ?? args) }',
+    })
+    const before = project.run(['run', '-v', 'echo'])
+    expect(before.code, before.report).toBe(0)
+    expect(before.stderr).toContain('[crunes:debug]')
+    const after = project.run(['run', 'echo', '-v'])
+    expect(after.stdout, after.report).toContain('v')
+    expect(after.stdout).not.toContain('verbose')
+  })
+})
+
+describe('repl', () => {
+  it('refuses the json format', () => {
+    project = greeter()
+    const result = project.run(['repl', '--format', 'json', 'greet'])
+    expect(result.code, result.report).toBe(2)
+    expect(result.stderr).toContain('--format jsonl')
+  })
+})
+
 describe('config allow', () => {
   it('adds a very wide or misspelled permission, and warns about it', () => {
     project = greeter()

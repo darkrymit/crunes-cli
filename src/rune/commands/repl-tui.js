@@ -65,7 +65,7 @@ export async function runTuiRepl({
   configRoot,
   isVerbose,
   buildHelpText,
-  setSectionWriter,
+  setScreen,
 }) {
   const historyFile = getHistoryFilePath(key)
   let history = []
@@ -140,12 +140,12 @@ export async function runTuiRepl({
     tui.requestRender()
   }
 
-  setSectionWriter(appendSection)
-
   function appendNotice(text, style = dim) {
     log.addChild(new Text(perLine(style)(text), 1, 0))
     tui.requestRender()
   }
+
+  setScreen({ section: appendSection, log: message => appendNotice(message, s => s) })
 
   let busy = null
   let search = null
@@ -182,6 +182,16 @@ export async function runTuiRepl({
     doneResolve()
   }
 
+  /** End the session the way /exit does: the rune is told the input has ended, then cleaned up. */
+  let leaving = false
+  async function leave() {
+    if (leaving) return
+    leaving = true
+    busy?.abort()
+    await session.step({ type: 'eof', text: '' }).catch(() => {})
+    await finish()
+  }
+
   tui.addInputListener((data) => {
     if (search) {
       if (matchesKey(data, 'enter')) { endSearch(true); return { consume: true } }
@@ -199,13 +209,13 @@ export async function runTuiRepl({
       return { consume: true }
     }
     if (matchesKey(data, 'ctrl+d') && !editor.getText()) {
-      finish()
+      leave()
       return { consume: true }
     }
     if (matchesKey(data, 'ctrl+c')) {
       if (busy) { busy.abort(); return { consume: true } }
       if (editor.getText()) { editor.setText(''); return { consume: true } }
-      finish()
+      leave()
       return { consume: true }
     }
     return undefined
@@ -225,8 +235,7 @@ export async function runTuiRepl({
     const slash = parseSlashCommand(text)
     if (slash) {
       if (slash.name === 'exit') {
-        await session.step({ type: 'eof', text: '' }).catch(() => {})
-        await finish()
+        await leave()
         return
       }
       if (slash.name === 'clear') {
