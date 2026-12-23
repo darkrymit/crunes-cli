@@ -13,7 +13,7 @@ One page per top-level directory under src/: its responsibility, the boundary it
 * [plugin](/modules/plugin.md) - Plugin lifecycle against two storage layers — a machine-wide registry recording what is installed and consented to, and a per-project map recording what is enabled here.
 * [project](/modules/project.md) - A stable per-project identity that survives renames and moves, plus a global reverse index from identity to directory so cross-project operations need no filesystem scan.
 * [rune](/modules/rune.md) - Key resolution, isolate execution, the utils API and permission enforcement — everything between a rune key on the command line and the sections it returns.
-* [shared](/modules/shared.md) - The three cross-cutting utilities with no domain knowledge — section rendering, the global output sink, and the two matchers whose difference is which values have path-segment boundaries.
+* [shared](/modules/shared.md) - The cross-cutting utilities with no domain knowledge — section rendering, the global output sink, and the two matchers whose difference is which values have path-segment boundaries.
 * [sqlite](/modules/sqlite.md) - Named SQLite databases registered in a central index, sharing the cache module's scope and key-hashing rules, with WAL sidecars that deletion must account for.
 * [store](/modules/store.md) - The single place every store path is computed, honouring CRUNES_STORE at call time and deciding through getLocalBase whether local state lands beside the project or inside the store.
 * [template](/modules/template.md) - Rune scaffolds resolved through a priority chain of project config, shortcut entries and plugins — where creating registers a template and applying turns one into a runnable rune.

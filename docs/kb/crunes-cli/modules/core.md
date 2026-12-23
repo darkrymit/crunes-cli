@@ -18,7 +18,7 @@ The minimum `rune/`, `plugin/`, `template/` and `docs/` all need in order not to
 2. `.crunes/config.json` — the project
 3. `.crunes/config.local.json` — gitignored, developer-local
 
-Each layer is validated as it is read, so a caller receives valid config or an exception, never something in between. The layering exists so a personal global config can supply runes and plugin enablement everywhere, a project can override or opt out of any of it, and a developer can do the same again on top — **none of which requires redeclaring the layer below.**
+Each layer is validated as it is read, so a caller receives valid config or an exception, never something in between. An unknown key at any level is one of those exceptions, with the closest known key suggested: ignored, a typo would look like a setting without effect. `crunes config` writes go through the same validation. The layering exists so a personal global config can supply runes and plugin enablement everywhere, a project can override or opt out of any of it, and a developer can do the same again on top — **none of which requires redeclaring the layer below.**
 
 A missing global layer is normal and silent. *Invalid JSON* in the global layer is a hard error naming the file, because silently dropping it would make every global rune vanish with no explanation. `CRUNES_NO_GLOBAL=1` skips the layer entirely, which is what CI should set.
 

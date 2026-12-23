@@ -34,7 +34,7 @@ Effective permissions are the merge of plugin declarations, project overrides an
 
 The expansion has one deliberate exception: a `./**` pattern does not emit its bare `**` sibling, because `./**` means *within the project* and `**` means *anywhere including absolute paths*, and collapsing the two would silently widen every repo-scoped grant.
 
-**Project `allow` replaces; `deny` always unions.** Replacement is what lets a project restrict a plugin rather than only extend it. Union on deny preserves a most-restrictive invariant no layer can weaken.
+**A plain `allow` or `deny` replaces the list beneath it; `allow+` and `deny+` extend it.** Replacement is what lets a project restrict a plugin rather than only extend it. A list a layer does not mention is inherited, so setting `allow` alone leaves every inherited `deny` in force.
 
 **Plugin runes get `fs.read:@plugin/**` automatically** and nothing else. A plugin rune reading a project path without declaring it does not error usefully — the read simply returns nothing, which is the subtlest failure in this module.
 
@@ -44,15 +44,15 @@ A called rune always has its own isolate and its own permission context. `rune.e
 
 Without `repl: true` the child is `crunes run <key>` and needs `rune.run:<key>`; with it the child is `crunes repl <key>` and needs `rune.repl:<key>`. The two are distinct grants because a session is a materially larger thing to hand out than a single call.
 
-Because children are separate processes, **they do not share the parent's call stack**, so circular detection does not span them. Within one process the chain is tracked and a repeated key throws `CircularRuneError` formatted as `release → m → release`.
+Because children are separate processes, **they do not share the parent's call stack**, and a sandboxed rune called with `rune.exec`, which runs in the same process, is not checked against it either. Nothing stops runes that call each other in a circle except a `timeout`.
 
 ## Native handlers
 
-A `run` block whose command is not a `*.rune.js` module never touches the isolate: `rune/native/` resolves the runtime from the file name, finds the interpreter, and spawns it. Run alone it is given the caller's streams and its exit code becomes crunes's; framed, its standard output is captured. Three things in that path are not obvious from the code:
+A `run` block whose command is not a `*.rune.js` module never touches the isolate: `rune/native/` resolves the runtime from the file name, finds the interpreter, and spawns it. In text format it is given the caller's streams and its exit code becomes crunes's; in the JSON formats its standard output is captured. Three things in that path are not obvious from the code:
 
 **A timed-out script is stopped with its children, parent first.** A script's children hold its output pipe open, so stopping the script alone leaves crunes waiting on them. The children are listed before the script is signalled — once it ends they are no longer listed under it — and the script goes first so it cannot run its next line after a child it was waiting on dies.
 
-**A sections script's log lines go through `onEvent` when framed.** Writing them to standard error directly works run alone and silently drops them from JSONL, where every line a rune produces must be an event.
+**A sections script's log lines go through `onEvent` in the JSON formats.** Writing them to standard error directly works in text format and silently drops them from JSONL, where every line a rune produces must be an event.
 
 **Mapped arguments are checked against the raw tokens, not the parsed object.** The parser accepts any `--flag` it is given, so whether a call stayed on the schema's surface can only be read from what was typed. A short-flag cluster is read up to the first flag that takes a value.
 

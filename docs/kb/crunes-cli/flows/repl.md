@@ -59,7 +59,9 @@ An explicit promise chain enqueues each event so they run strictly in sequence. 
 
 Ctrl+C or `repl.timeout` ends the wait for an input, not the code working on it: the isolate is shared by the whole session, so it cannot be stopped for one input. The session goes on, and the rune is told through the input's abort signal. When the session closes with such an input still unfinished, the rune's cleanup gets a second and the process then exits, instead of waiting for whatever the input was stuck on.
 
-## Multiline and completion
+## Multiline, history and completion
+
+**History is kept per rune** in the store, so it survives the session. Up browses it and Ctrl+R searches it.
 
 **Multiline is TTY-only.** Enter sends; Shift+Enter, Alt+Enter or Ctrl+J inserts a newline, and the whole text arrives as one `line` event.
 
@@ -78,5 +80,7 @@ The reason is proportion rather than symmetry: a session holds an isolate open a
 ## Driving a session programmatically
 
 In JSONL mode stdin is newline-delimited input events and stdout is event objects — the wire protocol for a non-human client.
+
+**Every input ends with exactly one `done` or `error` event**, which carries the `id` the input had, so a caller never infers the end of a turn from silence. An `interrupt` line gives up on the running input instead of queueing behind it. After a fatal isolate error the session ends with `session-end`, and a session that fails while it starts prints an `error` event before it exits.
 
 A caller need not format those lines by hand. `RuneSession.writeCommand(nameOrText, args?)` and `rune.job.writeCommand(id, ...)` send a command as a structured value, and the REPL input stream accepts both plain text and structured command events. For a REPL running as a [job](/modules/job.md), input is appended to a tailed `stdin.log`, which is what lets the session survive a parent restart.
