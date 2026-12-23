@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { resolveShell, defaultDeps } from '../api/shell-resolve.js'
 import { isPathCommand } from '../../shared/command.js'
+import { findProgram } from './program.js'
 
 export { isPathCommand }
 
@@ -37,17 +38,6 @@ export class InterpreterNotFoundError extends Error {
 /** Path functions for the platform being resolved for, which tests inject. */
 const pathFor = deps => deps.platform === 'win32' ? path.win32 : path.posix
 
-export function onPath(name, deps = defaultDeps()) {
-  const names = deps.platform === 'win32' ? [`${name}.exe`, name] : [name]
-  for (const dir of deps.pathDirs) {
-    for (const n of names) {
-      const candidate = pathFor(deps).join(dir, n)
-      if (deps.exists(candidate)) return candidate
-    }
-  }
-  return null
-}
-
 /** First Python that exists: CRUNES_PYTHON, the active virtualenv, a project .venv/ or venv/, then PATH. */
 export function findPython(projectDir, deps = defaultDeps()) {
   const win = deps.platform === 'win32'
@@ -64,9 +54,9 @@ export function findPython(projectDir, deps = defaultDeps()) {
     attempt('VIRTUAL_ENV', deps.env.VIRTUAL_ENV && venvPython(deps.env.VIRTUAL_ENV)) ??
     attempt('.venv', venvPython(p.join(projectDir, '.venv'))) ??
     attempt('venv', venvPython(p.join(projectDir, 'venv'))) ??
-    attempt('python3', onPath('python3', deps), [], '(not on PATH)') ??
-    attempt('python', onPath('python', deps), [], '(not on PATH)') ??
-    (win ? attempt('py -3', onPath('py', deps), ['-3'], '(not on PATH)') : null)
+    attempt('python3', findProgram('python3', {}, deps), [], '(not on PATH)') ??
+    attempt('python', findProgram('python', {}, deps), [], '(not on PATH)') ??
+    (win ? attempt('py -3', findProgram('py', {}, deps), ['-3'], '(not on PATH)') : null)
 
   if (found) return found
   throw new InterpreterNotFoundError('Python', tried, 'Install Python, or set CRUNES_PYTHON to the interpreter to use.')
@@ -92,7 +82,7 @@ export function resolveInterpreter(runtime, projectDir) {
       if (process.platform !== 'win32') {
         throw new Error('Windows batch scripts (.cmd/.bat) can only run on Windows.')
       }
-      return { command: process.env.COMSPEC || 'cmd.exe', args: ['/d', '/s', '/c'] }
+      return null // started by startOf, which protects the arguments
     default:
       return null
   }

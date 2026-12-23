@@ -2,12 +2,13 @@ import { spawnSync } from 'node:child_process'
 import { loadConfig, coercePlugins, enabledPluginKeys } from '../../core/config.js'
 import { getConfigPath, readRawConfig } from '../../core/config-writer.js'
 import { output } from '../../shared/output.js'
-import { describeRunBlock } from '../../rune/native/run-block.js'
+import { describeRunBlock, toolsOf } from '../../rune/native/run-block.js'
 import { assertSyntax } from '../../rune/isolation/syntax.js'
 import { existsSync } from 'node:fs'
 import { loadJsonSchema } from '../../rune/native/schema.js'
 import { relative } from 'node:path'
-import { resolveInterpreter, assertNotMissedRename, onPath } from '../../rune/native/runtime.js'
+import { resolveInterpreter, assertNotMissedRename } from '../../rune/native/runtime.js'
+import { findProgram } from '../../rune/native/program.js'
 import { loadRegistry } from '../../plugin/registry.js'
 import { loadPluginJson } from '../../plugin/manifest.js'
 import { isNativeRune, trustDigest, trustState } from '../../plugin/native.js'
@@ -69,6 +70,7 @@ export function checkRunBlockRunes(config, projectRoot) {
     const run = typeof entry.run === 'string' ? { command: entry.run } : entry.run
     if (!run?.command) continue
     const desc = describeRunBlock(entry, projectRoot)
+    let program = null
     try {
       if (entry.repl != null) assertReadable(describeRunBlock({ run: entry.repl }, projectRoot), projectRoot)
       if (desc.runtime === 'isolate') {
@@ -77,7 +79,9 @@ export function checkRunBlockRunes(config, projectRoot) {
         continue
       }
       if (desc.runtime === 'program') {
-        if (!onPath(desc.command)) throw new Error(`"${desc.command}" is not on PATH`)
+        const projectDir = toolsOf(entry, projectRoot)
+        program = desc.command === 'crunes' ? 'this crunes' : findProgram(desc.command, { projectDir })
+        if (!program) throw new Error(`"${desc.command}" is not on PATH${projectDir ? ' or among the tools installed in this project' : ''}`)
       } else {
         assertExists(desc.command, projectRoot)
       }
@@ -86,7 +90,7 @@ export function checkRunBlockRunes(config, projectRoot) {
         loadJsonSchema(desc.argsModule, relative(projectRoot, desc.argsModule).replace(/\\/g, '/'))
       }
       const found = resolveInterpreter(desc.runtime, projectRoot)
-      const how = found ? `${desc.runtime}: ${[found.command, ...found.args].join(' ')}` : desc.runtime === 'program' ? `program: ${onPath(desc.command)}` : `${desc.runtime}: run directly`
+      const how = found ? `${desc.runtime}: ${[found.command, ...found.args].join(' ')}` : desc.runtime === 'program' ? `program: ${program}` : `${desc.runtime}: run directly`
       results.push({ ok: true, message: `${key} → ${how} (native)` })
     } catch (err) {
       results.push({ ok: false, message: `${key}: ${err.message}` })

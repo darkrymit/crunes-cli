@@ -48,12 +48,12 @@ function notFound(key, command, err) {
  * With timeoutMs, a script still running when it expires is sent SIGTERM, then SIGKILL after a
  * grace period; it ends with status 124 when run directly, and fails the rune when captured.
  */
-export function spawnNative({ key, file, argv, env, cwd, direct, stdin = 'inherit', onLine = null, timeoutMs = null }) {
-  const [command, ...args] = argv
+export function spawnNative({ key, file, start, env, cwd, direct, stdin = 'inherit', onLine = null, timeoutMs = null }) {
   return new Promise((resolve, reject) => {
     let child
     try {
-      child = spawn(command, args, {
+      child = spawn(start.command, start.args, {
+        ...start.options,
         cwd,
         env,
         stdio: direct

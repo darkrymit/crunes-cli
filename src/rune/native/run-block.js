@@ -8,10 +8,12 @@ import { childEnv, withCall } from '../call-chain.js'
 import { checkedSection, statusOf } from '../../shared/section.js'
 import { recordUse } from '../../history/index.js'
 import { NoSectionError } from '../../core/errors.js'
+import { LAYER } from '../../core/config.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { getLocalBase } from '../../store/index.js'
 import { isPathCommand, runtimeOf, resolveInterpreter, assertNotMissedRename } from './runtime.js'
 import { spawnNative } from './spawn.js'
+import { startOf } from './program.js'
 import { isInlineSchema, normaliseJsonSchema, loadJsonSchema, validateParsed, mapToArgv, undeclaredArgs } from './schema.js'
 
 /** A block written as a string is shorthand for { command }. */
@@ -30,6 +32,12 @@ export function resolveCommand(command, configDir) {
 function blockGrants(block, vars, lifecycle = 'run') {
   return computeEffectivePermissions({ [lifecycle]: block?.permissions ?? {} }, undefined, lifecycle, vars)
 }
+
+/**
+ * The project whose own tools a rune may use. A rune of the global config runs in any folder, and
+ * a downloaded one must not slip it a program named git.
+ */
+export const toolsOf = (entry, projectDir) => (['project', 'local'].includes(entry[LAYER]) ? projectDir : null)
 
 /** Everything a caller needs to know about how a run-block rune executes. */
 export function describeRunBlock(entry, configDir) {
@@ -165,9 +173,9 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
   }
 
   const interpreter = resolveInterpreter(desc.runtime, dir)
-  const argv = interpreter
-    ? [interpreter.command, ...interpreter.args, desc.command, ...callArgs]
-    : [desc.command, ...callArgs]
+  const start = interpreter
+    ? { command: interpreter.command, args: [...interpreter.args, desc.command, ...callArgs], options: {} }
+    : startOf(desc.command, callArgs, { projectDir: toolsOf(entry, dir) })
 
   const env = {
     ...childEnv(callChain ?? withCall(key)),
@@ -182,7 +190,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
   if (!parsed && !('CRUNES_ARGS' in (extraEnv ?? {}))) delete env.CRUNES_ARGS
 
   const shown = isPathCommand(desc.command) ? relative(dir, desc.command) || desc.command : desc.command
-  const spawnOpts = { key, file: shown, argv, env, cwd: dir, direct, stdin: opts.stdin ?? 'inherit', timeoutMs: desc.timeout != null ? desc.timeout * 1000 : null }
+  const spawnOpts = { key, file: shown, start, env, cwd: dir, direct, stdin: opts.stdin ?? 'inherit', timeoutMs: desc.timeout != null ? desc.timeout * 1000 : null }
 
   if (!structured) {
     const result = await spawnNative(spawnOpts)

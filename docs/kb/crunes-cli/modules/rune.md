@@ -56,13 +56,17 @@ Without `repl: true` the child is `crunes run <key>` and needs `rune.run:<key>`;
 
 ## Native handlers
 
-A `run` block whose command is not a `*.rune.js` module never touches the isolate: `rune/native/` resolves the runtime from the file name, finds the interpreter, and spawns it. In text format it is given the caller's streams and its exit code becomes crunes's; in the JSON formats its standard output is captured. Three things in that path are not obvious from the code:
+A `run` block whose command is not a `*.rune.js` module never touches the isolate: `rune/native/` resolves the runtime from the file name, finds the interpreter, and spawns it. In text format it is given the caller's streams and its exit code becomes crunes's; in the JSON formats its standard output is captured. Five things in that path are not obvious from the code:
 
 **A timed-out script is stopped with its children, parent first.** A script's children hold its output pipe open, so stopping the script alone leaves crunes waiting on them. The children are listed before the script is signalled — once it ends they are no longer listed under it — and the script goes first so it cannot run its next line after a child it was waiting on dies.
 
 **A sections script's log lines go through `onEvent` in the JSON formats.** Writing them to standard error directly works in text format and silently drops them from JSONL, where every line a rune produces must be an event.
 
 **Mapped arguments are checked against the raw tokens, not the parsed object.** The parser accepts any `--flag` it is given, so whether a call stayed on the schema's surface can only be read from what was typed. A short-flag cluster is read up to the first flag that takes a value.
+
+**Only runes of a project find its own tools.** `node_modules/.bin` and a virtual environment come before `PATH` for a rune of the project or local layer. A rune of the global config runs in any folder, and one that asks for `git` must not get a `git` that a downloaded project brought along. Plugin runes use `PATH` alone for the same reason.
+
+**Batch files get quotes doubled, not escaped.** `cmd.exe` does not know `\"`: it takes the argument to end there and runs what follows a `&` or `|`. It also reads the arguments a second time where the batch file passes on `%*`. With `""` the text stays inside quotes at each reading. This is how Rust's standard library does it. A line break cannot be passed at all and is refused.
 
 ## Decisions folded here
 

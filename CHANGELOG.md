@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A script's exit status** is crunes's own with `--format jsonl` and for a rune that calls it, as in text; it was 1
 - **`job list` only shows**: It used to delete the finished jobs it found. It lists the running ones, says how many have finished, and `--all` covers every folder
 - **`plugin list`** says which config enables a plugin: `[enabled: global]` instead of `[enabled]`
-- **Exit status 2 for wrong usage**: Unknown flags and commands suggest the closest name
+- **Exit status 2 for wrong usage**: Unknown flags and commands suggest the closest name.
 - **Global flags** such as `--cwd` and `-p` may stand anywhere before the rune key
 - **`rune.exec` runs sandboxed runes inside the same crunes**, several times faster; scripts, `repl` and `stdin` still start another one
 - **Runes may call themselves**: A call fails once 16 runes wait for each other, unless `CRUNES_MAX_CALL_DEPTH` says otherwise. Jobs start a new chain, so a daemon may restart itself
@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`doctor`** fails a sandboxed rune whose file is missing or has a syntax error
 - **`list` and `template list`** print plain tab-separated lines into a pipe, and no colour with `NO_COLOR`
 - **A returned section** is printed also when an emitted one had the same name but other content
+- **Installed tools start on Windows**: A `run.command` such as `npm` or `eslint` is found when it is a `.cmd` file, and `./mvnw` takes the `mvnw.cmd` beside it. Runes of a project use its `node_modules/.bin` and virtual environment first, on every system. `crunes` is the one that is running
+- Security: **Arguments for `.cmd` and `.bat` files** arrive as typed. Part of one such as `a|b` could run as a command
 - **A mistyped rune name** gets a suggestion, and the runes of plugins are listed too; `config allow` and `deny` say that there is no such rune
 - **`job kill`, and `job.kill` in a rune, could stop another program**: Process numbers are used again, so an ended job may share its number with a program of today. A process now counts as the job only when it started with it, also for `job.exists` and `job list`
 - **`cache clear`, `delete` and `unset`** find the caches of the project; they said there was no such cache

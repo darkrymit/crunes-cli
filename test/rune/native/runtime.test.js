@@ -99,11 +99,8 @@ describe('assertNotMissedRename — a plain .js handler importing @utils is refu
 })
 
 describe('resolveInterpreter — cmd runtime on Windows', () => {
-  it.runIf(process.platform === 'win32')('returns cmd.exe with /d /s /c on Windows', () => {
-    expect(resolveInterpreter('cmd', '/proj')).toEqual({
-      command: process.env.COMSPEC || 'cmd.exe',
-      args: ['/d', '/s', '/c'],
-    })
+  it.runIf(process.platform === 'win32')('names no interpreter on Windows, where startOf protects the arguments', () => {
+    expect(resolveInterpreter('cmd', '/proj')).toBeNull()
   })
 
   it.skipIf(process.platform === 'win32')('refuses cmd runtime on non-Windows', () => {
