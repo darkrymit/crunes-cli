@@ -16,7 +16,7 @@ The REPL lifecycle is a family of six named exports. At minimum, export \`repl\`
 
 ## 1. repl(args) — Session Initializer
 
-Called once at session start. Open connections, validate config, set up module-level state. Returns the initial prompt string, or void for the default \`"> "\`.
+Called once at session start. Open connections, validate config, set up module-level state. Returns the initial prompt string, or void for none of its own. A terminal shows it above the input and before each line you sent; piped and JSONL sessions do not print it.
 
 \`\`\`js
 export async function repl(args) {
@@ -56,8 +56,8 @@ Called once per \`InputEvent\`. All session logic lives here.
 | type | text | When |
 |---|---|---|
 | \`'line'\` | raw input string | Normal user input |
-| \`'interrupt'\` | \`''\` | Ctrl+C on empty prompt |
-| \`'eof'\` | \`''\` | Ctrl+D or stdin closed |
+| \`'interrupt'\` | \`''\` | An \`interrupt\` line in JSONL mode while nothing is running |
+| \`'eof'\` | \`''\` | \`/exit\`, Ctrl+D or Ctrl+C on an empty prompt, or stdin closed |
 | \`'command'\` | — | Matched slash command (use \`input.args.$command\`) |
 
 \`\`\`js
@@ -128,11 +128,11 @@ These are always available regardless of \`commandsRepl\`:
 
 ## 8. Input History
 
-Arrow keys (↑/↓) navigate input history within the session. No persistence across sessions.
+↑ and ↓ browse the input history, and Ctrl+R searches it. It is kept for each rune across sessions.
 
-## 9. Multiline Input (Ctrl+Enter)
+## 9. Multiline Input (Shift+Enter)
 
-In TTY mode, press **Ctrl+Enter** to add a soft newline without dispatching the input. The prompt indents to match the current prompt width. Press **Enter** to flush the entire buffer as a single \`line\` event — \`input.text\` contains the full multi-line string.
+In a terminal, press **Shift+Enter**, **Alt+Enter** or **Ctrl+J** to add a line without sending the input. Press **Enter** to send everything as a single \`line\` event — \`input.text\` contains the full multi-line string.
 
 \`\`\`
 sqlite> SELECT *

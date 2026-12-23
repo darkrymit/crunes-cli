@@ -39,11 +39,11 @@ declare namespace lifecycle {
   /**
    * REPL session initializer. Called once at session start before the first prompt.
    * The right place to open connections and set up module-level state.
-   * Returns the initial prompt string, or void for the default "> ".
+   * Returns the initial prompt string, shown in a terminal, or void for none.
    * Requires a separate "repl" permission block in config.json — does not inherit from "run".
    *
    * @param args Parsed args from argsRepl() schema.
-   * @returns Initial prompt string, or void to use "> ".
+   * @returns Initial prompt string, or void for none.
    */
   function repl(args: ParsedArgs): Promise<string | void> | string | void
 
@@ -102,8 +102,8 @@ declare namespace lifecycle {
   /** Input event passed to inputRepl() each turn. */
   type InputEvent =
     | { type: 'line';      text: string }     // normal input line (raw, untrimmed)
-    | { type: 'interrupt'; text: '' }         // Ctrl+C on empty prompt
-    | { type: 'eof';       text: '' }         // Ctrl+D or stdin closed
+    | { type: 'interrupt'; text: '' }         // JSONL only: an interrupt while nothing runs
+    | { type: 'eof';       text: '' }         // /exit, Ctrl+D, Ctrl+C or stdin closed
     | { type: 'command';   args: ParsedArgs } // matched slash command
 
   /** Controls the REPL session from inside inputRepl(). */

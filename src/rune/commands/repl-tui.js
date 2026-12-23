@@ -77,7 +77,10 @@ export async function runTuiRepl({
 
   const tui = new TuiMainScreen(new ProcessTerminal())
   const log = new Container()
-  const status = new Text(HINT)
+  // The input box has no room for a prompt of the rune's own, so it stands in the line above it.
+  let prompt = session.initialPrompt?.trimEnd()
+  const statusLine = () => prompt ? `${bold(cyan(prompt))}  ${HINT}` : HINT
+  const status = new Text(statusLine())
   const editor = new Editor(tui, {
     borderColor: cyan,
     selectList: { selectedPrefix: cyan, selectedText: bold, description: dim, scrollInfo: dim, noMatch: dim },
@@ -169,7 +172,7 @@ export async function runTuiRepl({
   function endSearch(accept) {
     if (accept && search.match) editor.setText(search.match)
     search = null
-    status.setText(HINT)
+    status.setText(statusLine())
     tui.requestRender()
   }
 
@@ -233,7 +236,8 @@ export async function runTuiRepl({
       fs.writeFileSync(historyFile, history.slice(-1000).join('\n\u0000\n'), 'utf8')
     } catch { /* ignore history write errors */ }
 
-    log.addChild(new Text(perLine(dim)('› ' + text.replace(/\n/g, '\n  ')), 1, 0))
+    const lead = `${prompt || '›'} `
+    log.addChild(new Text(perLine(dim)(lead + text.replace(/\n/g, '\n' + ' '.repeat(lead.length))), 1, 0))
 
     const slash = parseSlashCommand(text)
     if (slash) {
@@ -282,6 +286,9 @@ export async function runTuiRepl({
       const sig = parseReplReturn(result)
       if (sig.type === 'done') {
         await finish(sig.message)
+      } else if (sig.prompt !== null) {
+        prompt = sig.prompt.trimEnd()
+        if (!search) status.setText(statusLine())
       }
     } catch (err) {
       if (err?.name === 'AbortError') {
