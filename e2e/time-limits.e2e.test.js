@@ -78,6 +78,28 @@ export async function run() { await shell.exec('node late.mjs') }`, { allow: ['s
   })
 })
 
+describe('a rune that fails while it still waits for something', () => {
+  it('ends at once, when it throws and when its time is up', async () => {
+    const server = createServer(() => {}).listen(0, '127.0.0.1')
+    await new Promise(resolve => server.once('listening', resolve))
+    const pending = `fetch('http://127.0.0.1:${server.address().port}/').catch(() => {})`
+    const allow = ['http.fetch:GET::**']
+
+    slowRune(`export async function run() { ${pending}; await new Promise(r => setTimeout(r, 100)); throw new Error('no luck') }`, { allow, timeout: 20 })
+    let started = Date.now()
+    const thrown = project.run(['run', 'slow'])
+    expect(thrown.code, thrown.report).toBe(1)
+    expect(Date.now() - started).toBeLessThan(1_800)
+    project.cleanup()
+
+    slowRune(`export async function run() { ${pending}; await new Promise(() => {}) }`, { allow })
+    started = Date.now()
+    expect(project.run(['run', 'slow']).code).toBe(124)
+    expect(Date.now() - started).toBeLessThan(2_600)
+    server.close()
+  })
+})
+
 describe('a rune that runs out of memory', () => {
   it('fails and says so, also when it takes a while', () => {
     project = makeProject({

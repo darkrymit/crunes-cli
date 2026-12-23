@@ -4,7 +4,7 @@ import { runRune, describeConfigLayers } from '../resolver.js'
 import { denialFields, permissionHint } from './denial-hint.js'
 import { renderSection } from '../../shared/render.js'
 import { output, isVerbose, isPlain } from '../../shared/output.js'
-import { exitWhenIdle } from '../../shared/exit.js'
+import { exitAfterRune } from '../../shared/exit.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { closestMatch } from '../../cli/argv.js'
 
@@ -17,7 +17,7 @@ const PROCESS_IO = {
   err: text => process.stderr.write(text),
   report: (level, message) => output[level](message),
   exit: code => process.exit(code),
-  exitWhenIdle,
+  exitAfterRune,
   exitLater: code => { process.exitCode = code },
 }
 
@@ -109,7 +109,7 @@ export async function runCaptured({ key, runeArgs, projectRoot, signal, callChai
     err: text => { stderr += text },
     report: (level, message) => { stderr += `${level === 'error' ? '✗' : '⚠'} ${message}\n` },
     exit: code => { throw new CapturedExit(code) },
-    exitWhenIdle: code => { throw new CapturedExit(code) },
+    exitAfterRune: code => { throw new CapturedExit(code) },
     exitLater: code => { exitCode = code },
   }
   try {
@@ -215,7 +215,7 @@ export async function handler({
   } catch (err) {
     if (err instanceof RuneTimeoutError) {
       emitError(io, format, { code: 'TIMEOUT', message: err.message })
-      return io.exitWhenIdle(TIMEOUT_STATUS)
+      return io.exitAfterRune(TIMEOUT_STATUS)
     }
     const msg = isVerbose ? (err.stack || err.message) : err.message
     const denied = { key, lifecycle: 'run', configLayers: describeConfigLayers(configRoot ?? projectRoot) }
@@ -226,7 +226,7 @@ export async function handler({
       ...denialFields(err.message, denied),
       ...(err instanceof CallDepthError && { code: 'CALL_DEPTH' }),
     })
-    return io.exitWhenIdle(1)
+    return io.exitAfterRune(1)
   }
 
   if (sections?.directExitCode !== undefined) return io.exit(sections.directExitCode)

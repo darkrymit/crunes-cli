@@ -2002,6 +2002,14 @@ function __resolveSchemaNode(schema, commands) {
   return { node, options }
 }
 
+/** Every key yargs-parser sets for an option: as declared, in camel case, and with hyphens. */
+function __parsedSpellings(name) {
+  const mixedCase = name !== name.toLowerCase() && name !== name.toUpperCase()
+  const camel = (mixedCase ? name : name.toLowerCase()).replace(/-+(.)?/g, (_, c) => (c ?? '').toUpperCase())
+  const hyphens = name.replace(/(?!^)[A-Z]/g, '-$&').toLowerCase()
+  return [name, camel, hyphens]
+}
+
 function __allowedArgKeys(node, options) {
   const allowed = new Set(['_', '$command', '$commands', '$rest', '$raw'])
   for (const opt of options ?? []) {
@@ -2011,11 +2019,10 @@ function __allowedArgKeys(node, options) {
       if (sm) { allowed.add(sm[1]); continue }
       const lm = p.match(/^--([a-zA-Z][a-zA-Z0-9-]*)(?:\s|$)/)
       if (lm) {
-        const raw = lm[1]
-        allowed.add(raw)
         // The parser reads --no-color as color: false, also when it is declared as --no-color.
-        if (raw.startsWith('no-')) allowed.add(raw.slice(3))
-        allowed.add(raw.replace(/-([a-zA-Z0-9])/g, (_, c) => c.toUpperCase()))
+        for (const name of lm[1].startsWith('no-') ? [lm[1], lm[1].slice(3)] : [lm[1]]) {
+          for (const spelling of __parsedSpellings(name)) allowed.add(spelling)
+        }
       }
     }
   }
@@ -2138,7 +2145,7 @@ globalThis.__crunes_checkOptions = (args) => {
   if (open) return null
   const { node, options } = __resolveSchemaNode(__runeArgsSchema, args.$commands)
   const declared = __allowedArgKeys(node, options)
-  if (['help', 'h'].some(k => args[k] === true && !declared.has(k))) return __helpSection(args.$command)
+  if (['help', 'h'].some(k => args[k] !== undefined && args[k] !== false && !declared.has(k))) return __helpSection(args.$command)
   return __unknownOptions(args)
 }
 

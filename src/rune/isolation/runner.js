@@ -29,6 +29,7 @@ import { RuneSession } from '../api/rune.js'
 import { allowUnreadInput } from '../api/shell.js'
 import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
 import { childEnv, jobEnv, withCall } from '../call-chain.js'
+import { noteIsolateStillEnding } from '../../shared/exit.js'
 import { assertSection } from '../../shared/section.js'
 import { extractSchema } from './schema-builder.js'
 import { withTimeLimit, DEFAULT_BUSY_LIMIT_MS } from './time-limit.js'
@@ -43,11 +44,12 @@ const STOP_GRACE_MS = 3_000
 
 /** Resolves when `work` settles, or after `ms` if that comes first; null waits for the work. */
 async function settledWithin(work, ms) {
-  const settled = Promise.resolve(work).catch(() => {})
+  const settled = Promise.resolve(work).then(() => true, () => true)
   if (ms == null) return settled
   let timer
-  await Promise.race([settled, new Promise(resolve => { timer = setTimeout(resolve, ms) })])
+  const inTime = await Promise.race([settled, new Promise(resolve => { timer = setTimeout(resolve, ms, false) })])
   clearTimeout(timer)
+  return inTime
 }
 
 const DYNAMIC_IMPORT_RE = /\bimport\s*\(/
@@ -1613,8 +1615,11 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     // use(args) always receives a parsed args object; args._ holds data positionals (command tokens stripped), args.$raw holds the original array.
     const schema = await extractSchema(context, 'args')
     const parsedArgs = parseArgs(args, schema)
-    if (cachedSchema === undefined) {
-      await context.evalClosure('globalThis.__crunes_setSchemas({ args: $0 })', [JSON.stringify(schema ?? null)])
+    // The cache knows only the rune's own file. What args() returned now may come from a file it
+    // reads or imports, and it decides which options are refused.
+    const schemaJson = JSON.stringify(schema ?? null)
+    if (cachedSchema === undefined || JSON.stringify(cachedSchema) !== schemaJson) {
+      await context.evalClosure('globalThis.__crunes_setSchemas({ args: $0 })', [schemaJson])
       if (runeKey !== null) await writeSchemaCache(runeKey, 'args', runeFile, vars, schema ?? null, projectDir).catch(() => {})
     }
 
@@ -1661,7 +1666,8 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
   } finally {
     try {
       if (isVerbose) console.error(`[crunes:debug] disposing Isolate...`)
-      await settledWithin(context && runDisposeHook(), timedOut ? CLEANUP_GRACE_MS : isolateTimeoutMs)
+      const answered = await settledWithin(context && runDisposeHook(), timedOut ? CLEANUP_GRACE_MS : isolateTimeoutMs)
+      if (!answered || isolate.isDisposed) noteIsolateStillEnding()
       const disposed = dispose({ killChildren: timedOut })
       if (timedOut) await settledWithin(disposed, STOP_GRACE_MS)
       else await disposed
@@ -2061,6 +2067,7 @@ async function bootRepl({
     const disposed = disposeUtils({ killChildren: abandoned })
     if (abandoned) await settledWithin(disposed, STOP_GRACE_MS)
     else await disposed
+    if (abandoned) noteIsolateStillEnding()
     isolate.dispose()
   }
 

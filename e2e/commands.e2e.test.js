@@ -136,10 +136,45 @@ export async function run(args) { return 'RAN ' + JSON.stringify(args) }`,
     expect(project.run(['run', 'todos', '--anything']).stdout).toContain('"anything":true')
   })
 
+  it('are judged by the options the rune has now, not by an older schema', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { r: runeEntry('r', ['fs.read:.crunes/**']) } },
+      [runePath('r')]: `import { add } from './options.js'
+export function args(b) { return add(b) }
+export async function run(args) { return 'RAN ' + JSON.stringify(args) }`,
+      '.crunes/runes/r/src/options.js': `export const add = b => b.option('--one', 'One')`,
+    })
+    expect(project.run(['run', 'r', '--one']).code).toBe(0)
+    project.write({ '.crunes/runes/r/src/options.js': `export const add = b => b.option('--two', 'Two')` })
+    for (let i = 0; i < 2; i++) {
+      const result = project.run(['run', 'r', '--two'])
+      expect(result.code, result.report).toBe(0)
+    }
+    expect(project.run(['run', 'r', '--one']).code).toBe(2)
+    expect(project.run(['run', 'r', '--help']).stdout).toContain('--two')
+  })
+
+  it.each([
+    [`'--maxItems <n>', 'Most', '5'`, []],
+    [`'--maxItems <n>', 'Most'`, ['--max-items', '5']],
+    [`'--no-dry-run', 'Really'`, ['--no-dry-run']],
+    [`'--API-KEY <k>', 'Key'`, ['--API-KEY', 'a']],
+    [`'-n, --dry-run', 'Try'`, ['-n']],
+  ])('are not found in %s given %j', (option, given) => {
+    project = withArgs(`export function args(b) { return b.option(${option}) }`)
+    const result = project.run(['run', 'todos', ...given])
+    expect(result.code, result.report).toBe(0)
+  })
+
+  it('include one that differs only by a missing hyphen', () => {
+    project = withArgs(DECLARED)
+    expect(project.run(['run', 'todos', '--dryrun']).code).toBe(2)
+  })
+
   it('do not include --help, which prints the help instead of running', () => {
     project = withArgs(DECLARED)
-    for (const flag of ['--help', '-h']) {
-      const result = project.run(['run', 'todos', flag])
+    for (const flags of [['--help'], ['-h'], ['--help', 'pass']]) {
+      const result = project.run(['run', 'todos', ...flags])
       expect(result.code, result.report).toBe(0)
       expect(result.stdout).toContain('How many')
       expect(result.stdout).not.toContain('RAN')
@@ -148,6 +183,17 @@ export async function run(args) { return 'RAN ' + JSON.stringify(args) }`,
 })
 
 describe('repl', () => {
+  it('is not affected by a json default meant for runs', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { shell: { ...runeEntry('shell'), repl: runePath('shell') } } },
+      [runePath('shell')]: `export async function run() {}
+export async function inputRepl({ type, text }) { if (type === 'line') console.log('got ' + text) }`,
+    })
+    const result = project.run(['repl', 'shell'], { input: 'x\n', env: { CRUNES_FORMAT: 'json' } })
+    expect(result.code, result.report).toBe(0)
+    expect(result.report).toContain('got x')
+  })
+
   it('refuses the json format', () => {
     project = greeter()
     const result = project.run(['repl', '--format', 'json', 'greet'])

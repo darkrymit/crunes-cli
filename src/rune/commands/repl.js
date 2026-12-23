@@ -1,5 +1,5 @@
 import readline from 'node:readline'
-import { exitWhenIdle } from '../../shared/exit.js'
+import { exitAfterRune } from '../../shared/exit.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { loadConfig, CONFIG_HINT } from '../../core/config.js'
 import { renderSection } from '../../shared/render.js'
@@ -117,6 +117,9 @@ export function resolveCommandEvent(event, commandsSchema) {
 
 export function parseReplArgs(argv) {
   const parsed = parseRunArgs(argv)
+  const own = argv.slice(0, argv.length - parsed.runeArgs.length)
+  // CRUNES_FORMAT is a default for runs; only asking for json here is a mistake.
+  if (parsed.format === 'json' && !own.some(tok => tok.startsWith('--format'))) return { ...parsed, format: 'text' }
   if (parsed.format === 'json') {
     output.error('A REPL has no "json" format, because its output does not end with one document. Use --format jsonl.')
     process.exit(2)
@@ -247,7 +250,7 @@ export async function handler({
   const leave = async () => {
     await closeSession()
     if (!abandoned) return
-    exitWhenIdle(process.exitCode ?? 0)
+    exitAfterRune(process.exitCode ?? 0)
   }
 
   // Interactive TTY front end (pi-tui) — never loaded when piped or in jsonl mode.
