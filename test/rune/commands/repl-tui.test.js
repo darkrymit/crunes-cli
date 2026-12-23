@@ -11,14 +11,19 @@ const screen = pathToFileURL(join(process.cwd(), 'src', 'rune', 'commands', 'rep
 const script = completes => `
   const { runTuiRepl } = await import(${JSON.stringify(screen)})
   process.on('unhandledRejection', err => { console.error('CRASH ' + err.message); process.exit(9) })
+  let screen
   await runTuiRepl({
     key: 'probe', configRoot: '.', isVerbose: false, sectionFilter: null,
-    buildHelpText: () => 'THE HELP TEXT', setSectionWriter() {},
+    buildHelpText: () => 'THE HELP TEXT', setScreen(s) { screen = s },
     session: {
       banner: 'READY',
       commandsSchema: { commands: [{ name: 'tables', description: 'List every table', options: [], positionals: [], examples: [], commands: [] }] },
       complete: ${completes ? "async tokens => ['SELECT', 'FROM'].filter(k => k.startsWith(tokens.at(-1).toUpperCase()))" : 'null'},
-      step: async event => console.error('GOT ' + (event.text ?? '/' + event.args.$command) + ';'),
+      step: async event => {
+        if (event.type === 'eof') return console.error('EOF;')
+        if (event.text === 'log') screen.log('LOGGED BY THE RUNE')
+        console.error('GOT ' + (event.text ?? '/' + event.args.$command) + ';')
+      },
       dispose: async () => console.error('CLOSED'),
     },
   })
@@ -38,7 +43,7 @@ async function open(completes) {
   const ended = new Promise(resolve => child.on('close', resolve))
   const shows = text => expect.poll(() => seen, { timeout: 10_000, interval: 20 }).toContain(text)
   await shows('READY')
-  return { type: keys => child.stdin.write(keys), shows, ended }
+  return { type: keys => child.stdin.write(keys), shows, ended, seen: () => seen }
 }
 
 describe.each([['with its own completion', true], ['without its own completion', false]])('REPL screen, rune %s', (_name, completes) => {
@@ -65,6 +70,21 @@ describe.each([['with its own completion', true], ['without its own completion',
     await shows('CLOSED')
     expect(await ended).toBe(0)
   })
+})
+
+it.each([['Ctrl+C', '\x03'], ['Ctrl+D', '\x04'], ['/exit', '/exit\r']])('tells the rune once that the input ended on %s', async (_name, keys) => {
+  const { type, shows, ended, seen } = await open(false)
+  type(keys)
+  await shows('CLOSED')
+  expect(await ended).toBe(0)
+  expect(seen().match(/EOF;/g)).toHaveLength(1)
+})
+
+it('shows what the rune logs', async () => {
+  const { type, shows } = await open(false)
+  type('log')
+  type('\r')
+  await shows('LOGGED BY THE RUNE')
 })
 
 it("Tab completes a word the rune offers, whatever its case", async () => {

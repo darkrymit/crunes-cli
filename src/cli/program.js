@@ -77,11 +77,12 @@ export function buildProgram() {
     .command('repl [args...]')
     .description('Run a rune in interactive REPL mode (keeps isolate alive across inputs).')
     .addHelpText('after',
-      '\nImportant: Global flags (e.g. --cwd) MUST appear before the "repl" command.\n\n' +
+      '\nGlobal flags (e.g. --cwd, -p) may appear anywhere before the rune key.\n\n' +
       'Syntax:\n' +
-      '  [--format text|jsonl] <key>[-s s1,s2] [rune-args...]\n\n' +
-      'Per-rune bracket flags (inside key[...]):\n' +
-      '  -s, --section s1,s2  filter output sections for this rune\n\n' +
+      '  [--format text|jsonl] [-s s1,s2] <key> [rune-args...]\n\n' +
+      'Command flags:\n' +
+      '  --format text|jsonl  output format (default: text)\n' +
+      '  -s, --section s1,s2  filter output sections (globs supported)\n\n' +
       'The rune must export repl(args) and/or inputRepl(input).\n' +
       'For rune argument documentation: crunes docs rune <key>'
     )
@@ -223,7 +224,7 @@ export function buildProgram() {
     .command('bench [args...]')
     .description('Time a rune as you would run it, start-up included: fast, ok, or slow.')
     .addHelpText('after',
-      '\nImportant: Global flags (e.g. --cwd) MUST appear before the "bench" command.\n\n' +
+      '\nGlobal flags (e.g. --cwd, -p) may appear anywhere before the rune key.\n\n' +
       'Syntax:\n' +
       '  [--runs <n>] [--warmup] [-s s1,s2] <key> [rune-args...]\n\n' +
       'Command flags:\n' +

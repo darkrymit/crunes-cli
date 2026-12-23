@@ -115,7 +115,12 @@ export function resolveCommandEvent(event, commandsSchema) {
 }
 
 export function parseReplArgs(argv) {
-  return parseRunArgs(argv)
+  const parsed = parseRunArgs(argv)
+  if (parsed.format === 'json') {
+    output.error('A REPL has no "json" format, because its output does not end with one document. Use --format jsonl.')
+    process.exit(2)
+  }
+  return parsed
 }
 
 function isFatalIsolateError(err) {
@@ -158,7 +163,8 @@ export async function handler({
   const jsonlMode = format === 'jsonl'
   const inputTimeoutMs = (runeEntry.timeout ?? 0) * 1000
   let activeId = null
-  let customSectionWriter = null
+  // The terminal interface owns the screen: anything written around it is drawn over.
+  let screen = null
 
   function onEvent(event) {
     const { type, message, section, rune, instanceId: iid, level, meta } = event
@@ -174,15 +180,16 @@ export async function handler({
       }) + '\n')
     } else if (type === 'section') {
       if (!sectionFilter || isGlobMatch(section.name, sectionFilter)) {
-        if (customSectionWriter) {
-          customSectionWriter(section)
+        if (screen) {
+          screen.section(section)
         } else {
           const rendered = renderSection(section)
           if (rendered) process.stdout.write(rendered + '\n\n')
         }
       }
     } else if (type === 'log') {
-      process.stderr.write(message + '\n')
+      if (screen) screen.log(message)
+      else process.stderr.write(message + '\n')
     }
   }
 
@@ -243,7 +250,7 @@ export async function handler({
       configRoot,
       isVerbose,
       buildHelpText,
-      setSectionWriter: (fn) => { customSectionWriter = fn },
+      setScreen: (writers) => { screen = writers },
     })
     await leave()
     return
