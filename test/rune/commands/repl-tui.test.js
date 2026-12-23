@@ -12,6 +12,7 @@ const script = completes => `
   const { runTuiRepl } = await import(${JSON.stringify(screen)})
   process.on('unhandledRejection', err => { console.error('CRASH ' + err.message); process.exit(9) })
   let screen
+  const stuck = process.env.STUCK_AT_EOF === '1'
   await runTuiRepl({
     key: 'probe', configRoot: '.', isVerbose: false, sectionFilter: null,
     buildHelpText: () => 'THE HELP TEXT', setScreen(s) { screen = s },
@@ -19,8 +20,12 @@ const script = completes => `
       banner: 'READY',
       commandsSchema: { commands: [{ name: 'tables', description: 'List every table', options: [], positionals: [], examples: [], commands: [] }] },
       complete: ${completes ? "async tokens => ['SELECT', 'FROM'].filter(k => k.startsWith(tokens.at(-1).toUpperCase()))" : 'null'},
-      step: async event => {
-        if (event.type === 'eof') return console.error('EOF;')
+      step: async (event, { signal } = {}) => {
+        if (event.type === 'eof') {
+          console.error('EOF;')
+          if (stuck) await new Promise((_, reject) => signal?.addEventListener('abort', () => reject(new Error('gave up'))))
+          return
+        }
         if (event.text === 'log') screen.log('LOGGED BY THE RUNE')
         console.error('GOT ' + (event.text ?? '/' + event.args.$command) + ';')
       },
@@ -35,9 +40,9 @@ afterEach(() => {
   rmSync(store, { recursive: true, force: true })
 })
 
-async function open(completes) {
+async function open(completes, env = {}) {
   store = mkdtempSync(join(tmpdir(), 'crunes-tui-'))
-  child = spawn(process.execPath, ['--input-type=module', '-e', script(completes)], { env: { ...process.env, CRUNES_STORE: store } })
+  child = spawn(process.execPath, ['--input-type=module', '-e', script(completes)], { env: { ...process.env, CRUNES_STORE: store, ...env } })
   let seen = ''
   for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { seen += chunk })
   const ended = new Promise(resolve => child.on('close', resolve))
@@ -79,6 +84,15 @@ it.each([['Ctrl+C', '\x03'], ['Ctrl+D', '\x04'], ['/exit', '/exit\r']])('tells t
   expect(await ended).toBe(0)
   expect(seen().match(/EOF;/g)).toHaveLength(1)
 })
+
+it('closes on a second Ctrl+C when the rune does not finish', async () => {
+  const { type, shows, ended } = await open(false, { STUCK_AT_EOF: '1' })
+  type('\x04')
+  await shows('EOF;')
+  type('\x03')
+  await shows('CLOSED')
+  expect(await ended).toBe(0)
+}, 15_000)
 
 it('shows what the rune logs', async () => {
   const { type, shows } = await open(false)
