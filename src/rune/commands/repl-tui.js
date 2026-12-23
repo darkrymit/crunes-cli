@@ -183,12 +183,15 @@ export async function runTuiRepl({
   }
 
   /** End the session the way /exit does: the rune is told the input has ended, then cleaned up. */
-  let leaving = false
+  let ending = null
   async function leave() {
-    if (leaving) return
-    leaving = true
+    // Asked again: the rune is taking too long to finish.
+    if (ending) { ending.abort(); return }
+    ending = new AbortController()
     busy?.abort()
-    await session.step({ type: 'eof', text: '' }).catch(() => {})
+    const clearLimit = limitInput(ending, inputTimeoutMs)
+    await session.step({ type: 'eof', text: '' }, { signal: ending.signal }).catch(() => {})
+    clearLimit()
     await finish()
   }
 
