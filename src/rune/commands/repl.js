@@ -6,7 +6,7 @@ import { output, isVerbose } from '../../shared/output.js'
 import { parseArgs } from '../api/args-parser.js'
 import { parseSegment } from './run.js'
 import { permissionHint } from './denial-hint.js'
-import { describeConfigLayers } from '../resolver.js'
+import { describeConfigLayers, grantTarget } from '../resolver.js'
 import { tailStdin } from '../../job/stdin-tail.js'
 
 export function parseReplReturn(value) {
@@ -163,7 +163,7 @@ export async function handler({
   } catch (err) {
     const msg = isVerbose ? (err.stack || err.message) : err.message
     const hint = permissionHint(err.message, {
-      key, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
+      ...(await grantTarget(config, key, 'repl')), lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
     })
     output.error(`Failed to start REPL for "${key}": ${msg}${hint ?? ''}`)
     process.exit(1)
@@ -216,7 +216,7 @@ export async function handler({
         process.stdout.write(JSON.stringify({ type: 'error', rune: key, instance: instanceId, message: msg }) + '\n')
       } else {
         const hint = permissionHint(err.message, {
-          key, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
+          ...(await grantTarget(config, key, 'repl')), lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
         })
         process.stderr.write(`Error: ${msg}${hint ?? ''}\n`)
       }

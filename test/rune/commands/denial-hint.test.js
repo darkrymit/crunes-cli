@@ -10,13 +10,13 @@ describe('permissionHint', () => {
 
   it('names the config path for the denied grant', () => {
     const out = permissionHint("'fs.read:package.json' is not permitted.", CTX)
-    expect(out).toContain('"runes": { "inventory": { "permissions": { "run": { "allow": ["fs.read:package.json"] } } } }')
+    expect(out).toContain('"runes": { "inventory": { "run": { "permissions": { "allow": ["fs.read:package.json"] } } } }')
     expect(out).toContain('project config (/p/.crunes)')
   })
 
   it('uses the lifecycle it was given', () => {
     const out = permissionHint("'fs.read:x' is not permitted.", { ...CTX, lifecycle: 'repl' })
-    expect(out).toContain('"permissions": { "repl": { "allow": ["fs.read:x"] } }')
+    expect(out).toContain('"repl": { "permissions": { "allow": ["fs.read:x"] } }')
     expect(out).toContain('neither inherits from the other')
   })
 
@@ -35,6 +35,19 @@ describe('permissionHint', () => {
     const out = permissionHint("Cannot scan command: 'eval' at offset 0 is not supported.", CTX)
     expect(out).toContain('No grant overrides this')
     expect(out).not.toContain('"allow"')
+  })
+
+  it('escapes a value that holds quotes, so the line stays JSON', () => {
+    const out = permissionHint(`'shell.job.start:node "/p q/x.mjs"' is not permitted.`, CTX)
+    expect(out).toContain('"allow": ["shell.job.start:node \\"/p q/x.mjs\\""]')
+  })
+
+  it('says to start from the plugin list when the entry would replace it', () => {
+    const out = permissionHint("'fs.read:x' is not permitted.", { ...CTX, key: 'mkt@tools:inventory', replaces: '/plugins/tools/.crunes-plugin/plugin.json' })
+    expect(out).toContain('"runes": { "mkt@tools:inventory": {')
+    expect(out).toContain('replaces the plugin')
+    expect(out).toContain('/plugins/tools/.crunes-plugin/plugin.json')
+    expect(permissionHint("'fs.read:x' is not permitted.", CTX)).not.toContain('replaces the plugin')
   })
 
   it('keeps a value containing a colon intact', () => {
