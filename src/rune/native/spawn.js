@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { constants } from 'node:os'
-import { RuneTimeoutError, TIMEOUT_STATUS } from '../../core/errors.js'
+import { RuneTimeoutError, ScriptExitError, TIMEOUT_STATUS } from '../../core/errors.js'
 
 /** How long a timed-out script has to exit after SIGTERM before it is killed. */
 const KILL_GRACE_MS = 5_000
@@ -128,7 +128,7 @@ export function spawnNative({ key, file, argv, env, cwd, direct, stdin = 'inheri
         return
       }
       if (status !== 0) {
-        reject(new Error(`Rune "${key}" exited with status ${status}${signal ? ` (${signal})` : ''}.`))
+        reject(new ScriptExitError(key, status, signal))
         return
       }
       resolve({ stdout: stdout.replace(/\r?\n$/, '') })
