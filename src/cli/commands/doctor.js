@@ -3,6 +3,7 @@ import { loadConfig, coercePlugins, enabledPluginKeys } from '../../core/config.
 import { getConfigPath, readRawConfig } from '../../core/config-writer.js'
 import { output } from '../../shared/output.js'
 import { describeRunBlock } from '../../rune/native/run-block.js'
+import { assertSyntax } from '../../rune/isolation/syntax.js'
 import { existsSync } from 'node:fs'
 import { loadJsonSchema } from '../../rune/native/schema.js'
 import { relative } from 'node:path'
@@ -47,6 +48,16 @@ export async function checkPluginNativeTrust(config) {
   return results
 }
 
+function assertExists(file, projectRoot) {
+  if (!existsSync(file)) throw new Error(`${relative(projectRoot, file).replace(/\\/g, '/')} does not exist`)
+}
+
+function assertReadable({ command, runtime }, projectRoot) {
+  if (runtime !== 'isolate') return
+  assertExists(command, projectRoot)
+  assertSyntax(command)
+}
+
 /**
  * One line per rune declared with a run block: what runs it, or why it cannot run.
  * Returns { ok, message } so the caller decides how to print and whether it fails doctor.
@@ -58,15 +69,17 @@ export function checkRunBlockRunes(config, projectRoot) {
     const run = typeof entry.run === 'string' ? { command: entry.run } : entry.run
     if (!run?.command) continue
     const desc = describeRunBlock(entry, projectRoot)
-    if (desc.runtime === 'isolate') {
-      results.push({ ok: true, message: `${key} → isolate` })
-      continue
-    }
     try {
+      if (entry.repl != null) assertReadable(describeRunBlock({ run: entry.repl }, projectRoot), projectRoot)
+      if (desc.runtime === 'isolate') {
+        assertReadable(desc, projectRoot)
+        results.push({ ok: true, message: `${key} → isolate` })
+        continue
+      }
       if (desc.runtime === 'program') {
         if (!onPath(desc.command)) throw new Error(`"${desc.command}" is not on PATH`)
-      } else if (!existsSync(desc.command)) {
-        throw new Error(`${relative(projectRoot, desc.command).replace(/\\/g, '/')} does not exist`)
+      } else {
+        assertExists(desc.command, projectRoot)
       }
       assertNotMissedRename(desc.command, desc.runtime, projectRoot)
       if (desc.argsModule && /\.json$/i.test(desc.argsModule)) {

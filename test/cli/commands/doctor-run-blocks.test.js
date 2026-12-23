@@ -7,6 +7,7 @@ import { checkRunBlockRunes } from '../../../src/cli/commands/doctor.js'
 const dir = mkdtempSync(join(tmpdir(), 'crunes-doctor-run-'))
 mkdirSync(join(dir, 'tools'), { recursive: true })
 writeFileSync(join(dir, 'tools', 'ok.sh'), 'echo ok\n')
+writeFileSync(join(dir, 'api.rune.js'), 'export async function run() {}\n')
 writeFileSync(join(dir, 'tools', 'renamed.js'), "import { fs } from '@utils'\n")
 
 const check = runes => checkRunBlockRunes({ runes }, dir)
