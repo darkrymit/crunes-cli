@@ -27,6 +27,7 @@ import { expandVars } from '../../core/placeholders.js'
 import { parseArgs } from '../api/args-parser.js'
 import { RuneSession } from '../api/rune.js'
 import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
+import { assertSection } from '../../shared/section.js'
 import { withTimeLimit, DEFAULT_BUSY_LIMIT_MS } from './time-limit.js'
 import { RuneStoppedError, RuneTimeoutError } from '../../core/errors.js'
 
@@ -454,7 +455,7 @@ async function injectUtils(isolate, context, utils, _runeCallback, vars, project
   setGlobal('$__utils_section_emit', new ivm.Reference((sectionOrArray) => {
     const items = Array.isArray(sectionOrArray) ? sectionOrArray : [sectionOrArray]
     for (const section of items) {
-      if (sections) sections.push(section)
+      assertSection(section)
       if (onEvent) onEvent({ type: 'section', section })
     }
   }))

@@ -18,11 +18,14 @@ import { createDbUtils } from './db.js'
 import { createNotifyUtils } from './notify.js'
 import { createStdinUtils } from './stdin.js'
 import { isGlobMatch } from '../../shared/match.js'
+import { assertSection } from '../../shared/section.js'
 
 export function createSectionUtils(patterns) {
   return {
     create(name, data, { title, attrs } = {}) {
-      return { name, title, attrs: attrs ?? {}, data }
+      const section = { name, title, attrs: attrs ?? {}, data }
+      assertSection(section)
+      return section
     },
     match(sectionName, overridePatterns) {
       const p = overridePatterns !== undefined ? overridePatterns : patterns;
