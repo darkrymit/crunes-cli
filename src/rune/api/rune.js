@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { allowUnreadInput } from './shell.js'
 
 export class RuneSession {
   constructor(runeKey, args, { cliPath, projectDir, repl = false, env = process.env }) {
@@ -24,6 +25,7 @@ export class RuneSession {
         windowsHide: true,
       }
     )
+    allowUnreadInput(this.proc)
     this.proc.stdout.on('data', chunk => this.emit('stdout', 'data', chunk))
     this.proc.stderr.on('data', chunk => this.emit('stderr', 'data', chunk))
     this.proc.stdout.on('end', () => this.emit('stdout', 'end'))

@@ -8,6 +8,14 @@ import { checkShellCommand } from '../permissions/shell-check.js'
 const ANSI_RE = /\x1b\[[0-9;]*m/g
 
 /**
+ * Let a child stop reading its input whenever it likes, as `head` does. Without a listener, the
+ * next write ends crunes with EPIPE. The child's exit status says what came of it.
+ */
+export function allowUnreadInput(child) {
+  child.stdin?.on('error', () => {})
+}
+
+/**
  * Kill a child and its descendants. On Windows a shell sits between us and the
  * real program, so proc.kill() would terminate only the shell and orphan the
  * grandchild.
@@ -64,6 +72,7 @@ export class ShellSession {
       windowsHide: true,
       env: env ? { ...process.env, ...env } : process.env,
     })
+    allowUnreadInput(this.proc)
 
     if (this.activeSessions) {
       this.activeSessions.add(this)
@@ -170,6 +179,7 @@ export function createShellUtils(dir, checkPermission, { trackChild = () => {}, 
       })
 
       trackChild(proc)
+      allowUnreadInput(proc)
 
       let stdoutParts = []
       let stdout = ''
@@ -292,6 +302,7 @@ export function createShellUtils(dir, checkPermission, { trackChild = () => {}, 
       const wrapper = `
 const {spawn}=require('child_process'),{openSync,closeSync,statSync,readSync}=require('fs')
 const child=spawn(process.env.CRUNES_SHELL_CMD,[],{shell:process.env.CRUNES_SHELL_PATH,cwd:process.env.CRUNES_SHELL_CWD,stdio:['pipe','inherit','inherit'],env:process.env,windowsHide:true})
+child.stdin.on('error',()=>{});
 child.on('exit',code=>process.exit(code??0))
 const log=process.env.CRUNES_STDIN_LOG
 let offset=0,rem='',done=false

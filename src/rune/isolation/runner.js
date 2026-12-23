@@ -26,6 +26,7 @@ import { overlay } from '../../core/extend.js'
 import { expandVars } from '../../core/placeholders.js'
 import { parseArgs } from '../api/args-parser.js'
 import { RuneSession } from '../api/rune.js'
+import { allowUnreadInput } from '../api/shell.js'
 import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
 import { childEnv, jobEnv, withCall } from '../call-chain.js'
 import { assertSection } from '../../shared/section.js'
@@ -495,6 +496,7 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
       cliArgs,
       { stdio: ['pipe', 'pipe', 'pipe'], env: childEnv(callChain), windowsHide: true }
     )
+    allowUnreadInput(child)
     const stdinInput = opts?.stdin
     if (stdinInput !== undefined && stdinInput !== null) {
       if (typeof stdinInput === 'string') {
