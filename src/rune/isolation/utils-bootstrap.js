@@ -87,7 +87,7 @@ class AbortSignal extends EventTarget {
   _abort(reason) {
     if (this.aborted) return
     this.aborted = true
-    this.reason = reason ?? new Error('AbortError')
+    this.reason = reason ?? Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })
     this.dispatchEvent(new Event('abort'))
   }
   throwIfAborted() {
@@ -110,7 +110,7 @@ AbortSignal.abort = (reason) => {
 }
 AbortSignal.timeout = (ms) => {
   const ctrl = new AbortController()
-  setTimeout(() => ctrl.abort(), ms)
+  setTimeout(() => ctrl.abort(Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' })), ms)
   return ctrl.signal
 }
 
@@ -1085,6 +1085,8 @@ globalThis.utils = {
 
       const opts = { method, headers: Object.fromEntries(reqHeaders.entries()) }
       const signal = init.signal ?? null
+      signal?.throwIfAborted()
+      const failure = (msg, code) => signal?.aborted ? signal.reason : __failure(msg, code)
       const signalArgs = signal
         ? [(abortCb) => {
             const abort = () => abortCb.applyIgnored(undefined, [])
@@ -1130,9 +1132,9 @@ globalThis.utils = {
             resolve(merged)
           }
           const onError = async (msg, code) => {
-            if (streamStreamController) streamStreamController.error(__failure(msg, code))
-            streamRejectMeta(__failure(msg, code))
-            reject(__failure(msg, code))
+            if (streamStreamController) streamStreamController.error(failure(msg, code))
+            streamRejectMeta(failure(msg, code))
+            reject(failure(msg, code))
           }
           $__utils_http_body_reader.apply(
             undefined,
@@ -1181,9 +1183,9 @@ globalThis.utils = {
           resolve(merged)
         }
         const onError = async (msg, code) => {
-          if (streamController) streamController.error(__failure(msg, code))
-          rejectMeta(__failure(msg, code))
-          reject(__failure(msg, code))
+          if (streamController) streamController.error(failure(msg, code))
+          rejectMeta(failure(msg, code))
+          reject(failure(msg, code))
         }
         const fetchArgs = [url, { ...opts, body: serializedBody }, onChunk, onEnd, onError, ...signalArgs]
         $__utils_http_fetch.apply(
