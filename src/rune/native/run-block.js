@@ -6,6 +6,7 @@ import { formatRuneIndex, formatCommandPage, selectNode } from '../../docs/help-
 import { renderSection } from '../../shared/render.js'
 import { childEnv, withCall } from '../call-chain.js'
 import { checkedSection } from '../../shared/section.js'
+import { NoSectionError } from '../../core/errors.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { getLocalBase } from '../../store/index.js'
 import { isPathCommand, runtimeOf, resolveInterpreter, assertNotMissedRename } from './runtime.js'
@@ -192,6 +193,8 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
   const text = []
   // The script runs on after printing a section that cannot be shown; the rune fails once it ends.
   let wrongSection = null
+  const names = []
+  let matched = false
   const wanted = sec => !opts.sections || isGlobMatch(sec.name, opts.sections)
   const onLine = line => {
     const parsedLine = parseOutputLine(line)
@@ -208,7 +211,11 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
         return
       }
       if (direct) {
-        if (wanted(parsedLine.section)) process.stdout.write(renderSection(parsedLine.section) + '\n\n')
+        names.push(parsedLine.section.name)
+        if (wanted(parsedLine.section)) {
+          matched = true
+          process.stdout.write(renderSection(parsedLine.section) + '\n\n')
+        }
       } else {
         sections.push(parsedLine.section)
         opts.onEvent?.({ type: 'section', section: parsedLine.section, instanceId, rune: key })
@@ -221,7 +228,10 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
   }
   const result = await spawnNative({ ...spawnOpts, onLine })
   if (wrongSection) throw wrongSection
-  if (direct) return { directExitCode: result.exitCode }
+  if (direct) {
+    if (result.exitCode === 0 && names.length > 0 && !matched) throw new NoSectionError(opts.sections, names)
+    return { directExitCode: result.exitCode }
+  }
   const plain = text.join('\n').replace(/\n+$/, '')
   return plain ? [...sections, plain] : sections
 }

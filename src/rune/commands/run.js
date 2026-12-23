@@ -1,5 +1,5 @@
 import { loadConfig, CONFIG_HINT } from '../../core/config.js'
-import { CallDepthError, RuneTimeoutError, ScriptExitError, TIMEOUT_STATUS } from '../../core/errors.js'
+import { CallDepthError, NoSectionError, RuneTimeoutError, ScriptExitError, TIMEOUT_STATUS } from '../../core/errors.js'
 import { runRune, describeConfigLayers } from '../resolver.js'
 import { denialFields, permissionHint } from './denial-hint.js'
 import { renderSection } from '../../shared/render.js'
@@ -239,10 +239,11 @@ export async function handler({
     const denied = { key, lifecycle: 'run', configLayers: describeConfigLayers(configRoot ?? projectRoot) }
     emitError(io, format, {
       code: 'RUN_FAILED',
-      message: `Rune "${key}" failed: \n${msg}`,
+      message: err instanceof NoSectionError ? msg : `Rune "${key}" failed: \n${msg}`,
       advice: permissionHint(err.message, denied),
       ...denialFields(err.message, denied),
       ...(err instanceof CallDepthError && { code: 'CALL_DEPTH' }),
+      ...(err instanceof NoSectionError && { code: 'NO_SECTION' }),
     })
     return io.exitAfterRune(err instanceof ScriptExitError ? err.exitCode : 1)
   }
@@ -284,10 +285,13 @@ export async function handler({
     }
   }
 
+  const usageError = [...sections, ...printedSections].some(s => s?.attrs?.error === 'usage')
+
   if (sectionFilter && printedSections.size === 0) {
     for (const sect of sections) seenNames.add(sect.name)
     if (seenNames.size > 0) {
-      io.report('warn', `No sections matched "${sectionFilter.join(', ')}". Available: ${[...seenNames].join(', ')}`)
+      emitError(io, format, { code: 'NO_SECTION', message: new NoSectionError(sectionFilter, seenNames).message })
+      return io.exitAfterRune(usageError ? 2 : 1)
     }
   }
 
@@ -295,5 +299,5 @@ export async function handler({
     io.out(JSON.stringify({ rune: key, sections: collectedSections }, null, 2) + '\n')
   }
 
-  if ([...sections, ...printedSections].some(s => s?.attrs?.error === 'usage')) io.exitLater(2)
+  if (usageError) io.exitLater(2)
 }

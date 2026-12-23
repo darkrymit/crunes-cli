@@ -157,13 +157,16 @@ describe('handler — section filtering and formats', () => {
     expect(events.map(e => e.section.name)).toEqual(['api-auth', 'api-users'])
   })
 
-  it('warns with available section names when filter matches nothing', async () => {
+  it('fails with the available section names when a filter matches nothing', async () => {
     const { output } = await import('../../../src/shared/output.js')
-    const warnSpy = vi.spyOn(output, 'warn').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(output, 'error').mockImplementation(() => {})
     runRune.mockResolvedValue(makeSections('summary', 'deps'))
 
     await handler({ key: 'docs', sections: ['nonexistent'], format: 'text' })
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('summary, deps'))
+    const status = process.exitCode
+    process.exitCode = undefined
+    expect(status).toBe(1)
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('summary, deps'))
   })
 
   it('outputs single JSON document for --format json', async () => {

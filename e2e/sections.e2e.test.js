@@ -21,9 +21,33 @@ describe('sections', () => {
     expect(contents(project.run(['run', '--format', 'json', '-s', 'b', 'r']))).toEqual(['second'])
   })
 
-  it('names the emitted sections when a filter matches none', () => {
-    project = runeWith(`section.emit(${text('a', 'first')})`)
-    expect(project.run(['run', '-s', 'nope', 'r']).stderr).toContain('Available: a')
+  describe('a filter that matches none of the sections', () => {
+    const fails = (project, format) => {
+      const result = project.run(['run', '--format', format, '-s', 'nope', 'r'])
+      expect(result.code, result.report).toBe(1)
+      expect(result.stderr).toContain('No sections matched "nope". Available: a, b')
+      if (format === 'text') expect(result.stdout).toBe('')
+      else expect(JSON.parse(result.stdout)).toMatchObject({ type: 'error', code: 'NO_SECTION', message: expect.stringContaining('Available: a, b') })
+    }
+
+    it.each(['text', 'json', 'jsonl'])('fails and names them, in %s', format => {
+      project = runeWith(`section.emit(${text('a', 'first')}); return ${text('b', 'second')}`)
+      fails(project, format)
+    })
+
+    it.each(['text', 'json', 'jsonl'])('fails for the sections a script prints, in %s', format => {
+      const line = name => `console.log(JSON.stringify({ type: 'section', section: { name: '${name}', data: { type: 'text', content: 'x' } } }))`
+      project = makeProject({
+        '.crunes/config.json': { runes: { r: { run: { command: './script.mjs', output: 'sections' } } } },
+        'script.mjs': `${line('a')}\n${line('b')}`,
+      })
+      fails(project, format)
+    })
+
+    it('leaves a rune alone that had nothing to say', () => {
+      project = runeWith('')
+      expect(project.run(['run', '-s', 'a', 'r']).code).toBe(0)
+    })
   })
 
   it('prints every returned section, also when two share a name', () => {

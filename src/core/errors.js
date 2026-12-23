@@ -21,6 +21,14 @@ export class RuneStoppedError extends Error {
   }
 }
 
+/** `-s` asked for sections by names that none of the rune's sections has. */
+export class NoSectionError extends Error {
+  constructor(wanted, names) {
+    super(`No sections matched "${wanted.join(', ')}". Available: ${[...new Set(names)].join(', ')}`)
+    this.name = 'NoSectionError'
+  }
+}
+
 /** A script rune whose output crunes captured ended with a status other than 0. */
 export class ScriptExitError extends Error {
   constructor(runeKey, exitCode, signal) {
