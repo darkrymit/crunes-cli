@@ -395,13 +395,10 @@ describe('runRuneInIsolate — ws integration', () => {
 import { ws, section } from '@utils'
 export async function run() {
   const socket = ws.client('${echoServer.url}')
-  let received = ''
-  socket.on('message', async (msg) => {
-    received = msg
-    socket.close()
-  })
+  const echo = new Promise(resolve => socket.on('message', resolve))
   await socket.open()
   await socket.sendText('hello-ws')
+  const received = await echo
   await socket.close()
   return [section.create('result', { type: 'markdown', content: received })]
 }
