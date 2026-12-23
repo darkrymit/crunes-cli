@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import { spawnDetachedJob } from '../../job/spawn-detached.js'
 import { resolveShell } from './shell-resolve.js'
+import { jobEnv } from '../call-chain.js'
 import { checkShellCommand } from '../permissions/shell-check.js'
 
 const ANSI_RE = /\x1b\[[0-9;]*m/g
@@ -152,7 +153,7 @@ export class ShellSession {
   }
 }
 
-export function createShellUtils(dir, checkPermission, { trackChild = () => {} } = {}) {
+export function createShellUtils(dir, checkPermission, { trackChild = () => {}, baseEnv = () => process.env } = {}) {
   const activeSessions = new Set()
 
   async function exec(cmd, { throw: shouldThrow = true, trim = true, timeout = 30000, env, stdin, binary = false, shell: shellMode } = {}) {
@@ -165,7 +166,7 @@ export function createShellUtils(dir, checkPermission, { trackChild = () => {} }
         shell:       resolved.path,
         cwd:         dir,
         windowsHide: true,
-        env: env ? { ...process.env, ...env } : process.env,
+        env: env ? { ...baseEnv(), ...env } : baseEnv(),
       })
 
       trackChild(proc)
@@ -260,7 +261,7 @@ export function createShellUtils(dir, checkPermission, { trackChild = () => {} }
 
   function execInSession(cmd, opts = {}) {
     checkShellCommand(cmd, resolveShell(opts.shell).kind, checkPermission)
-    return new ShellSession(cmd, { dir, ...opts, activeSessions })
+    return new ShellSession(cmd, { dir, ...opts, env: { ...baseEnv(), ...opts.env }, activeSessions })
   }
 
   async function createShellJob(cmd, opts, { createJob, updateJobPid, jobStdoutPath, jobStderrPath, jobStdinPath, jobPgidPath, spawnedBy, projectDir: jobProjectDir }) {
@@ -271,7 +272,7 @@ export function createShellUtils(dir, checkPermission, { trackChild = () => {} }
     })
     const outPath = jobStdoutPath(jobProjectDir, id)
     const errPath = jobStderrPath(jobProjectDir, id)
-    const childEnv = opts?.env ? { ...process.env, ...opts.env } : process.env
+    const childEnv = { ...jobEnv(), ...opts?.env }
     if (repl) {
       const stdinLog = jobStdinPath(jobProjectDir, id)
       fs.writeFileSync(stdinLog, '')

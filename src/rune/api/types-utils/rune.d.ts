@@ -93,6 +93,8 @@ declare namespace rune {
   /**
    * Calls another rune and awaits completion.
    * It runs in a sandbox of its own with its own permissions, inside the same crunes; a script rune, `repl` or `stdin` starts another crunes.
+   * A rune may call itself. A call too deep in a chain of waiting runes fails, 16 unless the
+   * variable `CRUNES_MAX_CALL_DEPTH` says otherwise. A rune that has to run on starts a job instead.
    * Requires `rune.run:<key>` permission (or `rune.repl:<key>` when `repl: true`).
    * `*` matches any characters (e.g. `rune.run:myplugin:*`).
    *

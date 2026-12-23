@@ -64,5 +64,3 @@ It also stamps a display-only `LAYER` symbol, which is what `crunes list` and `c
 **Entry rules are checked at two levels.** `validateConfig` runs on each layer and refuses an entry-level `path` or `permissions`, asking for a `run` block. Whether a rune has a `run` command at all is checked only on the merged config, because one layer may hold just part of an entry — grants or vars for a rune another layer declares.
 
 **There is no search upward.** `loadConfig(dir)` reads `join(dir, '.crunes', 'config.json')` and nothing else. Running from a subdirectory needs `--cwd`, or that directory is simply rootless and only global runes resolve. `--ccd` redirects only the project layer; the global layer still applies unless `CRUNES_NO_GLOBAL=1`.
-
-**`CircularRuneError` carries no chain array.** The cycle is formatted into the message (`release → m → release`) and not stored as a property, so a caller needing the raw chain has to parse the string.

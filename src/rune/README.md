@@ -4,7 +4,8 @@ Everything related to executing context runes: key resolution, sandboxed executi
 
 ## Files
 
-- **resolver.js** — `runRune(dir, config, key, args, opts, callStack?)` — resolves a rune key (local, plugin-prefixed, or auto-discovered from enabled plugins) and dispatches to the appropriate runner. `getRune(config, key)` — retrieves a rune entry from config. `normaliseRune(entry)` — normalizes a rune entry object. Handles circular call detection via `CircularRuneError`.
+- **resolver.js** — `runRune(dir, config, key, args, opts)` — resolves a rune key (local, plugin-prefixed, or auto-discovered from enabled plugins) and dispatches to the appropriate runner. `getRune(config, key)` — retrieves a rune entry from config. `normaliseRune(entry)` — normalizes a rune entry object.
+- **call-chain.js** — The runes waiting for this one, in this process and above it. Refuses a call that is too deep.
 
 ## Submodules
 
@@ -15,7 +16,7 @@ Everything related to executing context runes: key resolution, sandboxed executi
 
 ## Related Modules
 
-- `core` — Provides `loadConfig` and `CircularRuneError`.
+- `core` — Provides `loadConfig`.
 - `plugin` — Plugin runes are resolved via `loadRegistry` / `loadPluginJson` and executed via `executePluginRune`.
 - `shared` — `render` formats `Section[]` output to stdout; `output` is used for error reporting.
 - `docs` — `rune.js` handler calls `getArgsSchema` from `isolation/runner.js` to render rune help text.

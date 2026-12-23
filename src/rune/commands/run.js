@@ -1,5 +1,5 @@
 import { loadConfig, CONFIG_HINT } from '../../core/config.js'
-import { RuneTimeoutError, TIMEOUT_STATUS } from '../../core/errors.js'
+import { CallDepthError, RuneTimeoutError, TIMEOUT_STATUS } from '../../core/errors.js'
 import { runRune, describeConfigLayers } from '../resolver.js'
 import { denialFields, permissionHint } from './denial-hint.js'
 import { renderSection } from '../../shared/render.js'
@@ -95,9 +95,9 @@ class CapturedExit extends Error {
 /**
  * Run a sandboxed rune for another rune, inside this process. The result is what starting
  * `crunes run --format jsonl` would have given: the same text, sections and exit status.
- * `signal` stops it.
+ * `signal` stops it, and `callChain` holds the runes waiting for it.
  */
-export async function runCaptured({ key, runeArgs, projectRoot, signal }) {
+export async function runCaptured({ key, runeArgs, projectRoot, signal, callChain }) {
   let stdout = '', stderr = '', exitCode = 0
   const sections = []
   const io = {
@@ -113,7 +113,7 @@ export async function runCaptured({ key, runeArgs, projectRoot, signal }) {
     exitLater: code => { exitCode = code },
   }
   try {
-    await handler({ key, runeArgs, projectRoot, format: 'jsonl', io, nested: { signal } })
+    await handler({ key, runeArgs, projectRoot, format: 'jsonl', io, nested: { signal, callChain } })
   } catch (err) {
     if (!(err instanceof CapturedExit)) throw err
     exitCode = err.code
@@ -224,6 +224,7 @@ export async function handler({
       message: `Rune "${key}" failed: \n${msg}`,
       advice: permissionHint(err.message, denied),
       ...denialFields(err.message, denied),
+      ...(err instanceof CallDepthError && { code: 'CALL_DEPTH' }),
     })
     return io.exitWhenIdle(1)
   }
