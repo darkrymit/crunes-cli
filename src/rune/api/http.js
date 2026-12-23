@@ -221,7 +221,8 @@ export function createHttpUtils(checkPermission, { answerLimitMs = ANSWER_LIMIT_
           { cause: err }
         )
       }
-      throw new FetchError(err.message, { cause: err })
+      // Node says why only in the cause, which a rune does not get.
+      throw Object.assign(new FetchError(err.message, { cause: err }), err.cause?.code && { code: err.cause.code })
     } finally {
       limit?.clear()
     }
