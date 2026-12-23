@@ -5,6 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - Unreleased
+
+### Changed
+- **BREAKING — one rune per run**: `-b`, `+`, `--fail-fast` and the `batch` config block are gone, from `run` and `bench`; chain runes in your shell (`crunes run a && crunes run b`). A config that still has `batch` is refused
+- **BREAKING — section filter**: `crunes run -s a,b <rune>` replaces `<rune>[-s a,b]`, also for `repl` and `bench`
+- **BREAKING — text output is only the content**: No section names or attributes; a heading appears when the rune sets `title`. Read `--format json` or `jsonl` from programs
+- **BREAKING — undeclared options**: A rune that exports `args` stops with status 2 before it runs when given an option it does not declare; `builder.allowUnknownOptions()` turns that off. `--help` works without being declared
+- **BREAKING — wrong sections fail**: A section of an unknown type, or without the data its type needs, fails the rune in every format. Returning anything but text or sections does too
+- **BREAKING — a project's plain `deny` replaces the denies of a plugin**, as `allow` always did; it used to add to them. Write `deny+` to add
+- **BREAKING — unknown config keys are refused**, with the closest known key suggested
+- **BREAKING — `-p` is `--plain` everywhere**: The plugin filter of `cache` and `sqlite` commands is `--plugin`
+- **BREAKING — time limits count everything**: `timeout` includes waiting, also in plugin runes, and ends with status 124. Without one, 30 seconds of computing without a pause stops a rune, also one that another rune called. A `fetch` that gets no answer fails after 30 seconds unless it has a `signal`
+- **Exit status 2 for wrong usage**: Unknown flags and commands suggest the closest name
+- **Global flags** such as `--cwd` and `-p` may stand anywhere before the rune key
+- **`rune.exec` runs sandboxed runes inside the same crunes**, several times faster; scripts, `repl` and `stdin` still start another one
+- **Runes may call themselves**: A call fails once 16 runes wait for each other, unless `CRUNES_MAX_CALL_DEPTH` says otherwise. Jobs start a new chain, so a daemon may restart itself
+- **Faster start**: The program is one file, and large libraries load on first use
+- **`bench`** measures a rune as you start it, and fails when the rune does
+
+### Added
+- **`--format json`** for `run`, `bench`, `doctor`, `shell explain` and the `list` commands of runes, jobs, caches, databases, plugins, marketplaces and templates; `CRUNES_FORMAT` sets the default for runs
+- **Section types**: `text`, `table`, `kv`, `list`, `code` and `json`, beside `markdown` and `tree`; `crunes docs utils section` shows their shapes
+- **`crunes config`**: `get`, `set`, `unset`, `list`, `allow` and `deny`, with `--layer` and `--show-origin`. A denied permission prints the command that allows it, and `allow` warns about very wide and misspelled rules
+- **Extending inherited lists**: `allow+`, `allow-`, `deny+`, `deny-`, and `key+` / `key-` in `vars`
+- **Placeholders**: `${env:NAME}`, `${env:NAME:-default}` and `${vars:name}` in permissions and `run.argv`, and the `env` forms in `vars`
+- **REPL**: A terminal interface with saved history, search, completion with descriptions and cancelling; `repl.timeout`; one `done` or `error` event for every JSONL input
+- **`PERMISSION_DENIED`** in JSON output, with the granting command as `hint`
+- **`rune.context()`**: The lifecycle, output format, plain mode and terminal a rune runs in
+
+### Fixed
+- Security: **Global denies** no longer disappear when a project entry sets only `allow` for the same rune
+- **Input a program does not read** no longer stops crunes with `EPIPE`
+- **A rune that runs out of memory** says so instead of "Isolate is already disposed"
+- **`-v`**: Works between `run` and the rune key, and after the key belongs to the rune
+- **`template apply`** replaces an existing rune only when told to
+- **`version`** never offers an older version
+- **`doctor`** requires Node 24
+- Security: bundled packages with known holes are updated
+
+---
+
 ## [0.14.10] - 2026-12-09
 
 ### Fixed
