@@ -55,6 +55,8 @@ When stdin is a pipe, readline fires every `line` event synchronously, before an
 
 An explicit promise chain enqueues each event so they run strictly in sequence. Rune authors never see this, and JSONL clients depend on it entirely.
 
+**The end of piped input is not the end of the session.** Every input that was read is worked through first. The isolate's timers do not hold Node open, so the host does, from before `repl()` until the cleanup is done. As in `crunes run`, an input may therefore wait as long as it needs, unless `repl.timeout` limits it.
+
 ## Giving up on an input
 
 Ctrl+C or `repl.timeout` ends the wait for an input, not the code working on it: the isolate is shared by the whole session, so it cannot be stopped for one input. The session goes on, and the rune is told through the input's abort signal. When the session closes with such an input still unfinished, the rune's cleanup gets a second and the process then exits, instead of waiting for whatever the input was stuck on.

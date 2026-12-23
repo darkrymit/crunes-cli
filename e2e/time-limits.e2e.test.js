@@ -134,6 +134,16 @@ export async function disposeRepl() { console.log('cleaned up') }`, 5)
     expect(result.stdout.match(/cleaned up/g)).toHaveLength(1)
   })
 
+  it.each([['jsonl', text => JSON.stringify({ type: 'line', text })], ['text', text => text]])('works through all piped input, though the rune waits, in %s', (format, line) => {
+    const pause = 'await new Promise(r => setTimeout(r, 150))'
+    start(`export async function repl() { ${pause}; console.log('ready') }
+export async function inputRepl({ type, text }) { if (type !== 'line') return; ${pause}; console.log('ran ' + text) }
+export async function disposeRepl() { ${pause}; console.log('cleaned up') }`, 5)
+    const result = project.run(['repl', '--format', format, 'shell'], { input: ['one', 'two', 'three'].map(line).join('\n') + '\n' })
+    expect(result.code, result.report).toBe(0)
+    expect((result.stdout + result.stderr).match(/ready|ran \w+|cleaned up/g)).toEqual(['ready', 'ran one', 'ran two', 'ran three', 'cleaned up'])
+  })
+
   it('says that an input timed out, goes on, and closes without waiting for it', () => {
     const send = start(`export async function inputRepl({ type, text }) {
   if (text === 'hang') { await new Promise(() => {}) }
