@@ -2,6 +2,7 @@
 const BUILDER = `(() => {
   const createBuilder = (describe) => {
     const options = [], positionals = [], examples = [], commands = []
+    const settings = {}
     const builder = {
       option(flags, description, def) { options.push({ flags, description, def }); return builder },
       positional(spec, description)   { positionals.push({ spec, description }); return builder },
@@ -12,7 +13,8 @@ const BUILDER = `(() => {
         commands.push(sub.build())
         return builder
       },
-      build() { return { ...describe, options, positionals, examples, commands } },
+      allowUnknownOptions() { settings.allowUnknownOptions = true; return builder },
+      build() { return { ...describe, ...settings, options, positionals, examples, commands } },
     }
     return builder
   }

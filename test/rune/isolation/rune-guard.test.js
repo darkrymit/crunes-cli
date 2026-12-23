@@ -80,7 +80,7 @@ describe('rune.guard & composable arg guards', () => {
     const code = `
 import { rune, section } from '@utils'
 export function args(b) {
-  return b.option('-h, --help', 'Show help').command('run', 'Run it')
+  return b.option('-h, --help', 'Show help').command('run', 'Run it').allowUnknownOptions()
 }
 export async function run(args) {
   const stop = rune.guard(args, { unknownOptions: false })

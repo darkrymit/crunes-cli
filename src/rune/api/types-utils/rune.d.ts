@@ -42,6 +42,7 @@ declare namespace rune {
   interface GuardOptions {
     help?: boolean
     unknownCommand?: boolean
+    /** Undeclared options already stop the rune before run(), unless args() calls `builder.allowUnknownOptions()`. */
     unknownOptions?: boolean
     requireCommand?: boolean
     requiredPositionals?: boolean

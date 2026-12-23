@@ -102,6 +102,51 @@ describe('-v', () => {
   })
 })
 
+describe('options a rune does not declare', () => {
+  const withArgs = args => makeProject({
+    '.crunes/config.json': { runes: { todos: runeEntry('todos') } },
+    [runePath('todos')]: `${args}
+export async function run(args) { return 'RAN ' + JSON.stringify(args) }`,
+  })
+  const DECLARED = `export function args(b) {
+  return b.option('-n, --limit <number>', 'How many').option('--dry-run', 'Try').option('--no-color', 'Plain')
+    .command('pass', 'Pass on', c => c.allowUnknownOptions())
+}`
+
+  it('stop the rune before it runs', () => {
+    project = withArgs(DECLARED)
+    const typo = project.run(['run', 'todos', '--limt', '3'])
+    expect(typo.code, typo.report).toBe(2)
+    expect(typo.stdout).toContain('--limt')
+    expect(typo.stdout).not.toContain('RAN')
+  })
+
+  it('leave every declared spelling alone', () => {
+    project = withArgs(DECLARED)
+    const result = project.run(['run', 'todos', '-n', '3', '--dry-run', '--no-color', 'file.js', '--', '--other'])
+    expect(result.code, result.report).toBe(0)
+    expect(result.stdout).toContain('"limit":3')
+  })
+
+  it('reach a command that allows them, and a rune without args()', () => {
+    project = withArgs(DECLARED)
+    expect(project.run(['run', 'todos', 'pass', '--anything']).stdout).toContain('"anything":true')
+    project.cleanup()
+    project = withArgs('')
+    expect(project.run(['run', 'todos', '--anything']).stdout).toContain('"anything":true')
+  })
+
+  it('do not include --help, which prints the help instead of running', () => {
+    project = withArgs(DECLARED)
+    for (const flag of ['--help', '-h']) {
+      const result = project.run(['run', 'todos', flag])
+      expect(result.code, result.report).toBe(0)
+      expect(result.stdout).toContain('How many')
+      expect(result.stdout).not.toContain('RAN')
+    }
+  })
+})
+
 describe('repl', () => {
   it('refuses the json format', () => {
     project = greeter()
