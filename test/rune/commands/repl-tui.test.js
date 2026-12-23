@@ -18,6 +18,7 @@ const script = completes => `
     buildHelpText: () => 'THE HELP TEXT', setScreen(s) { screen = s },
     session: {
       banner: 'READY',
+      initialPrompt: process.env.PROMPT,
       commandsSchema: { commands: [{ name: 'tables', description: 'List every table', options: [], positionals: [], examples: [], commands: [] }] },
       complete: ${completes ? "async tokens => ['SELECT', 'FROM'].filter(k => k.startsWith(tokens.at(-1).toUpperCase()))" : 'null'},
       step: async (event, { signal } = {}) => {
@@ -28,6 +29,7 @@ const script = completes => `
         }
         if (event.text === 'log') screen.log('LOGGED BY THE RUNE')
         console.error('GOT ' + (event.text ?? '/' + event.args.$command) + ';')
+        if (event.text === 'BEGIN') return { type: 'prompt', value: 'tx> ' }
       },
       dispose: async () => console.error('CLOSED'),
     },
@@ -83,6 +85,20 @@ it.each([['Ctrl+C', '\x03'], ['Ctrl+D', '\x04'], ['/exit', '/exit\r']])('tells t
   await shows('CLOSED')
   expect(await ended).toBe(0)
   expect(seen().match(/EOF;/g)).toHaveLength(1)
+})
+
+it("shows the rune's own prompt above the input and before what was sent, and lets the rune change it", async () => {
+  const { type, shows, ended } = await open(false, { PROMPT: 'sqlite> ' })
+  await shows('sqlite>')
+  type('BEGIN')
+  type('\r')
+  await shows('sqlite> BEGIN')
+  await shows('tx>')
+  type('COMMIT')
+  type('\r')
+  await shows('tx> COMMIT')
+  type('\x03')
+  expect(await ended).toBe(0)
 })
 
 it('closes on a second Ctrl+C when the rune does not finish', async () => {

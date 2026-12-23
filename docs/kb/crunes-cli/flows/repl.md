@@ -47,7 +47,7 @@ Keys, history, slash commands, tab completion and multiline input are all host c
 
 That split is what lets the same rune serve an interactive terminal and a programmatic client with no branch in the rune.
 
-**Initialisation happens once.** `repl(args)` is called a single time and its return value becomes the initial prompt (or `"> "`). It is not called per input, and a rune that treats it as a per-input hook will initialise nothing.
+**Initialisation happens once.** `repl(args)` is called a single time and its return value becomes the initial prompt, which only a terminal shows. It is not called per input, and a rune that treats it as a per-input hook will initialise nothing.
 
 ## An async queue serialises everything
 
