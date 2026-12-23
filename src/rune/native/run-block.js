@@ -5,7 +5,7 @@ import { parseArgs } from '../api/args-parser.js'
 import { formatRuneIndex, formatCommandPage, selectNode } from '../../docs/help-render.js'
 import { renderSection } from '../../shared/render.js'
 import { childEnv, withCall } from '../call-chain.js'
-import { assertSection } from '../../shared/section.js'
+import { checkedSection } from '../../shared/section.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { getLocalBase } from '../../store/index.js'
 import { isPathCommand, runtimeOf, resolveInterpreter, assertNotMissedRename } from './runtime.js'
@@ -202,7 +202,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
       else opts.onEvent?.({ type: 'log', level, message, ...(meta && { meta }), instanceId, rune: key })
     } else if (parsedLine.section) {
       try {
-        assertSection(parsedLine.section)
+        parsedLine.section = checkedSection(parsedLine.section)
       } catch (err) {
         wrongSection ??= err
         return

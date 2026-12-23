@@ -24,7 +24,7 @@ The failure mode worth remembering: using the path matcher on a shell command me
 
 ## Rendering
 
-`renderSection` produces a section's text output: its content, with a heading only when `title` is set. A wrong section never gets this far — `assertSection` refuses it where the rune hands it over, with the same message in every output format.
+`renderSection` produces a section's text output: its content, with a heading only when `title` is set. A wrong section never gets this far — `checkedSection` refuses it where the rune hands it over, with the same message in every output format.
 
 Trees are drawn with box characters and names padded to a fixed width so descriptions align. A name longer than the width pushes its column out — cosmetic, with no overflow handling.
 

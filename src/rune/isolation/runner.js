@@ -30,7 +30,7 @@ import { allowUnreadInput } from '../api/shell.js'
 import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
 import { childEnv, jobEnv, withCall } from '../call-chain.js'
 import { noteIsolateStillEnding } from '../../shared/exit.js'
-import { assertSection } from '../../shared/section.js'
+import { checkedSection } from '../../shared/section.js'
 import { extractSchema } from './schema-builder.js'
 import { withTimeLimit, DEFAULT_BUSY_LIMIT_MS } from './time-limit.js'
 import { RuneStoppedError, RuneTimeoutError } from '../../core/errors.js'
@@ -460,8 +460,7 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
 
   setGlobal('$__utils_section_emit', new ivm.Reference((sectionOrArray) => {
     const items = Array.isArray(sectionOrArray) ? sectionOrArray : [sectionOrArray]
-    for (const section of items) {
-      assertSection(section)
+    for (const section of items.map(checkedSection)) {
       if (onEvent) onEvent({ type: 'section', section })
     }
   }))

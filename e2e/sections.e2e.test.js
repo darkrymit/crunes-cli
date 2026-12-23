@@ -32,6 +32,12 @@ describe('sections', () => {
     expect(contents(project.run(['run', '--format', 'json', 'r']))).toEqual(['one', 'two'])
   })
 
+  it('prints a number as text, and gives programs a string', () => {
+    project = runeWith(`return section.create('count', { type: 'text', content: 42 })`)
+    expect(project.run(['run', 'r']).stdout.trim()).toBe('42')
+    expect(contents(project.run(['run', '--format', 'json', 'r']))).toEqual(['42'])
+  })
+
   it('leaves out what a condition did not produce', () => {
     project = runeWith(`return [${text('a', 'first')}, false, null, undefined]`)
     const result = project.run(['run', 'r'])
