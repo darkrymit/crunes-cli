@@ -12,11 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING — section filter**: `crunes run -s a,b <rune>` replaces `<rune>[-s a,b]`, also for `repl` and `bench`
 - **BREAKING — text output is only the content**: No section names or attributes; a heading appears when the rune sets `title`. Read `--format json` or `jsonl` from programs
 - **BREAKING — undeclared options**: A rune that exports `args` stops with status 2 before it runs when given an option it does not declare; `builder.allowUnknownOptions()` turns that off. `--help` works without being declared
-- **BREAKING — wrong sections fail**: A section of an unknown type, or without the data its type needs, fails the rune in every format. Returning anything but text or sections does too
+- **BREAKING — wrong sections fail**: A section of an unknown type, or without the data its type needs, fails the rune in every format. Returning anything but text or sections does too. A number as text content still counts as text
 - **BREAKING — a project's plain `deny` replaces the denies of a plugin**, as `allow` always did; it used to add to them. Write `deny+` to add
 - **BREAKING — unknown config keys are refused**, with the closest known key suggested
 - **BREAKING — `-p` is `--plain` everywhere**: The plugin filter of `cache` and `sqlite` commands is `--plugin`
 - **BREAKING — time limits count everything**: `timeout` includes waiting, also in plugin runes, and ends with status 124. Without one, 30 seconds of computing without a pause stops a rune, also one that another rune called. A `fetch` that gets no answer fails after 30 seconds unless it has a `signal`
+- **A script's exit status** is crunes's own with `--format jsonl` and for a rune that calls it, as in text; it was 1
 - **Exit status 2 for wrong usage**: Unknown flags and commands suggest the closest name
 - **Global flags** such as `--cwd` and `-p` may stand anywhere before the rune key
 - **`rune.exec` runs sandboxed runes inside the same crunes**, several times faster; scripts, `repl` and `stdin` still start another one
