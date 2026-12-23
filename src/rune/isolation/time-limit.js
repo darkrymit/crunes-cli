@@ -38,7 +38,14 @@ export async function withTimeLimit(work, { isolate, runeKey = null, limitMs = n
     let lastCpu = isolate.cpuTime
     let lastWall = performance.now()
     timer = setInterval(() => {
-      const cpu = isolate.cpuTime
+      let cpu
+      try {
+        cpu = isolate.cpuTime
+      } catch {
+        // Out of memory: the isolate has ended, and `running` rejects.
+        clearInterval(timer)
+        return
+      }
       const wall = performance.now()
       const busy = Number(cpu - lastCpu) / 1e6 >= (wall - lastWall) * BUSY_SHARE
       busyFor = busy ? busyFor + (wall - lastWall) : 0
