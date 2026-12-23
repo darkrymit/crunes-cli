@@ -11,6 +11,7 @@ declare namespace fs {
 
   /**
    * Reads a file as a UTF-8 string. Returns null if not found and throw is false.
+   * Errors carry the system's `code`, such as `ENOENT` for a missing file.
    * Requires `fs.read:<path>` permission.
    * @param path Relative file path
    * @param opts.from Start line (1-indexed). Negative counts from end.

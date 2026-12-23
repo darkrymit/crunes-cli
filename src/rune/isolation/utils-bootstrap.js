@@ -6,6 +6,33 @@ import * as md from 'crunes:md'
 import * as tree from 'crunes:tree'
 import { selectNode, toSegments, formatRuneIndex, formatCommandPage } from '../../docs/help-render.js'
 
+// The other half of error-code.js: a host error's code arrives as a line of its stack.
+function __restoreCode(err) {
+  const code = typeof err?.stack === 'string' && /\n {4}code: (\w+)(?=\n|$)/.exec(err.stack)
+  if (code) {
+    err.stack = err.stack.replace(code[0], '')
+    err.code = code[1]
+  }
+  return err
+}
+
+function __withErrorCodes(ref) {
+  const call = method => (...args) => {
+    let result
+    try {
+      result = ref[method](...args)
+    } catch (err) {
+      throw __restoreCode(err)
+    }
+    return typeof result?.then === 'function' ? result.then(value => value, err => { throw __restoreCode(err) }) : result
+  }
+  return { apply: call('apply'), applySync: call('applySync'), applySyncPromise: call('applySyncPromise'), applyIgnored: call('applyIgnored') }
+}
+
+for (const name of Object.getOwnPropertyNames(globalThis)) {
+  if (name.startsWith('$__') && globalThis[name]?.typeof === 'function') globalThis[name] = __withErrorCodes(globalThis[name])
+}
+
 const __vars = JSON.parse($__vars)
 const __os = Object.freeze(JSON.parse($__os))
 const __stdinIsTTY = Boolean($__stdin_is_tty)
