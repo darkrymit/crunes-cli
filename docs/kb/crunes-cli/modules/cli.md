@@ -26,6 +26,8 @@ The consequence is exactly the behaviour wanted at both ends: `crunes -v` prints
 
 `--cwd` and `--ccd` are independent. `--cwd` moves the project root used to load config and resolve local runes; `--ccd` moves only the config directory, which is what makes a monorepo layout possible where one shared config sits above packages that are each their own root.
 
+They may stand anywhere before the rune key, or anywhere on a command that takes none: `hoistGlobalFlags` moves them to the front before Commander parses, because Commander accepts a root option only before the subcommand. From the rune key on, nothing is moved.
+
 ## Decisions folded here
 
 **Every action handler is a lazy `await import(...)`.** Startup does not pay for the module graph of commands it is not running, which matters because the CLI is invoked repeatedly in loops by agents and scripts.
