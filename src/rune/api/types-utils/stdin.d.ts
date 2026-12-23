@@ -3,11 +3,11 @@
  *
  * Read piped standard input from a single-invocation `run` rune.
  * No permission grant is required; returns `null` when stdin is a TTY
- * or when invoked from `repl`, `batch`, or `args`.
+ * or when invoked from `repl` or `args`.
  */
 
 declare namespace stdin {
-  /** `true` when stdin is an interactive TTY or unavailable (e.g. `repl`/`batch`). */
+  /** `true` when stdin is an interactive TTY or unavailable (e.g. in `repl`). */
   export const isTTY: boolean
 
   /**

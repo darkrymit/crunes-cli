@@ -2,7 +2,7 @@ export const DEFAULT_MAX_STDIN_BYTES = 10 * 1024 * 1024
 
 /**
  * Lazy, cached host-side stdin reader for single-invocation `run` runes.
- * Returns `null` when stdin is a TTY or disabled (e.g. `repl`, `batch`, `args`).
+ * Returns `null` when stdin is a TTY or disabled (e.g. `repl`, `args`).
  */
 export function createStdinUtils({
   allowStdin = true,
