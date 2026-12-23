@@ -4,6 +4,7 @@ import { expandArgv, expandVars } from '../../core/placeholders.js'
 import { parseArgs } from '../api/args-parser.js'
 import { formatRuneIndex, formatCommandPage, selectNode } from '../../docs/help-render.js'
 import { renderSection } from '../../shared/render.js'
+import { assertSection } from '../../shared/section.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { getLocalBase } from '../../store/index.js'
 import { isPathCommand, runtimeOf, resolveInterpreter, assertNotMissedRename } from './runtime.js'
@@ -188,6 +189,8 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
   // any other line is plain text, kept in order around them.
   const sections = []
   const text = []
+  // The script runs on after printing a section that cannot be shown; the rune fails once it ends.
+  let wrongSection = null
   const wanted = sec => !opts.sections || isGlobMatch(sec.name, opts.sections)
   const onLine = line => {
     const parsedLine = parseOutputLine(line)
@@ -197,6 +200,12 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
       if (direct) process.stderr.write(`${message}\n`)
       else opts.onEvent?.({ type: 'log', level, message, ...(meta && { meta }), instanceId, rune: key })
     } else if (parsedLine.section) {
+      try {
+        assertSection(parsedLine.section)
+      } catch (err) {
+        wrongSection ??= err
+        return
+      }
       if (direct) {
         if (wanted(parsedLine.section)) process.stdout.write(renderSection(parsedLine.section) + '\n\n')
       } else {
@@ -210,6 +219,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
     }
   }
   const result = await spawnNative({ ...spawnOpts, onLine })
+  if (wrongSection) throw wrongSection
   if (direct) return { directExitCode: result.exitCode }
   const plain = text.join('\n').replace(/\n+$/, '')
   return plain ? [...sections, plain] : sections
