@@ -62,6 +62,15 @@ function renderVariable(node, indent) {
   return lines.join('\n')
 }
 
+function renderTypeAlias(node, indent) {
+  const isLong = node.variants?.some(v => v.startsWith('{'))
+  const lines = isLong
+    ? [`${indent}type ${node.name} =`, ...node.variants.map(v => `${indent}  | ${v}`)]
+    : [`${indent}type ${node.name} = ${node.type}`]
+  if (node.description) lines.push(`${indent}  ${indentDesc(node.description, indent + '  ')}`)
+  return lines.join('\n')
+}
+
 function renderProperty(p, indent) {
   const ro = p.readonly ? 'readonly ' : ''
   const opt = p.optional ? '?' : ''
@@ -131,6 +140,7 @@ export function formatNode(node, { prefix = '', indent = '' } = {}) {
     case 'namespace': return renderNamespace(node, { prefix, indent })
     case 'function':  return renderFunction(node, indent)
     case 'variable':  return renderVariable(node, indent)
+    case 'type':      return renderTypeAlias(node, indent)
     case 'class':
     case 'interface': return renderClassOrInterface(node, indent)
     default:          return ''
