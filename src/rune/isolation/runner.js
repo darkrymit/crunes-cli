@@ -1653,6 +1653,8 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     })
   } catch (err) {
     timedOut = err instanceof RuneTimeoutError || err instanceof RuneStoppedError
+    // Nothing but the memory limit ends an isolate before the cleanup below does.
+    if (isolate.isDisposed) throw new Error(`Rune "${runeKey ?? 'rune'}" ran out of memory. A rune may use ${isolateMemoryMb} MB.`)
     throw err
   } finally {
     try {
@@ -1661,7 +1663,8 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
       const disposed = dispose({ killChildren: timedOut })
       if (timedOut) await settledWithin(disposed, STOP_GRACE_MS)
       else await disposed
-      isolate.dispose()
+      // One that ran out of memory is gone already; disposing it again would hide that error.
+      if (!isolate.isDisposed) isolate.dispose()
     } finally {
       clearInterval(keepAlive)
     }

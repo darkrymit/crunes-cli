@@ -78,6 +78,23 @@ export async function run() { await shell.exec('node late.mjs') }`, { allow: ['s
   })
 })
 
+describe('a rune that runs out of memory', () => {
+  it('fails and says so, also when it takes a while', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { greedy: runeEntry('greedy') } },
+      [runePath('greedy')]: `export async function run() {
+  await new Promise(r => setTimeout(r, 400))
+  const kept = []
+  while (true) { kept.push(Array.from({ length: 20_000 }, (_, i) => 'item ' + i + kept.length)); if (kept.length % 5 === 0) await new Promise(r => setTimeout(r, 20)) }
+}`,
+    })
+    const result = project.run(['run', 'greedy'])
+    expect(result.code, result.report).toBe(1)
+    expect(result.stderr).toContain('Rune "greedy" ran out of memory. A rune may use 128 MB.')
+    expect(result.stderr).not.toContain('FATAL')
+  }, 40_000)
+})
+
 describe('REPL', () => {
   const start = (source, timeout) => {
     project = makeProject({
