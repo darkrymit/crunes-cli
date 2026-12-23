@@ -5,7 +5,7 @@ import { loadConfig, CONFIG_HINT } from '../../core/config.js'
 import { renderSection } from '../../shared/render.js'
 import { output, isVerbose, isPlain } from '../../shared/output.js'
 import { parseArgs } from '../api/args-parser.js'
-import { parseRunArgs } from './run.js'
+import { parseRunArgs, usageExit } from './run.js'
 import { enterCall } from '../call-chain.js'
 import { denialFields, permissionHint } from './denial-hint.js'
 import { describeConfigLayers } from '../resolver.js'
@@ -116,13 +116,12 @@ export function resolveCommandEvent(event, commandsSchema) {
 }
 
 export function parseReplArgs(argv) {
-  const parsed = parseRunArgs(argv)
+  const parsed = parseRunArgs(argv, 'repl')
   const own = argv.slice(0, argv.length - parsed.runeArgs.length)
   // CRUNES_FORMAT is a default for runs; only asking for json here is a mistake.
   if (parsed.format === 'json' && !own.some(tok => tok.startsWith('--format'))) return { ...parsed, format: 'text' }
   if (parsed.format === 'json') {
-    output.error('A REPL has no "json" format, because its output does not end with one document. Use --format jsonl.')
-    process.exit(2)
+    usageExit('A REPL has no "json" format, because its output does not end with one document. Use --format jsonl.', argv, 'repl')
   }
   return parsed
 }
@@ -141,8 +140,7 @@ export async function handler({
   configRoot = projectRoot,
 }) {
   if (!key) {
-    output.error('Missing required argument: <rune>')
-    process.exit(2)
+    usageExit('Missing required argument: <rune>', ['--format', format], 'repl')
   }
 
   let config
@@ -283,7 +281,6 @@ export async function handler({
     }
   }
 
-  let currentPrompt = session.initialPrompt ?? '> '
   let sessionEnded = false
   let activeController = null
   let eofResolve = null
@@ -360,7 +357,6 @@ export async function handler({
       await endSession(signal.message)
       return
     }
-    if (signal.prompt !== null) currentPrompt = signal.prompt
     if (jsonlMode) {
       process.stdout.write(JSON.stringify({ type: 'done', ...(id != null ? { id } : {}) }) + '\n')
     }

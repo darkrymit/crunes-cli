@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Extending inherited lists**: `allow+`, `allow-`, `deny+`, `deny-`, and `key+` / `key-` in `vars`
 - **Placeholders**: `${env:NAME}`, `${env:NAME:-default}` and `${vars:name}` in permissions and `run.argv`, and the `env` forms in `vars`
 - **REPL**: A terminal interface with saved history, search, completion with descriptions and cancelling; `repl.timeout`; one `done` or `error` event for every JSONL input
-- **`PERMISSION_DENIED`** in JSON output, with the granting command as `hint`
+- **Errors for programs**: `PERMISSION_DENIED` in JSON output, with the granting command as `hint`, and `USAGE_ERROR` for wrong flags
 - **`rune.context()`**: The lifecycle, output format, plain mode and terminal a rune runs in
 
 ### Fixed

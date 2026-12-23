@@ -199,6 +199,30 @@ export async function run() { return 'ended with ' + (await rune.exec('check')).
   })
 })
 
+describe('wrong usage', () => {
+  it.each([
+    ['run', ['--bogus', '--format', 'json', 'greet'], '--bogus'],
+    ['run', ['--format=jsonl', '--sectoin', 'a', 'greet'], '--sectoin'],
+    ['run', ['--format', 'json', '-s'], 'Missing value for -s'],
+    ['repl', ['--bogus', '--format', 'jsonl', 'greet'], '--bogus'],
+    ['repl', ['--format', 'jsonl'], 'Missing required argument'],
+  ])('of %s %j is an error a program can read', (command, args, message) => {
+    project = greeter()
+    const result = project.run([command, ...args])
+    expect(result.code, result.report).toBe(2)
+    expect(JSON.parse(result.stdout)).toMatchObject({ type: 'error', code: 'USAGE_ERROR', message: expect.stringContaining(message) })
+  })
+
+  it('prints no JSON when none was asked for, nor for a format given to the rune', () => {
+    project = greeter()
+    for (const args of [['--bogus', 'greet'], ['--bogus', 'greet', '--format', 'json']]) {
+      const result = project.run(['run', ...args])
+      expect(result.code, result.report).toBe(2)
+      expect(result.stdout).not.toContain('{')
+    }
+  })
+})
+
 describe('repl', () => {
   it('is not affected by a json default meant for runs', () => {
     project = makeProject({

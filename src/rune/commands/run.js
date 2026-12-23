@@ -35,13 +35,31 @@ function emitError(io, format, { code, message, hint, advice }) {
   }
 }
 
-function usageExit(message) {
-  output.error(message)
-  output.info('Usage: crunes run [--format text|json|jsonl] [-s s1,s2] <rune> [rune-args...]')
+const USAGE = {
+  run: 'Usage: crunes run [--format text|json|jsonl] [-s s1,s2] <rune> [rune-args...]',
+  repl: 'Usage: crunes repl [--format text|jsonl] [-s s1,s2] <rune> [rune-args...]',
+}
+
+/** The format a call asks for, read past any mistakes in it. What follows the rune key is the rune's. */
+function requestedFormat(argv) {
+  let format = process.env.CRUNES_FORMAT
+  for (let i = 0; i < argv.length && argv[i].startsWith('-'); i++) {
+    if (argv[i].startsWith('--format=')) format = argv[i].slice(9)
+    else if (argv[i] === '--format') format = argv[++i]
+    else if (argv[i] === '-s' || argv[i] === '--section') i++
+  }
+  return format
+}
+
+export function usageExit(message, argv = [], command = 'run') {
+  const format = requestedFormat(argv)
+  emitError(PROCESS_IO, format, { code: 'USAGE_ERROR', message })
+  if (format !== 'json' && format !== 'jsonl') output.info(USAGE[command])
   process.exit(2)
 }
 
-export function parseRunArgs(argv) {
+export function parseRunArgs(argv, command = 'run') {
+  const usageError = message => usageExit(message, argv, command)
   let format = process.env.CRUNES_FORMAT || 'text'
   let sections = null
   let i = 0
@@ -49,14 +67,14 @@ export function parseRunArgs(argv) {
   while (i < argv.length) {
     const tok = argv[i]
     if (tok === '--format') {
-      if (i + 1 >= argv.length) usageExit('Missing value for --format')
+      if (i + 1 >= argv.length) usageError('Missing value for --format')
       format = argv[i + 1]
       i += 2
     } else if (tok.startsWith('--format=')) {
       format = tok.slice(9)
       i++
     } else if (tok === '-s' || tok === '--section') {
-      if (i + 1 >= argv.length) usageExit(`Missing value for ${tok}`)
+      if (i + 1 >= argv.length) usageError(`Missing value for ${tok}`)
       sections = argv[i + 1].split(',').map(s => s.trim()).filter(Boolean)
       i += 2
     } else if (tok.startsWith('--section=')) {
@@ -68,14 +86,14 @@ export function parseRunArgs(argv) {
     } else if (tok.startsWith('-')) {
       const suggestion = closestMatch(tok.split('=')[0], RUN_FLAGS)
       const hint = suggestion ? ` Did you mean "${suggestion}"?` : ''
-      usageExit(`Unknown option or misplaced flag: "${tok}".${hint}`)
+      usageError(`Unknown option or misplaced flag: "${tok}".${hint}`)
     } else {
       break
     }
   }
 
   if (!VALID_FORMATS.has(format)) {
-    usageExit(`Invalid format "${format}". Expected: text, json, jsonl.`)
+    usageError(`Invalid format "${format}". Expected: text, json, jsonl.`)
   }
 
   const key = argv[i] ?? null
