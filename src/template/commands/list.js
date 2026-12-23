@@ -2,7 +2,7 @@ import Table from 'cli-table3'
 import { loadConfig } from '../../core/config.js'
 import { loadRegistry } from '../../plugin/registry.js'
 import { loadPluginJson } from '../../plugin/manifest.js'
-import { output } from '../../shared/output.js'
+import { output, useColor } from '../../shared/output.js'
 
 export async function handler({
   source,
@@ -65,7 +65,7 @@ export async function handler({
     return
   }
 
-  if (plain) {
+  if (plain || !process.stdout.isTTY) {
     for (const { source: src, template, description } of results) {
       process.stdout.write(`${src}\t${template}\t${description}\n`)
     }
@@ -74,7 +74,7 @@ export async function handler({
 
   const table = new Table({
     head: ['Source', 'Template', 'Description'],
-    style: { head: ['cyan'] },
+    style: useColor() ? { head: ['cyan'] } : { head: [], border: [] },
   })
 
   for (const { source: src, template, description, plugin } of results) {
