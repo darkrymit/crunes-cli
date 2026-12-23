@@ -13,6 +13,29 @@ function folderOf(value) {
   return inside.length > 0 && !/[*?]/.test(path) ? folder : null
 }
 
+const quoted = text => `'${text.replaceAll("'", `'\\''`)}'`
+
+/** The commands that grant what a message says was denied, narrowest first, or null when it is not such a message. */
+function grantCommands(text, { key, lifecycle }) {
+  const m = UNGRANTED.exec(text)
+  if (!m) return null
+  const [, capability, value] = m
+  const folder = capability.startsWith('fs.') ? folderOf(value) : null
+  const allow = scope => `crunes config allow ${key} ${quoted(`${capability}:${scope}`)}${lifecycle === 'repl' ? ' --repl' : ''}`
+  return { capability, commands: [allow(value), ...(folder ? [allow(`${folder}/**`)] : [])] }
+}
+
+/**
+ * The fields a permission denial has in JSON output, or null when the message is not one: its code
+ * and, unless no grant could help, the one command that grants exactly what was denied.
+ */
+export function denialFields(message, { key, lifecycle = 'run' }) {
+  const text = String(message ?? '').trim()
+  if (UNSCANNABLE.test(text)) return { code: 'PERMISSION_DENIED' }
+  const grant = grantCommands(text, { key, lifecycle })
+  return grant && { code: 'PERMISSION_DENIED', hint: grant.commands[0] }
+}
+
 /**
  * Returns remediation lines for a permission denial, or null when the message is not one.
  * @param {string} message the error message as thrown
@@ -32,19 +55,15 @@ export function permissionHint(message, { key, lifecycle = 'run', configLayers }
     ].join('\n')
   }
 
-  const m = UNGRANTED.exec(text)
-  if (!m) return null
+  const grant = grantCommands(text, { key, lifecycle })
+  if (!grant) return null
 
-  const [, capability, value] = m
-  const token = `${capability}:${value}`
-  const replFlag = lifecycle === 'repl' ? ' --repl' : ''
-  const folder = capability.startsWith('fs.') ? folderOf(value) : null
+  const { capability, commands } = grant
   const lines = [
     '',
-    folder ? '  Allow this file, or everything in its folder, with one of:' : `  Grant this permission with:`,
+    commands.length > 1 ? '  Allow this file, or everything in its folder, with one of:' : `  Grant this permission with:`,
     '',
-    `    crunes config allow ${key} '${token}'${replFlag}`,
-    ...(folder ? [`    crunes config allow ${key} '${capability}:${folder}/**'${replFlag}`] : []),
+    ...commands.map(command => `    ${command}`),
     '',
     `  Looked in: ${configLayers}.`,
   ]
