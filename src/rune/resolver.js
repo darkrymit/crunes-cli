@@ -188,7 +188,7 @@ export async function runRune(dir, config, key, args, opts = {}) {
 // can tell them apart.
 function normaliseResult(result) {
   if (result == null) return []
-  const items = (Array.isArray(result) ? result : [result]).filter(item => item != null)
+  const items = (Array.isArray(result) ? result : [result]).filter(item => item != null && item !== false)
   let strings = 0
   return items.map(item => {
     if (typeof item !== 'string') {

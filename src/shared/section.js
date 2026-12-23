@@ -25,7 +25,7 @@ function assertSectionData(name, data) {
   }
   for (const [field, expected, ok] of REQUIRED[data.type]) {
     if (ok(data[field])) continue
-    const given = Object.keys(data).filter(k => k !== 'type').join(', ') || 'nothing else'
+    const given = Object.keys(data).filter(k => k !== 'type' && data[k] !== undefined).join(', ') || 'nothing else'
     throw new Error(`${at} of type "${data.type}" needs "${field}" to be ${expected} (it has: ${given}). ${DOCS_HINT}`)
   }
 }
