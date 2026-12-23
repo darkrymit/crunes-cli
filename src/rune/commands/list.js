@@ -1,7 +1,7 @@
 import Table from 'cli-table3';
 import { loadConfig, CONFIG_HINT, LAYER, ROOTLESS } from '../../core/config.js'
 import { enumerateRunes } from '../enumerate.js'
-import { output } from '../../shared/output.js';
+import { output, useColor } from '../../shared/output.js';
 
 /**
  * Rune rows with the config layer each one came from. Runes contributed by a
@@ -50,7 +50,7 @@ export async function handler({
   const shownSource = ({ source, runtime }) =>
     runtime ? `${source} (${runtime === 'isolate' ? 'isolate' : `${runtime}, native`})` : source;
 
-  if (plain) {
+  if (plain || !process.stdout.isTTY) {
     for (const { key, name, description, source, runtime, layer } of entries) {
       process.stdout.write(`${key}\t${name ?? ''}\t${description ?? ''}\t${shownSource({ source, runtime })}\t${layer}\n`);
     }
@@ -63,7 +63,7 @@ export async function handler({
 
   const table = new Table({
     head: ['Key', 'Name', 'Description', 'Source', 'Layer'],
-    style: { head: ['cyan'] },
+    style: useColor() ? { head: ['cyan'] } : { head: [], border: [] },
   });
 
   for (const { key, name, description, source, runtime, layer } of entries) {
