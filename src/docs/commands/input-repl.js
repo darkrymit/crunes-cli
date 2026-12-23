@@ -8,8 +8,8 @@ export async function handler() {
 | \`type\` | \`text\` | \`args\` | When |
 |---|---|---|---|
 | \`'line'\` | raw input string (untrimmed) | — | Normal user input |
-| \`'interrupt'\` | \`''\` | — | Ctrl+C on an empty prompt |
-| \`'eof'\` | \`''\` | — | Ctrl+D or stdin closed |
+| \`'interrupt'\` | \`''\` | — | An \`interrupt\` line in JSONL mode while nothing is running |
+| \`'eof'\` | \`''\` | — | \`/exit\`, Ctrl+D or Ctrl+C on an empty prompt, or stdin closed |
 | \`'command'\` | — | \`ParsedArgs\` | Matched slash command (use \`args.$command\`) |
 
 ## 2. Return Values
@@ -34,7 +34,7 @@ export async function repl(args) {
 }
 
 export async function inputRepl(input) {
-  // Clean up and exit on Ctrl+C (empty prompt) or Ctrl+D
+  // Clean up when the input ends
   if (input.type === 'eof' || input.type === 'interrupt') {
     await replDb.close()
     replDb = null
