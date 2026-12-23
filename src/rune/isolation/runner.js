@@ -491,7 +491,7 @@ async function injectUtils(isolate, context, utils, _runeCallback, vars, project
     const child = spawnProcess(
       process.execPath,
       cliArgs,
-      { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, CRUNES_NO_TIMEOUT: '1' }, windowsHide: true }
+      { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }
     )
     const stdinInput = opts?.stdin
     if (stdinInput !== undefined && stdinInput !== null) {
@@ -1644,7 +1644,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
       isolate,
       runeKey,
       limitMs: isolateTimeoutMs,
-      busyMs: nested || process.env.CRUNES_NO_TIMEOUT ? null : DEFAULT_BUSY_LIMIT_MS,
+      busyMs: process.env.CRUNES_NO_TIMEOUT ? null : DEFAULT_BUSY_LIMIT_MS,
       signal: nested?.signal,
     })
   } catch (err) {

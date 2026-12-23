@@ -111,6 +111,21 @@ export async function run() {
     expect(call('branch').sections[0].data.content).toBe('leaf 1, leaf 2, leaf 3')
   })
 
+  it('stops an endless loop in a called rune when nothing sets a time limit', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { caller: runeEntry('caller', ['rune.run:*']), loops: runeEntry('loops') } },
+      [runePath('caller')]: `import { rune } from '@utils'
+export async function run() {
+  const results = await Promise.all([rune.exec('loops'), rune.exec('loops', [], { stdin: 'sent to a crunes of its own' })])
+  return results.map(r => r.exitCode).join(' ')
+}`,
+      [runePath('loops')]: 'export async function run() { await null; while (true) {} }',
+    })
+    const result = project.run(['run', 'caller'])
+    expect(result.code, result.report).toBe(0)
+    expect(result.stdout.trim()).toBe('124 124')
+  }, 60_000)
+
   it("ends a called rune at its own time limit, and with its caller's", () => {
     const limited = runeEntry('loops')
     limited.run.timeout = 1
