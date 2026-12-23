@@ -32,6 +32,13 @@ describe('sections', () => {
     expect(contents(project.run(['run', '--format', 'json', 'r']))).toEqual(['one', 'two'])
   })
 
+  it('leaves out what a condition did not produce', () => {
+    project = runeWith(`return [${text('a', 'first')}, false, null, undefined]`)
+    const result = project.run(['run', 'r'])
+    expect(result.code, result.report).toBe(0)
+    expect(result.stdout.trim()).toBe('first')
+  })
+
   it('prints a section once when it is emitted and also returned', () => {
     project = runeWith(`const s = ${text('a', 'first')}; section.emit(s); return s`)
     expect(contents(project.run(['run', '--format', 'json', 'r']))).toEqual(['first'])
