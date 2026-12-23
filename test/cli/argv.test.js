@@ -17,6 +17,12 @@ describe('hoistGlobalFlags', () => {
       .toEqual(['node', 'cli', '--cwd', './proj', '-p', 'cache', 'list', '--plugin'])
   })
 
+  it('reads -v as --verbose after a command, --version without one, and leaves a rune its own', () => {
+    expect(hoistGlobalFlags(['node', 'cli', 'run', '-v', 'm'])).toEqual(['node', 'cli', '--verbose', 'run', 'm'])
+    expect(hoistGlobalFlags(['node', 'cli', '-v'])).toEqual(['node', 'cli', '-v'])
+    expect(hoistGlobalFlags(['node', 'cli', 'run', 'm', '-v'])).toEqual(['node', 'cli', 'run', 'm', '-v'])
+  })
+
   it('handles --cwd=val inline form', () => {
     expect(hoistGlobalFlags(['node', 'cli', 'run', '--cwd=./dir', 'm']))
       .toEqual(['node', 'cli', '--cwd=./dir', 'run', 'm'])
