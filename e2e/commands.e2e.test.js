@@ -182,6 +182,23 @@ export async function run(args) { return 'RAN ' + JSON.stringify(args) }`,
   })
 })
 
+describe('a script rune that ends with a status of its own', () => {
+  it('passes it on in every format, and to a rune that calls it', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { check: { run: './check.mjs' }, caller: runeEntry('caller', ['rune.run:check']) } },
+      'check.mjs': `console.log('checked'); process.exit(7)`,
+      [runePath('caller')]: `import { rune } from '@utils'
+export async function run() { return 'ended with ' + (await rune.exec('check')).exitCode }`,
+    })
+    for (const format of ['text', 'json', 'jsonl']) {
+      const result = project.run(['run', '--format', format, 'check'])
+      expect(result.code, result.report).toBe(7)
+      if (format !== 'text') expect(JSON.parse(result.stdout)).toMatchObject({ type: 'error', code: 'RUN_FAILED' })
+    }
+    expect(project.run(['run', 'caller']).stdout.trim()).toBe('ended with 7')
+  })
+})
+
 describe('repl', () => {
   it('is not affected by a json default meant for runs', () => {
     project = makeProject({

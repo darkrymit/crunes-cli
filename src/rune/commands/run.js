@@ -1,5 +1,5 @@
 import { loadConfig, CONFIG_HINT } from '../../core/config.js'
-import { CallDepthError, RuneTimeoutError, TIMEOUT_STATUS } from '../../core/errors.js'
+import { CallDepthError, RuneTimeoutError, ScriptExitError, TIMEOUT_STATUS } from '../../core/errors.js'
 import { runRune, describeConfigLayers } from '../resolver.js'
 import { denialFields, permissionHint } from './denial-hint.js'
 import { renderSection } from '../../shared/render.js'
@@ -226,7 +226,7 @@ export async function handler({
       ...denialFields(err.message, denied),
       ...(err instanceof CallDepthError && { code: 'CALL_DEPTH' }),
     })
-    return io.exitAfterRune(1)
+    return io.exitAfterRune(err instanceof ScriptExitError ? err.exitCode : 1)
   }
 
   if (sections?.directExitCode !== undefined) return io.exit(sections.directExitCode)

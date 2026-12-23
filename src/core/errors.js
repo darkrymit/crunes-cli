@@ -21,6 +21,15 @@ export class RuneStoppedError extends Error {
   }
 }
 
+/** A script rune whose output crunes captured ended with a status other than 0. */
+export class ScriptExitError extends Error {
+  constructor(runeKey, exitCode, signal) {
+    super(`Rune "${runeKey}" exited with status ${exitCode}${signal ? ` (${signal})` : ''}.`)
+    this.name = 'ScriptExitError'
+    this.exitCode = exitCode
+  }
+}
+
 export class RuneTimeoutError extends Error {
   constructor(runeKey, limitMs) {
     super(`Rune "${runeKey ?? 'rune'}" timed out after ${limitMs / 1000}s and was stopped.`)
