@@ -7,6 +7,7 @@ const KIND_INTERFACE = 256
 const KIND_PROPERTY  = 1024
 const KIND_METHOD    = 2048
 const KIND_CTOR      = 512
+const KIND_TYPE_ALIAS = 2097152
 
 function commentText(comment) {
   if (!comment?.summary) return ''
@@ -36,6 +37,7 @@ function typeStr(typeObj) {
   }
   if (typeObj.type === 'union')        return typeObj.types.map(typeStr).join(' | ')
   if (typeObj.type === 'intersection') return typeObj.types.map(typeStr).join(' & ')
+  if (typeObj.type === 'tuple')        return `[${(typeObj.elements ?? []).map(typeStr).join(', ')}]`
   if (typeObj.type === 'array')        return `${typeStr(typeObj.elementType)}[]`
   if (typeObj.type === 'reflection')   return reflectionTypeStr(typeObj.declaration)
   return typeObj.type ?? 'unknown'
@@ -168,6 +170,14 @@ function walkChildren(children) {
         kind: 'variable',
         name: child.name,
         type: typeStr(child.type),
+        description: commentText(child.comment) || undefined,
+      })
+    } else if (child.kind === KIND_TYPE_ALIAS) {
+      members.push({
+        kind: 'type',
+        name: child.name,
+        type: typeStr(child.type),
+        ...(child.type?.type === 'union' ? { variants: child.type.types.map(typeStr) } : {}),
         description: commentText(child.comment) || undefined,
       })
     } else if (child.kind === KIND_CLASS) {

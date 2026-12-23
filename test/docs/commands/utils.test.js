@@ -27,6 +27,13 @@ describe('help utils handler', () => {
     expect(written.join('')).toContain('ws')
   })
 
+  it('shows the shape of every section kind', async () => {
+    await handler({ namespaces: ['section'] })
+    const out = written.join('')
+    expect(out).toContain('| { columns: string[]; rows: unknown[][]; type: "table" }')
+    expect(out).toContain('| { pairs: [string, unknown][]; type: "kv" }')
+  })
+
   it('multiple namespaces renders both headers', async () => {
     await handler({ namespaces: ['ws', 'fs'] })
     const out = written.join('')
