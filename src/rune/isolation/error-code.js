@@ -1,5 +1,10 @@
 import ivm from 'isolated-vm'
 
+/** Why a request failed: Node keeps it in the cause. An aborted one has a number there, which is no such code. */
+export function systemCode(err) {
+  return [err.code, err.cause?.code].find(code => typeof code === 'string')
+}
+
 /**
  * An error loses every property but its message and stack on its way into an isolate, and with them
  * the `code` a rune tells a missing file by. So the code travels as the last line of the stack; the

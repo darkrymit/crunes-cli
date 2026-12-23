@@ -16,6 +16,10 @@ function __restoreCode(err) {
   return err
 }
 
+function __failure(message, code) {
+  return Object.assign(new Error(message), code && { code })
+}
+
 function __withErrorCodes(ref) {
   const call = method => (...args) => {
     let result
@@ -1125,10 +1129,10 @@ globalThis.utils = {
             for (const c of streamChunks) { merged.set(c, offset); offset += c.byteLength }
             resolve(merged)
           }
-          const onError = async (msg) => {
-            if (streamStreamController) streamStreamController.error(new Error(msg))
-            streamRejectMeta(new Error(msg))
-            reject(new Error(msg))
+          const onError = async (msg, code) => {
+            if (streamStreamController) streamStreamController.error(__failure(msg, code))
+            streamRejectMeta(__failure(msg, code))
+            reject(__failure(msg, code))
           }
           $__utils_http_body_reader.apply(
             undefined,
@@ -1176,10 +1180,10 @@ globalThis.utils = {
           for (const c of chunks) { merged.set(c, offset); offset += c.byteLength }
           resolve(merged)
         }
-        const onError = async (msg) => {
-          if (streamController) streamController.error(new Error(msg))
-          rejectMeta(new Error(msg))
-          reject(new Error(msg))
+        const onError = async (msg, code) => {
+          if (streamController) streamController.error(__failure(msg, code))
+          rejectMeta(__failure(msg, code))
+          reject(__failure(msg, code))
         }
         const fetchArgs = [url, { ...opts, body: serializedBody }, onChunk, onEnd, onError, ...signalArgs]
         $__utils_http_fetch.apply(

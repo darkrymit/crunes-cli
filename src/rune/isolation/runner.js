@@ -31,7 +31,7 @@ import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
 import { childEnv, jobEnv, withCall } from '../call-chain.js'
 import { noteIsolateStillEnding } from '../../shared/exit.js'
 import { checkedSection } from '../../shared/section.js'
-import { keepingErrorCodes } from './error-code.js'
+import { keepingErrorCodes, systemCode } from './error-code.js'
 import { extractSchema } from './schema-builder.js'
 import { withTimeLimit, DEFAULT_BUSY_LIMIT_MS } from './time-limit.js'
 import { RuneStoppedError, RuneTimeoutError } from '../../core/errors.js'
@@ -1002,7 +1002,7 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
       }
       await onEnd.apply(undefined, [], { result: { promise: true } })
     } catch (err) {
-      await onError.apply(undefined, [err.message], { arguments: { copy: true }, result: { promise: true } })
+      await onError.apply(undefined, [err.message, systemCode(err)], { arguments: { copy: true }, result: { promise: true } })
     }
   }))
   setGlobal('$__utils_http_body_reader', new ivm.Reference(async (urlRef, optsRef, pullChunk, onChunk, onEnd, onError, signalListenerRef) => {
@@ -1041,7 +1041,7 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
       }
       await onEnd.apply(undefined, [], { result: { promise: true } })
     } catch (err) {
-      await onError.apply(undefined, [err.message], { arguments: { copy: true }, result: { promise: true } })
+      await onError.apply(undefined, [err.message, systemCode(err)], { arguments: { copy: true }, result: { promise: true } })
     }
   }))
   setGlobal('$__utils_env_read', new ivm.Reference(async (key, fallback) => {

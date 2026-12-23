@@ -39,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Security: **Global denies** no longer disappear when a project entry sets only `allow` for the same rune
 - **Input a program does not read** no longer stops crunes with `EPIPE`
 - **A rune that runs out of memory** says so instead of "Isolate is already disposed"
-- **Error codes reach runes**: `err.code`, such as `ENOENT` for a missing file, was always undefined inside a sandboxed rune
+- **Error codes reach runes**: `err.code`, such as `ENOENT` for a missing file or `ECONNREFUSED` for a failed `fetch`, was always undefined inside a sandboxed rune
 - **`-v`**: Works between `run` and the rune key, and after the key belongs to the rune
 - **`template apply`** replaces an existing rune only when told to
 - **`version`** never offers an older version
