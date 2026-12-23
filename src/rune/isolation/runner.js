@@ -31,6 +31,7 @@ import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
 import { childEnv, jobEnv, withCall } from '../call-chain.js'
 import { noteIsolateStillEnding } from '../../shared/exit.js'
 import { checkedSection } from '../../shared/section.js'
+import { keepingErrorCodes } from './error-code.js'
 import { extractSchema } from './schema-builder.js'
 import { withTimeLimit, DEFAULT_BUSY_LIMIT_MS } from './time-limit.js'
 import { RuneStoppedError, RuneTimeoutError } from '../../core/errors.js'
@@ -128,7 +129,7 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
   callChain ??= withCall(currentRuneKey ?? 'rune')
   const jail = context.global
   const setOps = []
-  const setGlobal = (k, v) => setOps.push(jail.set(k, v))
+  const setGlobal = (k, v) => setOps.push(jail.set(k, keepingErrorCodes(v)))
   // Wrap async Reference callbacks so their rejected promises are caught on the
   // host side, preventing Node unhandledRejection events. ivm still receives the
   // rejection via its own internal .then() chain and propagates it into the isolate.
