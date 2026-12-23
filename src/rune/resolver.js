@@ -10,7 +10,7 @@ import { describeRunBlock, runRunBlock } from './native/run-block.js'
 import { scopedPermissions, blockModule, blockOf } from '../core/rune-entry.js'
 import { overlay } from '../core/extend.js'
 import { expandVars } from '../core/placeholders.js'
-import { assertSection } from '../shared/section.js'
+import { checkedSection } from '../shared/section.js'
 
 export { getRune, normaliseRune }
 
@@ -191,10 +191,7 @@ function normaliseResult(result) {
   const items = (Array.isArray(result) ? result : [result]).filter(item => item != null && item !== false)
   let strings = 0
   return items.map(item => {
-    if (typeof item !== 'string') {
-      assertSection(item)
-      return item
-    }
+    if (typeof item !== 'string') return checkedSection(item)
     strings++
     const name = strings === 1 ? 'output' : `output-${strings}`
     return { name, attrs: {}, data: { type: 'markdown', content: item } }

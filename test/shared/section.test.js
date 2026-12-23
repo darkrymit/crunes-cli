@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { assertSection } from '../../src/shared/section.js'
+import { checkedSection } from '../../src/shared/section.js'
 
-const check = data => () => assertSection({ name: 's', data })
+const check = data => () => checkedSection({ name: 's', data })
 
-describe('assertSection', () => {
+describe('checkedSection', () => {
   it('accepts every kind in its documented shape', () => {
     const tree = { name: 'src', description: 'code', children: [{ name: 'a.js', description: '' }] }
     for (const data of [
@@ -32,6 +32,13 @@ describe('assertSection', () => {
   })
 
   it('refuses a section without a name', () => {
-    expect(() => assertSection({ data: { type: 'text', content: 'x' } })).toThrow('section.create')
+    expect(() => checkedSection({ data: { type: 'text', content: 'x' } })).toThrow('section.create')
+  })
+
+  it('turns a number given as text into text, and refuses other values', () => {
+    for (const type of ['markdown', 'text', 'code']) {
+      expect(checkedSection({ name: 's', data: { type, content: 0 } }).data).toEqual({ type, content: '0' })
+      for (const content of [undefined, null, true, {}, ['a']]) expect(check({ type, content })).toThrow('needs "content" to be a string')
+    }
   })
 })
