@@ -1146,6 +1146,7 @@ globalThis.utils = {
             { arguments: { reference: true }, result: { promise: true } }
           )
         })
+        streamBytesPromise.catch(() => {}) // see bytesPromise below
         const streamMeta = await streamMetaPromise
         const streamBodyStream = new ReadableStream({
           start(c) { streamStreamController = c },
@@ -1195,6 +1196,9 @@ globalThis.utils = {
         )
       })
 
+      // A request that fails rejects this too. Unhandled, that would surface as an error of whatever
+      // the isolate does next, such as the next input of a REPL.
+      bytesPromise.catch(() => {})
       const meta = await metaPromise
 
       const bodyStream = new ReadableStream({

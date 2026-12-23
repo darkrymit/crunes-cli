@@ -67,4 +67,20 @@ describe('a fetch with a signal', () => {
     const url = await listen(http.createServer((req, res) => res.end('hi')))
     expect(await caught(`await (await fetch('${url}', { signal: AbortSignal.timeout(5_000) })).text()`)).toEqual({ done: true })
   })
+
+  it('fails only the REPL input that made it, not the next one', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { r: { ...runeEntry('r'), repl: { command: runePath('r'), permissions: { allow: ['http.fetch:*::**'] } } } } },
+      [runePath('r')]: `export async function run() {}
+export async function inputRepl({ type, text }) {
+  if (type !== 'line') return
+  try { await fetch('http://127.0.0.1:1/', text === 'stream' ? { method: 'POST', body: new ReadableStream({ start(c) { c.close() } }) } : {}) }
+  catch { console.log('caught ' + text) }
+}`,
+    })
+    const input = ['plain', 'stream', 'last'].map(text => JSON.stringify({ type: 'line', text, id: text })).join('\n') + '\n'
+    const events = project.run(['repl', '--format', 'jsonl', 'r'], { input }).stdout.trim().split('\n').map(line => JSON.parse(line))
+    expect(events.filter(e => e.type === 'log').map(e => e.message)).toEqual(['caught plain', 'caught stream', 'caught last'])
+    expect(events.filter(e => e.type === 'error')).toEqual([])
+  })
 })
