@@ -1,5 +1,5 @@
 import { loadRegistry } from '../registry.js'
-import { loadConfig } from '../../core/config.js'
+import { enabledPluginKeys, loadConfig, PLUGIN_LAYERS } from '../../core/config.js'
 import { loadPluginJson } from '../manifest.js'
 import { isNativeRune } from '../native.js'
 
@@ -17,18 +17,15 @@ export async function handler({ format = 'md', projectRoot = process.cwd() } = {
     return
   }
 
-  let enabledKeys = new Set()
+  const enabledIn = new Map()
   try {
-    const config = await loadConfig(projectRoot)
-    for (const [k, v] of Object.entries(config.plugins ?? {})) {
-      if (v) enabledKeys.add(k)
-    }
+    const config = loadConfig(projectRoot)
+    for (const key of enabledPluginKeys(config)) enabledIn.set(key, config[PLUGIN_LAYERS][key])
   } catch {
     // Non-fatal if config fails to load
   }
 
   for (const [key, entry] of plugins) {
-    const isEnabled = enabledKeys.has(key)
     let hasNative = false
     try {
       if (entry.path) {
@@ -39,7 +36,7 @@ export async function handler({ format = 'md', projectRoot = process.cwd() } = {
       // ignore
     }
     const tags = []
-    if (isEnabled) tags.push('[enabled]')
+    if (enabledIn.has(key)) tags.push(`[enabled: ${enabledIn.get(key)}]`)
     if (hasNative) tags.push('(native runes)')
     const tagStr = tags.length ? ` ${tags.join(' ')}` : ''
     console.log(`${key}  v${entry.version}${tagStr}`)

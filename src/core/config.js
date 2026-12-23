@@ -26,6 +26,8 @@ function isObject(item) {
 }
 
 export const LAYER = Symbol.for('crunes.layer')
+/** On a loaded config: the lowest layer that turns each plugin on. */
+export const PLUGIN_LAYERS = Symbol.for('crunes.pluginLayers')
 
 const BLOCKS = ['run', 'args', 'repl']
 
@@ -371,20 +373,25 @@ function readLayer(filePath, label, base, layer, unsaved) {
 
 export function loadConfig(dir, { unsaved = null } = {}) {
   const layers = []
+  const pluginLayers = {}
+  const notePlugins = (raw, layer) => { for (const key of enabledPluginKeys(raw)) pluginLayers[key] ??= layer }
 
   if (process.env.CRUNES_NO_GLOBAL !== '1') {
     const storeRoot = getStorePath()
     const globalPath = join(storeRoot, 'config.json')
     const globalRaw = readLayer(globalPath, globalPath, storeRoot, 'global', unsaved)
+    notePlugins(globalRaw, 'global')
     if (globalRaw) layers.push(absolutizeEntryPaths(globalRaw, storeRoot, 'global'))
   }
 
   const sharedRaw = readLayer(join(dir, '.crunes', 'config.json'), 'config.json', dir, 'project', unsaved)
   const rootless = sharedRaw === null
+  notePlugins(sharedRaw, 'project')
 
   if (sharedRaw) {
     layers.push(absolutizeEntryPaths(sharedRaw, dir, 'project'))
     const localRaw = readLayer(join(dir, '.crunes', 'config.local.json'), 'config.local.json', dir, 'local', unsaved)
+    notePlugins(localRaw, 'local')
     if (localRaw) layers.push(absolutizeEntryPaths(localRaw, dir, 'local'))
   }
 
@@ -392,5 +399,6 @@ export function loadConfig(dir, { unsaved = null } = {}) {
   settleEntries(merged)
   validateMergedRunBlocks(merged, 'config (merged layers)')
   merged[ROOTLESS] = rootless
+  merged[PLUGIN_LAYERS] = pluginLayers
   return merged
 }

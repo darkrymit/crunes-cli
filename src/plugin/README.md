@@ -13,7 +13,7 @@ Plugin lifecycle management: discover, install, uninstall, enable, disable, upda
 - **commands/uninstall.js** — `handler({ name, yes, projectRoot })` — uninstalls a plugin with optional confirmation.
 - **commands/enable.js** — `handler({ name, projectRoot })` — enables an installed plugin in project config.
 - **commands/disable.js** — `handler({ name, projectRoot })` — disables an installed plugin in project config.
-- **commands/list.js** — `handler({ format })` — lists installed plugins in md or json format.
+- **commands/list.js** — `handler({ format, projectRoot })` — lists installed plugins in md or json format, and which config layer enables each.
 - **commands/update.js** — `handler({ name, projectRoot })` — updates a specific plugin or all installed plugins.
 - **commands/create.js** — `handler({ name, description, author, license, out, yes, projectRoot })` — scaffolds a new plugin project with `plugin.json`, `marketplace.json`, example rune, template, README, and CHANGELOG.
 

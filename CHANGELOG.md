@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING — a denied permission ends with status 77**, in `run` and when a REPL cannot start; it was 1
 - **A script's exit status** is crunes's own with `--format jsonl` and for a rune that calls it, as in text; it was 1
 - **`job list` only shows**: It used to delete the finished jobs it found. It lists the running ones, says how many have finished, and `--all` covers every folder
+- **`plugin list`** says which config enables a plugin: `[enabled: global]` instead of `[enabled]`
 - **Exit status 2 for wrong usage**: Unknown flags and commands suggest the closest name
 - **Global flags** such as `--cwd` and `-p` may stand anywhere before the rune key
 - **`rune.exec` runs sandboxed runes inside the same crunes**, several times faster; scripts, `repl` and `stdin` still start another one
@@ -56,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A mistyped rune name** gets a suggestion, and the runes of plugins are listed too; `config allow` and `deny` say that there is no such rune
 - **`job kill`, and `job.kill` in a rune, could stop another program**: Process numbers are used again, so an ended job may share its number with a program of today. A process now counts as the job only when it started with it, also for `job.exists` and `job list`
 - **`cache clear`, `delete` and `unset`** find the caches of the project; they said there was no such cache
+- **`list -g`** includes the runes of plugins the global config enables
 - **Tree nodes without a description** no longer print `undefined`
 - **`config set`, `allow` and `deny` with `--layer global`** make the global config when there is none yet
 - **`-v`**: Works between `run` and the rune key, and after the key belongs to the rune

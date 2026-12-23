@@ -228,7 +228,7 @@ export function buildProgram() {
     .description('List all registered runes')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .option('-p, --plain', 'plain output: no colors, no box-drawing, plain symbols — optimised for AI/pipe use')
-    .option('-g, --global', 'list only runes from the global config (~/.crunes/config.json)')
+    .option('-g, --global', 'list only runes of the global config (~/.crunes/config.json) and of the plugins it enables')
     .action(async (opts) => {
       const { handler } = await import('../rune/commands/list.js')
       await handler({ format: opts.format, plain: !!program.opts().plain || !!opts.plain, projectRoot: projectRoot(), configRoot: configRoot(), global: !!opts.global })

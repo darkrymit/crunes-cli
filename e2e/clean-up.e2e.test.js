@@ -106,3 +106,15 @@ export async function run() {
     expect(keys()).toEqual([one])
   })
 })
+
+describe('plugin list', () => {
+  it('says which config enables a plugin', () => {
+    project = makeProject({ '.crunes/config.json': { plugins: { 'm@a': true, 'm@b': true } } })
+    const entry = { path: '/nowhere', version: '1.0.0' }
+    project.writeStore({
+      'config.json': { plugins: { 'm@a': true } },
+      'plugins.json': { format: '1', plugins: { 'm@a': entry, 'm@b': entry, 'm@c': entry } },
+    })
+    expect(ok(['plugin', 'list'])).toBe('m@a  v1.0.0 [enabled: global]\nm@b  v1.0.0 [enabled: project]\nm@c  v1.0.0\n')
+  })
+})

@@ -1,5 +1,5 @@
 import Table from 'cli-table3';
-import { loadConfig, CONFIG_HINT, LAYER, ROOTLESS } from '../../core/config.js'
+import { loadConfig, CONFIG_HINT, enabledPluginKeys, LAYER, PLUGIN_LAYERS, ROOTLESS } from '../../core/config.js'
 import { enumerateRunes } from '../enumerate.js'
 import { output, useColor } from '../../shared/output.js';
 
@@ -9,13 +9,17 @@ import { output, useColor } from '../../shared/output.js';
  */
 export async function collectListRows({ projectRoot = process.cwd(), configRoot, global = false } = {}) {
   const config = loadConfig(configRoot ?? projectRoot)
+  if (global) {
+    config.plugins = Object.fromEntries(
+      enabledPluginKeys(config).filter(key => config[PLUGIN_LAYERS][key] === 'global').map(key => [key, true]))
+  }
   const entries = await enumerateRunes(config)
   const rows = entries.map(entry => ({
     ...entry,
     layer: config.runes?.[entry.key] ? (config.runes[entry.key][LAYER] ?? 'project') : 'plugin',
   }))
   return {
-    rows: global ? rows.filter(r => r.layer === 'global') : rows,
+    rows: global ? rows.filter(r => r.layer === 'global' || r.layer === 'plugin') : rows,
     rootless: config[ROOTLESS] === true,
   }
 }
