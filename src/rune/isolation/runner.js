@@ -28,6 +28,7 @@ import { parseArgs } from '../api/args-parser.js'
 import { RuneSession } from '../api/rune.js'
 import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
 import { assertSection } from '../../shared/section.js'
+import { extractSchema } from './schema-builder.js'
 import { withTimeLimit, DEFAULT_BUSY_LIMIT_MS } from './time-limit.js'
 import { RuneStoppedError, RuneTimeoutError } from '../../core/errors.js'
 
@@ -1604,55 +1605,8 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     await context.eval('delete globalThis.$__hostRequire')
     // Extract args schema from rune if it exports args(), then parse on host.
     // use(args) always receives a parsed args object; args._ holds data positionals (command tokens stripped), args.$raw holds the original array.
-    let parsedArgs
-    let schema = null
-    if (await context.eval('typeof __crunes_args !== "undefined"')) {
-      schema = await context.evalClosure(
-        `return (async () => {
-          const b = (() => {
-            const opts = [], pos = [], exs = [], cmds = []
-            const createBuilder = (subName, subDesc) => {
-              const sOpts = [], sPos = [], sExs = [], sCmds = []
-              const subBuilder = {
-                option(flags, description, def) { sOpts.push({ flags, description, def }); return subBuilder },
-                positional(spec, description)   { sPos.push({ spec, description }); return subBuilder },
-                example(usage, description)     { sExs.push({ usage, description }); return subBuilder },
-                command(name, description, callback) {
-                  const nestedBuilder = createBuilder(name, description)
-                  if (typeof callback === 'function') {
-                    callback(nestedBuilder)
-                  }
-                  sCmds.push(nestedBuilder.build())
-                  return subBuilder
-                },
-                build() { return { name: subName, description: subDesc, options: sOpts, positionals: sPos, examples: sExs, commands: sCmds } }
-              }
-              return subBuilder
-            }
-            const rootBuilder = {
-              option(flags, description, def) { opts.push({ flags, description, def }); return rootBuilder },
-              positional(spec, description)   { pos.push({ spec, description }); return rootBuilder },
-              example(usage, description)     { exs.push({ usage, description }); return rootBuilder },
-              command(name, description, callback) {
-                const subBuilder = createBuilder(name, description)
-                if (typeof callback === 'function') {
-                  callback(subBuilder)
-                }
-                cmds.push(subBuilder.build())
-                return rootBuilder
-              },
-              build() { return { options: opts, positionals: pos, examples: exs, commands: cmds } }
-            }
-            return rootBuilder
-          })()
-          const res = await __crunes_args(b)
-          return (res && typeof res.build === 'function') ? res.build() : res
-        })()`,
-        [],
-        { result: { promise: true, copy: true } }
-      )
-    }
-    parsedArgs = parseArgs(args, schema)
+    const schema = await extractSchema(context, 'args')
+    const parsedArgs = parseArgs(args, schema)
     if (cachedSchema === undefined) {
       await context.evalClosure('globalThis.__crunes_setSchemas({ args: $0 })', [JSON.stringify(schema ?? null)])
       if (runeKey !== null) await writeSchemaCache(runeKey, 'args', runeFile, vars, schema ?? null, projectDir).catch(() => {})
@@ -1791,58 +1745,7 @@ export async function getArgsSchema(runeFile, effective, projectDir, {
     await runeMod.evaluate({ timeout: isolateTimeoutMs })
     await context.eval('delete globalThis.$__hostRequire')
 
-    const hasArgsExport = await context.eval('typeof __crunes_args !== "undefined"')
-    if (!hasArgsExport) {
-      if (runeKey !== null) {
-        await writeSchemaCache(runeKey, 'args', runeFile, vars, null, projectDir).catch(() => {})
-      }
-      return null
-    }
-
-    const schema = await context.evalClosure(
-      `return (async () => {
-        const b = (() => {
-          const opts = [], pos = [], exs = [], cmds = []
-          const createBuilder = (subName, subDesc) => {
-            const sOpts = [], sPos = [], sExs = [], sCmds = []
-            const subBuilder = {
-              option(flags, description, def) { sOpts.push({ flags, description, def }); return subBuilder },
-              positional(spec, description)   { sPos.push({ spec, description }); return subBuilder },
-              example(usage, description)     { sExs.push({ usage, description }); return subBuilder },
-              command(name, description, callback) {
-                const nestedBuilder = createBuilder(name, description)
-                if (typeof callback === 'function') {
-                  callback(nestedBuilder)
-                }
-                sCmds.push(nestedBuilder.build())
-                return subBuilder
-              },
-              build() { return { name: subName, description: subDesc, options: sOpts, positionals: sPos, examples: sExs, commands: sCmds } }
-            }
-            return subBuilder
-          }
-          const rootBuilder = {
-            option(flags, description, def) { opts.push({ flags, description, def }); return rootBuilder },
-            positional(spec, description)   { pos.push({ spec, description }); return rootBuilder },
-            example(usage, description)     { exs.push({ usage, description }); return rootBuilder },
-            command(name, description, callback) {
-              const subBuilder = createBuilder(name, description)
-              if (typeof callback === 'function') {
-                callback(subBuilder)
-              }
-              cmds.push(subBuilder.build())
-              return rootBuilder
-            },
-            build() { return { options: opts, positionals: pos, examples: exs, commands: cmds } }
-          }
-          return rootBuilder
-        })()
-        const res = await __crunes_args(b)
-        return (res && typeof res.build === 'function') ? res.build() : res
-      })()`,
-      [],
-      { timeout: isolateTimeoutMs, result: { promise: true, copy: true } }
-    )
+    const schema = await extractSchema(context, 'args', { timeout: isolateTimeoutMs })
     if (runeKey !== null) {
       await writeSchemaCache(runeKey, 'args', runeFile, vars, schema, projectDir).catch(() => {})
     }
@@ -1908,95 +1811,9 @@ export async function getReplSchema(runeFile, effective, args, projectDir, {
     await runeMod.evaluate({ timeout: isolateTimeoutMs })
     await context.eval('delete globalThis.$__hostRequire')
 
-    // Extract argsRepl schema
-    let argsSchema = null
-    if (await context.eval('typeof __crunes_argsRepl !== "undefined"')) {
-      argsSchema = await context.evalClosure(
-        `return (async () => {
-          const b = (() => {
-            const opts = [], pos = [], exs = [], cmds = []
-            const createBuilder = (subName, subDesc) => {
-              const sOpts = [], sPos = [], sExs = [], sCmds = []
-              const subBuilder = {
-                option(flags, description, def) { sOpts.push({ flags, description, def }); return subBuilder },
-                positional(spec, description)   { sPos.push({ spec, description }); return subBuilder },
-                example(usage, description)     { sExs.push({ usage, description }); return subBuilder },
-                command(name, description, callback) {
-                  const nestedBuilder = createBuilder(name, description)
-                  if (typeof callback === 'function') callback(nestedBuilder)
-                  sCmds.push(nestedBuilder.build())
-                  return subBuilder
-                },
-                build() { return { name: subName, description: subDesc, options: sOpts, positionals: sPos, examples: sExs, commands: sCmds } }
-              }
-              return subBuilder
-            }
-            const rootBuilder = {
-              option(flags, description, def) { opts.push({ flags, description, def }); return rootBuilder },
-              positional(spec, description)   { pos.push({ spec, description }); return rootBuilder },
-              example(usage, description)     { exs.push({ usage, description }); return rootBuilder },
-              command(name, description, callback) {
-                const subBuilder = createBuilder(name, description)
-                if (typeof callback === 'function') callback(subBuilder)
-                cmds.push(subBuilder.build())
-                return rootBuilder
-              },
-              build() { return { options: opts, positionals: pos, examples: exs, commands: cmds } }
-            }
-            return rootBuilder
-          })()
-          const res = await __crunes_argsRepl(b)
-          return (res && typeof res.build === 'function') ? res.build() : res
-        })()`,
-        [],
-        { timeout: isolateTimeoutMs, result: { promise: true, copy: true } }
-      )
-    }
+    const argsSchema = await extractSchema(context, 'argsRepl', { timeout: isolateTimeoutMs })
 
-    // Extract commandsRepl schema (root .option/.positional/.example are no-ops)
-    let commandsSchema = null
-    if (await context.eval('typeof __crunes_commandsRepl !== "undefined"')) {
-      commandsSchema = await context.evalClosure(
-        `return (async () => {
-          const b = (() => {
-            const cmds = []
-            const createBuilder = (subName, subDesc) => {
-              const sOpts = [], sPos = [], sExs = [], sCmds = []
-              const subBuilder = {
-                option(flags, description, def) { sOpts.push({ flags, description, def }); return subBuilder },
-                positional(spec, description)   { sPos.push({ spec, description }); return subBuilder },
-                example(usage, description)     { sExs.push({ usage, description }); return subBuilder },
-                command(name, description, callback) {
-                  const nestedBuilder = createBuilder(name, description)
-                  if (typeof callback === 'function') callback(nestedBuilder)
-                  sCmds.push(nestedBuilder.build())
-                  return subBuilder
-                },
-                build() { return { name: subName, description: subDesc, options: sOpts, positionals: sPos, examples: sExs, commands: sCmds } }
-              }
-              return subBuilder
-            }
-            const rootBuilder = {
-              option() { return rootBuilder },
-              positional() { return rootBuilder },
-              example() { return rootBuilder },
-              command(name, description, callback) {
-                const subBuilder = createBuilder(name, description)
-                if (typeof callback === 'function') callback(subBuilder)
-                cmds.push(subBuilder.build())
-                return rootBuilder
-              },
-              build() { return { commands: cmds } }
-            }
-            return rootBuilder
-          })()
-          const res = await __crunes_commandsRepl(b)
-          return (res && typeof res.build === 'function') ? res.build() : res
-        })()`,
-        [],
-        { timeout: isolateTimeoutMs, result: { promise: true, copy: true } }
-      )
-    }
+    const commandsSchema = await extractSchema(context, 'commandsRepl', { timeout: isolateTimeoutMs })
 
     if (runeKey !== null) {
       await Promise.all([
@@ -2142,49 +1959,7 @@ async function bootRepl({
   }
 
   // Parse argsRepl schema if exported, else no schema
-  let argsSchema = null
-  if (await context.eval('typeof __crunes_argsRepl !== "undefined"')) {
-    argsSchema = await context.evalClosure(
-      `return (async () => {
-        const b = (() => {
-          const opts = [], pos = [], exs = [], cmds = []
-          const createBuilder = (subName, subDesc) => {
-            const sOpts = [], sPos = [], sExs = [], sCmds = []
-            const subBuilder = {
-              option(flags, description, def) { sOpts.push({ flags, description, def }); return subBuilder },
-              positional(spec, description)   { sPos.push({ spec, description }); return subBuilder },
-              example(usage, description)     { sExs.push({ usage, description }); return subBuilder },
-              command(name, description, callback) {
-                const nestedBuilder = createBuilder(name, description)
-                if (typeof callback === 'function') callback(nestedBuilder)
-                sCmds.push(nestedBuilder.build())
-                return subBuilder
-              },
-              build() { return { name: subName, description: subDesc, options: sOpts, positionals: sPos, examples: sExs, commands: sCmds } }
-            }
-            return subBuilder
-          }
-          const rootBuilder = {
-            option(flags, description, def) { opts.push({ flags, description, def }); return rootBuilder },
-            positional(spec, description)   { pos.push({ spec, description }); return rootBuilder },
-            example(usage, description)     { exs.push({ usage, description }); return rootBuilder },
-            command(name, description, callback) {
-              const subBuilder = createBuilder(name, description)
-              if (typeof callback === 'function') callback(subBuilder)
-              cmds.push(subBuilder.build())
-              return rootBuilder
-            },
-            build() { return { options: opts, positionals: pos, examples: exs, commands: cmds } }
-          }
-          return rootBuilder
-        })()
-        const res = await __crunes_argsRepl(b)
-        return (res && typeof res.build === 'function') ? res.build() : res
-      })()`,
-      [],
-      { timeout: 30_000, result: { promise: true, copy: true } }
-    )
-  }
+  const argsSchema = await extractSchema(context, 'argsRepl', { timeout: 30_000 })
   const parsedArgs = parseArgs(args, argsSchema)
   if (cachedArgs === undefined) await learnSchema('argsRepl', 'args', argsSchema)
 
@@ -2199,50 +1974,7 @@ async function bootRepl({
     if (typeof initResult === 'string') initialPrompt = initResult
   }
 
-  // Extract commandsRepl schema (same inline builder pattern as argsRepl)
-  let commandsSchema = null
-  if (await context.eval('typeof __crunes_commandsRepl !== "undefined"')) {
-    commandsSchema = await context.evalClosure(
-      `return (async () => {
-        const b = (() => {
-          const cmds = []
-          const createBuilder = (subName, subDesc) => {
-            const sOpts = [], sPos = [], sExs = [], sCmds = []
-            const subBuilder = {
-              option(flags, description, def) { sOpts.push({ flags, description, def }); return subBuilder },
-              positional(spec, description)   { sPos.push({ spec, description }); return subBuilder },
-              example(usage, description)     { sExs.push({ usage, description }); return subBuilder },
-              command(name, description, callback) {
-                const nestedBuilder = createBuilder(name, description)
-                if (typeof callback === 'function') callback(nestedBuilder)
-                sCmds.push(nestedBuilder.build())
-                return subBuilder
-              },
-              build() { return { name: subName, description: subDesc, options: sOpts, positionals: sPos, examples: sExs, commands: sCmds } }
-            }
-            return subBuilder
-          }
-          const rootBuilder = {
-            option() { return rootBuilder },
-            positional() { return rootBuilder },
-            example() { return rootBuilder },
-            command(name, description, callback) {
-              const subBuilder = createBuilder(name, description)
-              if (typeof callback === 'function') callback(subBuilder)
-              cmds.push(subBuilder.build())
-              return rootBuilder
-            },
-            build() { return { commands: cmds } }
-          }
-          return rootBuilder
-        })()
-        const res = await __crunes_commandsRepl(b)
-        return (res && typeof res.build === 'function') ? res.build() : res
-      })()`,
-      [],
-      { timeout: 30_000, result: { promise: true, copy: true } }
-    )
-  }
+  const commandsSchema = await extractSchema(context, 'commandsRepl', { timeout: 30_000 })
   if (cachedCommands === undefined) await learnSchema('commandsRepl', 'commands', commandsSchema)
 
   // Call bannerRepl(args) once after repl — captures banner text
