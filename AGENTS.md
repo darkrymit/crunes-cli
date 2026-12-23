@@ -72,7 +72,7 @@ npm test && npm run build && node dist/cli.js --help
 
 **Stack:** Node.js ≥ 24 • ESM • esbuild (bundler) • commander (CLI parsing) • isolated-vm (VM sandboxing) • vitest (testing)
 
-**Entry Point:** `src/cli/cli.js` — Process bootstrapper, Node.js snapshot workarounds, and command router.
+**Entry Point:** `src/cli/cli.js` — Process bootstrapper and command router.
 
 **Core Execution Path:** `crunes run <key>` → `src/rune/commands/run.js` → `src/rune/resolver.js` (`runRune`) → resolves local config vs. plugin → `src/rune/isolation/runner.js` (isolated-vm run) → returns `Section[]` → `src/shared/render.js` → stdout.
 

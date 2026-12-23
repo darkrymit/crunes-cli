@@ -4,7 +4,7 @@ Entry point and program assembly for the crunes CLI. Full docs: `docs/kb/crunes-
 
 ## Files
 
-- **cli.js** — Process bootstrap: Node.js snapshot workaround, global error handlers, and `-v` flag disambiguation (verbose vs. version). Imports `buildProgram` and calls `.parseAsync(process.argv)`.
+- **cli.js** — Process bootstrap: global error handlers, and the rewrite of the argument list in `argv.js`. Imports `buildProgram` and calls `.parseAsync(process.argv)`.
 - **program.js** — `buildProgram()` — builds and returns the complete Commander.js CLI program with all subcommands and option groups registered via dynamic imports.
 - **commands/version.js** — `handler({ check, plain })` — prints the installed version and optionally checks for npm updates (result cached with TTL).
 - **commands/doctor.js** — `handler({ projectRoot })` — verifies environment health: Node.js version, crunes in PATH, and project config validity.

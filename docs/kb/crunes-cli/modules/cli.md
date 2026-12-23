@@ -1,22 +1,20 @@
 ---
 type: module
 title: cli
-description: The process entry point — two mutations to the runtime before Commander sees anything, lazy-loaded action handlers, and the global flags that configure output once for the whole process.
+description: The process entry point — the argument list rewritten before Commander sees it, lazy-loaded action handlers, and the global flags that configure output once for the whole process.
 tags: [module, cli, commander, bootstrap]
 resource: src/cli/
 ---
 
 # cli
 
-The entry point. `cli.js` performs two mutations before Commander is constructed, then `program.js` registers every command with a lazily-imported handler.
+The entry point. `cli.js` rewrites the argument list and installs the global error handlers, and `program.js` registers every command with a lazily-imported handler.
 
 **Submodules:** `commands/` — `version`, `doctor`, `completions`.
 
-## Two mutations, both before parsing
+## `-v` depends on where it stands
 
-**The `--no-node-snapshot` re-spawn.** On Node 20+, the process re-launches itself with the flag and the parent exits. It must happen in the module body, before any import chain can reach `isolated-vm` — see [the re-spawn decision](/decisions/node-snapshot-respawn.md).
-
-**The `-v` rewrite.** Commander binds `-v` to `--version` automatically, which is not what someone typing `crunes run -v` means. So `-v` is read as `--verbose` — but **only after a subcommand and before the rune key**. After the key it belongs to the rune, like every other flag.
+Commander binds `-v` to `--version` automatically, which is not what someone typing `crunes run -v` means. So `-v` is read as `--verbose` — but **only after a subcommand and before the rune key**. After the key it belongs to the rune, like every other flag.
 
 The consequence is exactly the behaviour wanted at both ends: `crunes -v` prints the version, `crunes run -v` is verbose.
 

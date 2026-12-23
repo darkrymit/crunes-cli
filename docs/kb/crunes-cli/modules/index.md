@@ -5,7 +5,7 @@ One page per top-level directory under src/: its responsibility, the boundary it
 ## Documents
 
 * [cache](/modules/cache.md) - Named key/value buckets where every entry is its own JSON file, so concurrent runes never contend, with passive expiry that only a clear operation acts on.
-* [cli](/modules/cli.md) - The process entry point — two mutations to the runtime before Commander sees anything, lazy-loaded action handlers, and the global flags that configure output once for the whole process.
+* [cli](/modules/cli.md) - The process entry point — the argument list rewritten before Commander sees it, lazy-loaded action handlers, and the global flags that configure output once for the whole process.
 * [core](/modules/core.md) - Three-layer config loading, the merge rules that decide what each layer may override, path absolutization per layer, and the circular-call error — deliberately holding no domain logic of its own.
 * [docs](/modules/docs.md) - The documentation engine — renders the API reference from TypeScript declarations and rune help from live schemas, so what an agent reads describes the installed version rather than a copy.
 * [job](/modules/job.md) - Background process tracking as one file per job with no central index, lazily garbage-collected at read time, plus the poll-based stdin log that lets a REPL job survive a parent restart.

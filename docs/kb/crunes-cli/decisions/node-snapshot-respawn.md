@@ -3,10 +3,12 @@ type: decision
 title: Re-spawn for --no-node-snapshot
 description: The entry point re-spawns itself with --no-node-snapshot before any module loads, because isolated-vm cannot run under V8's startup snapshot and the flag has to be set before the library is imported.
 tags: [isolated-vm, node, bootstrap]
-resource: src/cli/cli.js
+status: deprecated
 ---
 
 # Re-spawn for `--no-node-snapshot`
+
+**No longer done.** `isolated-vm` 7 runs without the flag on the Node versions crunes supports, so an invocation is one process and `cli.js` starts nothing. What follows is the record of the earlier choice.
 
 `isolated-vm` is incompatible with V8's startup snapshot. On Node 20 and above the snapshot is on by default, and the flag that disables it must be set **before the process starts** — it cannot be turned on from inside a running process, and by the time `isolated-vm` is imported it is far too late.
 
@@ -22,7 +24,7 @@ Detecting the condition and exiting with *re-run me with this flag* would work, 
 
 ## What it costs
 
-**Every invocation is two processes.** The parent spawns the child and exits; all output, all errors and the real exit status come from the child. In `ps`, a profiler, or a process monitor, `crunes` briefly appears twice. This is expected, and it surprises everyone who sees it the first time — see [the double process](/gotchas/double-process.md).
+**Every invocation is two processes.** The parent spawns the child and exits; all output, all errors and the real exit status come from the child. In `ps`, a profiler, or a process monitor, `crunes` briefly appears twice. This is expected, and it surprises everyone who sees it the first time.
 
 **Signal handling goes through the parent.** The parent is a thin shell waiting on the child, so a signal delivered to it is not automatically the same as one delivered to the child.
 
