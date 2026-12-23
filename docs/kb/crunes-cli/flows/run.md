@@ -63,7 +63,7 @@ Permissions are computed **before** the isolate exists, and the checker is bound
 
 **The time limit surrounds all of it.** With `run.timeout` set, everything counts, waiting included; when it passes, the isolate is disposed, the commands and child runes it was waiting for are stopped, and the exit status is 124. Without one, a rune may wait for as long as it needs, and only computing for 30 seconds without a pause is stopped. V8's own timeout is not used: it ends with the first `await`, so a loop after one would never be stopped.
 
-**After a rune was stopped, crunes must not call `process.exit()`.** `isolate.dispose()` returns before the isolate's own thread has ended, and exiting shuts V8 down under it: Node crashes, or hangs waiting for the thread. `exitWhenIdle` sets the status and lets Node finish, which waits for that thread because it holds the event loop open.
+**After a rune was stopped while computing, crunes must not call `process.exit()`.** `isolate.dispose()` returns before the isolate's own thread has ended, and exiting shuts V8 down under it: Node crashes, or hangs waiting for the thread. `exitAfterRune` then sets the status and lets Node finish, which waits for that thread because it holds the event loop open. In every other case it exits as soon as the output is written, so a request nobody waits for any more does not delay the end.
 
 The isolate is disposed immediately after. Nothing is pooled or reused, so no state can leak between invocations — see [the isolate boundary](/patterns/sandbox-isolation.md).
 
