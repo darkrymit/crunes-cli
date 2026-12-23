@@ -14,7 +14,7 @@ const script = completes => `
   let screen
   const stuck = process.env.STUCK_AT_EOF === '1'
   await runTuiRepl({
-    key: 'probe', configRoot: '.', isVerbose: false, sectionFilter: null,
+    key: 'probe', configRoot: '.', projectRoot: '.', sectionFilter: null,
     buildHelpText: () => 'THE HELP TEXT', setScreen(s) { screen = s },
     session: {
       banner: 'READY',

@@ -3,11 +3,12 @@ import { exitAfterRune } from '../../shared/exit.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { loadConfig, CONFIG_HINT } from '../../core/config.js'
 import { renderSection } from '../../shared/render.js'
-import { output, isVerbose, isPlain } from '../../shared/output.js'
+import { output, isPlain } from '../../shared/output.js'
 import { parseArgs } from '../api/args-parser.js'
 import { parseRunArgs, usageExit } from './run.js'
 import { enterCall } from '../call-chain.js'
 import { denialFields, permissionHint } from './denial-hint.js'
+import { errorText } from './error-text.js'
 import { describeConfigLayers } from '../resolver.js'
 import { tailStdin } from '../../job/stdin-tail.js'
 
@@ -208,7 +209,7 @@ export async function handler({
       runtime: { lifecycle: 'repl', format, plain: isPlain(), isTTY: !!process.stdout.isTTY },
     })
   } catch (err) {
-    const msg = isVerbose ? (err.stack || err.message) : err.message
+    const msg = errorText(err, projectRoot)
     const hint = permissionHint(err.message, {
       key, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
     })
@@ -266,7 +267,7 @@ export async function handler({
       inputTimeoutMs,
       sectionFilter,
       configRoot,
-      isVerbose,
+      projectRoot,
       buildHelpText,
       setScreen: (writers) => { screen = writers },
     })
@@ -328,7 +329,7 @@ export async function handler({
       result = await session.step(event, { signal: controller.signal })
     } catch (err) {
       if (sessionEnded) return
-      const msg = isVerbose ? (err.stack || err.message) : err.message
+      const msg = errorText(err, projectRoot)
       const fatal = isFatalIsolateError(err)
       if (jsonlMode) {
         process.stdout.write(JSON.stringify({

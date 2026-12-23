@@ -42,6 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Piped REPL input is worked through to its end**: crunes left with status 0 as soon as a rune waited on a timer, dropping the rest
 - **`fetch` stops when its `signal` is cancelled**: Inside a sandboxed rune the signal was ignored, so `AbortSignal.timeout()` never ended a request
 - **Error codes reach runes**: `err.code`, such as `ENOENT` for a missing file or `ECONNREFUSED` for a failed `fetch`, was always undefined inside a sandboxed rune
+- **A mistake in a rune's code names its file and line**, as in `at runes/x.js:2:11`; before, only `--verbose` did. An error the rune throws itself stays its message alone
+- **`doctor`** fails a sandboxed rune whose file is missing or has a syntax error
+- **`list` and `template list`** print plain tab-separated lines into a pipe, and no colour with `NO_COLOR`
+- **A returned section** is printed also when an emitted one had the same name but other content
+- **Tree nodes without a description** no longer print `undefined`
 - **`-v`**: Works between `run` and the rune key, and after the key belongs to the rune
 - **`template apply`** replaces an existing rune only when told to
 - **`version`** never offers an older version

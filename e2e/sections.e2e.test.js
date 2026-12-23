@@ -56,6 +56,17 @@ describe('sections', () => {
     expect(contents(project.run(['run', '--format', 'json', 'r']))).toEqual(['one', 'two'])
   })
 
+  it('prints a returned section that differs from an emitted one of the same name', () => {
+    project = runeWith(`section.emit(${text('a', 'started')}); return ${text('a', 'finished')}`)
+    expect(project.run(['run', 'r']).stdout).toBe('started\n\nfinished\n\n')
+    expect(contents(project.run(['run', '--format', 'json', 'r']))).toEqual(['started', 'finished'])
+  })
+
+  it('prints a tree node without a description as its name alone', () => {
+    project = runeWith(`return section.create('t', { type: 'tree', root: { name: 'src', children: [{ name: 'a.js' }, { name: 'b.js', description: 'B' }] } })`)
+    expect(project.run(['run', 'r']).stdout).toBe('src\n|-- a.js\n`-- b.js        B\n\n')
+  })
+
   it('prints a number as text, and gives programs a string', () => {
     project = runeWith(`return section.create('count', { type: 'text', content: 42 })`)
     expect(project.run(['run', 'r']).stdout.trim()).toBe('42')

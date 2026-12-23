@@ -15,6 +15,7 @@ import { getStorePath } from '../../store/index.js'
 import { renderSection } from '../../shared/render.js'
 import { parseArgs } from '../api/args-parser.js'
 import { permissionHint } from './denial-hint.js'
+import { errorText } from './error-text.js'
 import { describeConfigLayers } from '../resolver.js'
 import { BUILTIN_SLASH_COMMANDS, limitInput, parseReplReturn, parseSlashCommand, buildCommandHelp } from './repl.js'
 
@@ -63,7 +64,7 @@ export async function runTuiRepl({
   inputTimeoutMs = 0,
   sectionFilter,
   configRoot,
-  isVerbose,
+  projectRoot,
   buildHelpText,
   setScreen,
 }) {
@@ -294,7 +295,7 @@ export async function runTuiRepl({
       if (err?.name === 'AbortError') {
         appendNotice('Cancelled.', yellow)
       } else {
-        const msg = isVerbose ? (err.stack || err.message) : err.message
+        const msg = errorText(err, projectRoot)
         const hint = permissionHint(err.message, {
           key, lifecycle: 'repl', configLayers: describeConfigLayers(configRoot),
         })

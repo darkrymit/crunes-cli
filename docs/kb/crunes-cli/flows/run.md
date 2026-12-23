@@ -73,7 +73,7 @@ The isolate is disposed immediately after. Nothing is pooled or reused, so no st
 
 **After execution**, a flush emits anything the rune returned but never emitted progressively.
 
-A rune therefore has two ways to produce a section and need not choose deliberately: emitting streams it, returning it flushes it, and returning a section that was already emitted does not print it again. That is decided by name, so a returned section is skipped when an emitted one has the same name; two returned sections may share one.
+A rune therefore has two ways to produce a section and need not choose deliberately: emitting streams it, returning it flushes it, and returning a section that was already emitted does not print it again. That is decided by the whole section, so a rune may emit `status` while it works and return another `status` at the end; both are printed.
 
 The section filter (`run -s name <key>`) applies to this output after the rune finishes, never inside the isolate.
 

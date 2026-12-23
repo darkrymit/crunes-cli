@@ -2,6 +2,7 @@ import { loadConfig, CONFIG_HINT } from '../../core/config.js'
 import { CallDepthError, NoSectionError, RuneTimeoutError, ScriptExitError, TIMEOUT_STATUS } from '../../core/errors.js'
 import { runRune, describeConfigLayers } from '../resolver.js'
 import { denialFields, permissionHint } from './denial-hint.js'
+import { errorText } from './error-text.js'
 import { renderSection } from '../../shared/render.js'
 import { output, isVerbose, isPlain } from '../../shared/output.js'
 import { exitAfterRune } from '../../shared/exit.js'
@@ -235,7 +236,7 @@ export async function handler({
       emitError(io, format, { code: 'TIMEOUT', message: err.message })
       return io.exitAfterRune(TIMEOUT_STATUS)
     }
-    const msg = isVerbose ? (err.stack || err.message) : err.message
+    const msg = errorText(err, projectRoot)
     const denied = { key, lifecycle: 'run', configLayers: describeConfigLayers(configRoot ?? projectRoot) }
     emitError(io, format, {
       code: 'RUN_FAILED',
@@ -264,11 +265,11 @@ export async function handler({
     ? sections.filter(s => isGlobMatch(s.name, sectionFilter))
     : sections
 
-  // A rune may return a section it already emitted; only those are skipped, so two returned
-  // sections that share a name are both printed.
-  const emitted = new Set([...printedSections].map(s => s.name))
+  // A rune may return a section it already emitted, which is not printed again. Another section
+  // that only shares its name is.
+  const emitted = new Set([...printedSections].map(s => JSON.stringify(s)))
   for (const sect of filtered) {
-    if (!emitted.has(sect.name)) {
+    if (!emitted.has(JSON.stringify(sect))) {
       if (format === 'jsonl') {
         io.out(JSON.stringify({
           type: 'section',
