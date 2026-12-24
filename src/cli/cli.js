@@ -8,7 +8,8 @@ if (process.env.CRUNES_NO_TIMEOUT === '1') {
   }
 }
 import { buildProgram } from './program.js'
-import { hoistGlobalFlags, closestMatch } from './argv.js'
+import { hoistGlobalFlags } from './argv.js'
+import { closestMatch } from '../shared/closest-match.js'
 
 const program = buildProgram()
 

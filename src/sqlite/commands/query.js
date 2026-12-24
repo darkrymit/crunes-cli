@@ -2,10 +2,10 @@ import { querySqliteDb } from '../index.js'
 
 function pad(s, n) { return String(s ?? '').padEnd(n) }
 
-export async function handler({ id, sql, projectDir }) {
+export async function handler({ id, sql, projectDir, plugin }) {
   let rows
   try {
-    rows = await querySqliteDb(id, sql)
+    rows = await querySqliteDb(id, sql, projectDir, { plugin })
   } catch (err) {
     console.error(`Error: ${err.message}`)
     process.exit(1)

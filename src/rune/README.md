@@ -4,7 +4,7 @@ Everything related to executing context runes: key resolution, sandboxed executi
 
 ## Files
 
-- **resolver.js** — `runRune(dir, config, key, args, opts)` — resolves a rune key (local, plugin-prefixed, or auto-discovered from enabled plugins) and dispatches to the appropriate runner. `getRune(config, key)` — retrieves a rune entry from config. `normaliseRune(entry)` — normalizes a rune entry object.
+- **resolver.js** — `runRune(dir, config, key, args, opts)` — resolves a rune key (local, plugin-prefixed, or auto-discovered from enabled plugins) and dispatches to the appropriate runner. `getRune(config, key)` — retrieves a rune entry from config.
 - **call-chain.js** — The runes waiting for this one, in this process and above it. Refuses a call that is too deep.
 
 ## Submodules

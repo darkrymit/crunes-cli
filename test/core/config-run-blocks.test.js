@@ -15,10 +15,6 @@ describe('validateConfig — run and args blocks', () => {
     })).not.toThrow()
   })
 
-  it('refuses path and run together', () => {
-    expect(validate({ a: { path: 'a.js', run: 'a.py' } })).toThrow('uses unsupported legacy fields (path / permissions)')
-  })
-
   it('refuses plugin and run together', () => {
     expect(validate({ a: { plugin: 'm@p:r', run: 'a.py' } })).toThrow("a plugin rune's handler comes from the plugin")
   })
@@ -28,8 +24,8 @@ describe('validateConfig — run and args blocks', () => {
     expect(() => validateMergedRunBlocks({ runes: { a: { args: { command: '/p/a.args.rune.js' } } } })).toThrow('has no run block')
   })
 
-  it('refuses entry-level permissions, pointing at the block', () => {
-    expect(validate({ a: { run: 'a.rune.js', permissions: { run: { allow: [] } } } })).toThrow('uses unsupported legacy fields (path / permissions)')
+  it('refuses permissions beside the block instead of in it', () => {
+    expect(validate({ a: { run: 'a.rune.js', permissions: { run: { allow: [] } } } })).toThrow('unknown key "permissions"')
   })
 
   it('refuses grants on a native handler, because nothing would enforce them', () => {

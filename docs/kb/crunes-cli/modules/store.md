@@ -36,6 +36,6 @@ Initialisation creates two directories. Everything else is created on first writ
 
 **Initialisation does not create everything.** Code assuming a directory exists before its owning module has written there will fail; either create it or let the owner do it.
 
-**A bare temp directory is rootless.** Covered in [its own gotcha](/gotchas/rootless-temp-dirs.md), because it catches tests for caches, sqlite, jobs, schemas and `@local-*` patterns alike.
+**A bare temp directory is rootless.** Covered in [its own gotcha](/gotchas/rootless-temp-dirs.md), because it catches tests for caches, sqlite, jobs and `@local-*` patterns alike.
 
 **`local` scope keys hash only the bucket name.** Two projects using the same bucket name in `local` scope produce the same key — isolation comes from each project's `.crunes/` directory, not from the key. Plugin scopes additionally hash the plugin id, so two plugins cannot share a bucket by naming it the same thing.

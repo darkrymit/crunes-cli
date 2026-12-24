@@ -1,4 +1,4 @@
-import { closestMatch } from '../../cli/argv.js'
+import { closestMatch } from '../../shared/closest-match.js'
 
 const WITH_VALUE = [
   'fs.read', 'fs.write', 'fs.exists', 'fs.glob',

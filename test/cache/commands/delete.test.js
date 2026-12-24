@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mkdtemp, rm, mkdir, access } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { upsertCacheBucket, loadCacheBuckets } from '../../../src/cache/index.js'
+import { listCacheBuckets } from '../../../src/cache/index.js'
 import { handler } from '../../../src/cache/commands/delete.js'
 
 const PLUGIN_ID = 'my-plugin@1.0.0'
@@ -23,13 +23,11 @@ describe('cache delete handler', () => {
   it('deletes the bucket directory and prints confirmation (yes: true)', async () => {
     const bucketPath = join(tmp, 'cache', 'plugins', PLUGIN_ID, 'default')
     await mkdir(bucketPath, { recursive: true })
-    await upsertCacheBucket(bucketPath, { scope: 'global-plugin', projectId: null, pluginId: PLUGIN_ID, location: '@global-plugin-cache', name: 'default' })
-    const { buckets } = await loadCacheBuckets()
-    const id = Object.keys(buckets)[0]
+    const id = (await listCacheBuckets(tmp))[0].key
     await handler({ id, yes: true, projectDir: tmp })
     await expect(access(bucketPath)).rejects.toThrow()
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Deleted cache bucket'))
-    expect(Object.keys((await loadCacheBuckets()).buckets)).toHaveLength(0)
+    expect(await listCacheBuckets(tmp)).toHaveLength(0)
   })
 
   it('exits 1 on unknown id', async () => {

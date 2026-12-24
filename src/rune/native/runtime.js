@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { resolveShell, defaultDeps } from '../api/shell-resolve.js'
 import { isPathCommand } from '../../shared/command.js'
@@ -86,25 +85,4 @@ export function resolveInterpreter(runtime, projectDir) {
     default:
       return null
   }
-}
-
-const UTILS_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"]@utils['"]/
-
-/**
- * A plain .js/.mjs handler runs as native Node, which can never import @utils —
- * so one that does is an isolate module that was not renamed to *.rune.js.
- */
-export function assertNotMissedRename(file, runtime, projectDir = null) {
-  if (runtime !== 'node') return
-  let source
-  try { source = readFileSync(file, 'utf8') } catch { return }
-  if (!UTILS_IMPORT.test(source)) return
-  const shown = projectDir ? path.relative(projectDir, file).replace(/\\/g, '/') : file
-  const renamed = shown.replace(/\.(m?js|cjs)$/i, '.rune.$1')
-  throw new Error(
-    `${shown} imports @utils but is named as a native Node script.\n` +
-    `A run block runs plain .js files with Node, outside the sandbox. To keep it in the isolate, rename it:\n` +
-    `  mv ${shown} ${renamed}\n` +
-    `and point run.command at the new name.`
-  )
 }

@@ -2,7 +2,7 @@ import { getConfigPath, readRawConfig, writeRawConfig } from '../config-writer.j
 import { validateConfig, mergeConfigs, loadConfig } from '../config.js'
 import { output } from '../../shared/output.js'
 import { grantWarnings } from '../../rune/permissions/grant-advice.js'
-import { closestMatch } from '../../cli/argv.js'
+import { closestMatch } from '../../shared/closest-match.js'
 
 const VALID_LAYERS = new Set(['global', 'project', 'local'])
 

@@ -1,21 +1,32 @@
 import { describe, it, expect } from 'vitest'
-import { parseFlags, buildYargsConfig, parseArgs } from '../../../src/rune/api/args-parser.js'
+import { buildYargsConfig, parseArgs } from '../../../src/rune/api/args-parser.js'
+import { parseFlags } from '../../../src/rune/api/option-flags.js'
 
 describe('parseFlags', () => {
   it('parses long-only boolean flag', () => {
-    expect(parseFlags('--strict')).toEqual({ key: 'strict', alias: undefined, type: 'boolean' })
+    expect(parseFlags('--strict')).toEqual({ key: 'strict', flag: 'strict', alias: undefined, type: 'boolean', negated: false })
   })
   it('parses short+long number flag', () => {
-    expect(parseFlags('-c, --count <number>')).toEqual({ key: 'count', alias: 'c', type: 'number' })
+    expect(parseFlags('-c, --count <number>')).toEqual({ key: 'count', flag: 'count', alias: 'c', type: 'number', negated: false })
   })
   it('parses short+long string flag', () => {
-    expect(parseFlags('-n, --name <string>')).toEqual({ key: 'name', alias: 'n', type: 'string' })
+    expect(parseFlags('-n, --name <string>')).toEqual({ key: 'name', flag: 'name', alias: 'n', type: 'string', negated: false })
   })
   it('treats non-number angle-bracket type as string', () => {
-    expect(parseFlags('-f, --file <path>')).toEqual({ key: 'file', alias: 'f', type: 'string' })
+    expect(parseFlags('-f, --file <path>')).toEqual({ key: 'file', flag: 'file', alias: 'f', type: 'string', negated: false })
   })
   it('parses short+long with no angle brackets as boolean', () => {
-    expect(parseFlags('-v, --verbose')).toEqual({ key: 'verbose', alias: 'v', type: 'boolean' })
+    expect(parseFlags('-v, --verbose')).toEqual({ key: 'verbose', flag: 'verbose', alias: 'v', type: 'boolean', negated: false })
+  })
+  it.each([
+    ['-n, --dry-run', 'dryRun', 'dry-run', false],
+    ['--maxItems <n>', 'maxItems', 'maxItems', false],
+    ['--API-KEY <k>', 'apiKey', 'API-KEY', false],
+    ['--no-docker', 'docker', 'no-docker', true],
+    ['--no-dry-run', 'dryRun', 'no-dry-run', true],
+    ['--no-proxy <hosts>', 'noProxy', 'no-proxy', false],
+  ])('%s is args.%s', (flags, key, flag, negated) => {
+    expect(parseFlags(flags)).toMatchObject({ key, flag, negated })
   })
   it('throws on unrecognisable flag spec', () => {
     expect(() => parseFlags('notaflag')).toThrow('invalid flag spec "notaflag"')
@@ -72,6 +83,38 @@ describe('parseArgs', () => {
     const schema = { options: [{ flags: '--strict', description: 'Strict', def: false }], positionals: [] }
     const result = parseArgs([], schema)
     expect(result.strict).toBe(false)
+  })
+})
+
+describe('parseArgs — one name for each option', () => {
+  const parsed = (args, ...flags) => {
+    const { _, $raw, $rest, $command, $commands, ...options } = parseArgs(args, { options: flags.map(f => ({ flags: f })) })
+    return options
+  }
+
+  it('drops the short form and the one with hyphens', () => {
+    expect(parsed(['-n'], '-n, --dry-run')).toEqual({ dryRun: true })
+    expect(parsed(['--dryRun'], '--dry-run')).toEqual({ dryRun: true })
+    expect(parsed(['--max-items', '5'], '--maxItems <n>')).toEqual({ maxItems: '5' })
+  })
+
+  it('reads --no-<name>, its short form, and <name> declared beside it', () => {
+    expect(parsed([], '-D, --no-docker')).toEqual({ docker: true })
+    expect(parsed(['--no-docker'], '-D, --no-docker')).toEqual({ docker: false })
+    expect(parsed(['-D'], '-D, --no-docker')).toEqual({ docker: false })
+    expect(parsed([], '--docker', '--no-docker')).toEqual({})
+    expect(parsed(['--docker'], '--docker', '--no-docker')).toEqual({ docker: true })
+  })
+
+  it('keeps the value of an option that --no-<name> stands beside', () => {
+    for (const flags of [['--proxy <url>', '--no-proxy'], ['--no-proxy', '--proxy <url>']]) {
+      expect(parsed(['--proxy', 'http://x'], ...flags)).toEqual({ proxy: 'http://x' })
+      expect(parsed(['--proxy=http://x'], ...flags)).toEqual({ proxy: 'http://x' })
+      expect(parsed(['--no-proxy'], ...flags)).toEqual({ proxy: false })
+      expect(parsed([], ...flags)).toEqual({})
+    }
+    expect(parsed(['--no-limit'], '--limit <number>', '--no-limit')).toEqual({ limit: false })
+    expect(parsed(['--limit', '5'], '--limit <number>', '--no-limit')).toEqual({ limit: 5 })
   })
 })
 

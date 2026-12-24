@@ -1,14 +1,14 @@
 ---
 type: module
 title: sqlite
-description: Named SQLite databases registered in a central index, sharing the cache module's scope and key-hashing rules, with WAL sidecars that deletion must account for.
+description: Named SQLite databases found by reading their folders, sharing the cache module's scope and key-hashing rules, with WAL sidecars that deletion must account for.
 tags: [module, sqlite, storage]
 resource: src/sqlite/
 ---
 
 # sqlite
 
-Structured storage for runes that need more than key/value. A rune opens a database by name and gets a SQL interface; `<store>/sqlite.json` records each one.
+Structured storage for runes that need more than key/value. A rune opens a database by name and gets a SQL interface. The file is the only record of it: `sqlite list` reads the folders.
 
 Scopes and key hashing are the same three as [cache](/modules/cache.md) — `local`, `local-plugin`, `global-plugin` — and for the same reason: two projects may both want a database called `metadata`.
 
@@ -29,8 +29,6 @@ Opening a database creates the file, its folder and its WAL mode, so `sqlite.ope
 It uses synchronous access deliberately — the command runs one query and exits, so an async API would add machinery for concurrency that never happens.
 
 ## Gotchas
-
-**The registry is independent of the files.** A registered database whose file was deleted still lists. Code assuming a registered database has a file will throw on open; check existence or handle the error.
 
 **A crash leaves a `-wal` file, and that is fine.** It holds uncommitted writes, is not corruption, and the next reader reads through it. A checkpoint or a delete clears it.
 

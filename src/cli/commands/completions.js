@@ -3,13 +3,23 @@ import fsPromises from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { getPackagesJsonPath } from '../../store/index.js'
+import { loadConfig } from '../../core/config.js'
+import { enumerateRunes } from '../../rune/enumerate.js'
+import { parseArgs } from '../../rune/api/args-parser.js'
+import { parseFlags } from '../../rune/api/option-flags.js'
+import { nodeFor } from '../../rune/native/schema.js'
+import { exitAfterRune, noteIsolateStillEnding } from '../../shared/exit.js'
+
+/** How long the args() of a rune may take before Tab offers nothing. */
+const TAB_LIMIT_MS = 2_000
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function extractCwd(tokens) {
-  const idx = tokens.indexOf('--cwd')
-  if (idx !== -1 && idx + 1 < tokens.length) return path.resolve(tokens[idx + 1])
-  return process.cwd()
+/** The folder a global option such as --cwd names before the rune's own words, or null. */
+function folderOption(tokens, name) {
+  const idx = tokens.findIndex(t => t === name || t.startsWith(`${name}=`))
+  const value = tokens[idx]?.includes('=') ? tokens[idx].slice(name.length + 1) : tokens[idx + 1]
+  return idx !== -1 && value ? path.resolve(value) : null
 }
 
 function loadRuneKeys(dir) {
@@ -27,6 +37,62 @@ function loadPackageNames(list) {
   } catch { return [] }
 }
 
+/** Every rune `run`, `repl` and `docs rune` know: of the project, of plugins and of the global config. */
+async function allRuneKeys(configRoot) {
+  try {
+    return (await enumerateRunes(loadConfig(configRoot))).map(e => e.key)
+  } catch { return [] }
+}
+
+const VALUED_FLAGS = ['--format', '-s', '--section', '--cwd', '--ccd']
+
+/** Where the rune key stands among the words after `run`, `repl` or `docs rune`, or -1 while it is being typed. */
+function keyPosition(words) {
+  let i = 0
+  while (i < words.length - 1 && words[i].startsWith('-')) i += VALUED_FLAGS.includes(words[i]) ? 2 : 1
+  return i < words.length - 1 ? i : -1
+}
+
+/** The values a schema allows for the word at the end of `words`, its commands and its options. */
+export function schemaCandidates(schema, words) {
+  if (!schema) return []
+  const partial = words.at(-1)
+  const before = words.slice(0, -1)
+  const parsed = parseArgs(before, schema)
+  const { node, options } = nodeFor(schema, parsed.$commands)
+  const choicesOf = declared => (declared?.choices ?? []).map(String)
+  const onlyArguments = before.includes('--')
+  const matching = (candidates, start = partial) => candidates.filter(c => c.startsWith(start))
+
+  if (!onlyArguments) {
+    const flags = options.map(o => ({ ...parseFlags(o.flags), choices: choicesOf(o), long: o.flags.includes('--') }))
+    const find = word => flags.find(f => (f.long && word === `--${f.flag}`) || word === `-${f.alias}`)
+    const [name, value] = partial.startsWith('--') && partial.includes('=') ? partial.split(/=(.*)/s) : []
+    if (name) return matching(find(name)?.choices ?? [], value).map(c => `${name}=${c}`)
+    const waiting = find(before.at(-1) ?? '')
+    if (waiting && waiting.type !== 'boolean') return matching(waiting.choices)
+    if (partial.startsWith('-')) {
+      const long = flags.map(f => (f.long ? `--${f.flag}` : `-${f.flag}`))
+      return matching([...new Set([...long, '--help', ...(partial === '-' ? flags.filter(f => f.long && f.alias).map(f => `-${f.alias}`) : [])])])
+    }
+  }
+
+  const given = parsed._.length
+  const positionals = node.positionals ?? []
+  const next = positionals[given] ?? (positionals.at(-1)?.spec.includes('...') ? positionals.at(-1) : null)
+  const commands = given === 0 && !onlyArguments ? (node.commands ?? []).map(c => c.name) : []
+  return matching([...commands, ...choicesOf(next)])
+}
+
+/** What to offer after a rune's key: its args() says so, with the rune's own permissions and vars. */
+async function runeCandidates(command, key, words, { projectRoot, configRoot }) {
+  const { resolveRuneDocs } = await import('../../docs/commands/rune.js')
+  const lifecycle = command === 'repl' ? 'repl' : 'run'
+  const docs = await resolveRuneDocs(loadConfig(configRoot), key.replace(/^project:/, ''), projectRoot, configRoot, { only: lifecycle })
+  if (command === 'rune') return schemaCandidates({ commands: docs?.schema?.commands }, words).filter(c => !c.startsWith('-'))
+  return schemaCandidates(lifecycle === 'repl' ? docs?.repl?.argsSchema : docs?.schema, words)
+}
+
 function logDebug(err) {
   if (process.env.CRUNES_COMPLETION_DEBUG !== '1') return
   try {
@@ -37,11 +103,27 @@ function logDebug(err) {
 
 // ─── Core Dynamic Resolver ────────────────────────────────────────────────────
 
-export function resolveCompletions(tokens, program, { cwd } = {}) {
-  const resolvedCwd = cwd ?? extractCwd(tokens)
+/** For `run`, `repl` and `docs rune` with a key: that command, the key and the words after it. */
+function findRuneWords(args) {
+  let at = 0
+  while (at < args.length && args[at].startsWith('-')) at += ['--cwd', '--ccd'].includes(args[at]) ? 2 : 1
+  const command = args[at] === 'docs' && args[at + 1] === 'rune' ? args[++at] : args[at]
+  if (!['run', 'repl', 'rune'].includes(command)) return null
+  const rest = args.slice(at + 1)
+  const position = keyPosition(rest)
+  return position === -1 ? null : { command, key: rest[position], words: rest.slice(position + 1) }
+}
+
+export async function resolveCompletions(tokens, program, { cwd } = {}) {
   const args = tokens.slice(1) // Remove 'crunes'
   const partialWord = args.length > 0 ? args[args.length - 1] : ''
   const prevWord = args.length > 1 ? args[args.length - 2] : ''
+
+  const runes = findRuneWords(args)
+  const ownWords = runes ? args.slice(0, args.length - runes.words.length) : args
+  const projectRoot = cwd ?? folderOption(ownWords, '--cwd') ?? process.cwd()
+  const configRoot = folderOption(ownWords, '--ccd') ?? projectRoot
+  if (runes) return runeCandidates(runes.command, runes.key, runes.words, { projectRoot, configRoot })
 
   let currentCmd = program
   const positionalArgs = []
@@ -95,8 +177,8 @@ export function resolveCompletions(tokens, program, { cwd } = {}) {
   }
 
   // 3a. Special-case: --format on rune passthrough commands (no longer registered as Commander option)
-  if (!activeOpt && prevWord === '--format' && ['run', 'check'].includes(currentCmd.name())) {
-    return ['text', 'json', 'jsonl'].filter(c => c.startsWith(matchTarget))
+  if (!activeOpt && prevWord === '--format' && ['run', 'repl'].includes(currentCmd.name())) {
+    return (currentCmd.name() === 'run' ? ['text', 'json', 'jsonl'] : ['text', 'jsonl']).filter(c => c.startsWith(matchTarget))
   }
 
   // 3. Explicit Flag Value Mapping
@@ -104,7 +186,7 @@ export function resolveCompletions(tokens, program, { cwd } = {}) {
     let optCandidates = []
 
     if (activeOpt.argChoices?.length) optCandidates = [...activeOpt.argChoices]
-    else if (activeOpt.flags.includes('<rune>')) optCandidates = loadRuneKeys(resolvedCwd)
+    else if (activeOpt.flags.includes('<rune>')) optCandidates = loadRuneKeys(configRoot)
 
     if (optCandidates.length > 0) {
       // Stitch the prefix back on so the terminal correctly replaces the whole word!
@@ -142,9 +224,9 @@ export function resolveCompletions(tokens, program, { cwd } = {}) {
   if (argDef) {
     const argName = argDef.name()
 
-    if (argName === 'rune') loadRuneKeys(resolvedCwd).forEach(k => candidates.add(k))
-    else if (argName === 'args' && positionalArgs.length === 0 && ['run', 'check'].includes(currentCmd.name())) {
-      loadRuneKeys(resolvedCwd).forEach(k => candidates.add(k))
+    if (argName === 'rune') loadRuneKeys(configRoot).forEach(k => candidates.add(k))
+    else if (positionalArgs.length === 0 && ((argName === 'args' && ['run', 'repl'].includes(currentCmd.name())) || (argName === 'key' && currentCmd.name() === 'rune'))) {
+      (await allRuneKeys(configRoot)).forEach(k => candidates.add(k))
     } else if (argName === 'plugin') loadPackageNames('plugins').forEach(p => candidates.add(p))
     else if (argName === 'library') loadPackageNames('libraries').forEach(p => candidates.add(p))
     else if (argName === 'template-source') {
@@ -166,66 +248,61 @@ export function resolveCompletions(tokens, program, { cwd } = {}) {
 
 // ─── Shell handlers ───────────────────────────────────────────────────────────
 
-function outputCandidates(candidates) {
-  if (candidates.length > 0) process.stdout.write(candidates.join('\n') + '\n')
+/**
+ * Print what `resolve()` finds, and end. A terminal waits for this at every Tab, so nothing else may
+ * appear, such as what args() logs, and it ends after the limit however long args() still takes.
+ */
+async function answer(resolve) {
+  const write = process.stdout.write.bind(process.stdout)
+  process.stdout.write = process.stderr.write = () => true
+  let timer
+  const limit = new Promise(done => { timer = setTimeout(done, TAB_LIMIT_MS, null) })
+  const found = await Promise.race([Promise.resolve().then(resolve).catch(err => { logDebug(err); return [] }), limit])
+  clearTimeout(timer)
+  process.stdout.write = write
+  if (found?.length) write(found.join('\n') + '\n')
+  if (found === null) noteIsolateStillEnding()
+  exitAfterRune(0)
 }
 
-export function zshHandler(words, program) {
-  try {
-    const tokens = Array.isArray(words) ? words : []
-    outputCandidates(resolveCompletions(tokens, program))
-  } catch (err) { logDebug(err) }
+/** The words of a command line up to the cursor, the one being typed last. */
+function wordsUntil(line, point) {
+  const partial = line.slice(0, point)
+  const tokens = partial.split(/\s+/).filter((t, i, arr) => i < arr.length - 1 || t !== '')
+  if (partial.endsWith(' ')) tokens.push('')
+  return tokens
 }
 
-export function fishHandler(words, program) {
-  try {
-    const tokens = Array.isArray(words) ? words : []
-    outputCandidates(resolveCompletions(tokens, program))
-  } catch (err) { logDebug(err) }
+export function wordsHandler(words, program) {
+  return answer(() => resolveCompletions(words, program))
 }
 
 export function powershellHandler(elements, program) {
-  try {
-    const line = process.env.CRUNES_COMP_LINE ?? elements[0] ?? ''
-    const point = parseInt(process.env.CRUNES_COMP_POINT ?? elements[1] ?? String(line.length), 10)
-
-    const partial = line.slice(0, point)
-    const tokens = partial.split(/\s+/).filter((t, i, arr) => i < arr.length - 1 || t !== '')
-    if (partial.endsWith(' ')) tokens.push('')
-
-    outputCandidates(resolveCompletions(tokens, program))
-  } catch (err) { logDebug(err) }
+  const line = process.env.CRUNES_COMP_LINE ?? elements[0] ?? ''
+  const point = parseInt(process.env.CRUNES_COMP_POINT ?? elements[1] ?? String(line.length), 10)
+  const words = wordsUntil(line, point)
+  if (words[0] === '&') words.shift() // & crunes run …
+  return answer(() => resolveCompletions(words, program))
 }
 
 export function bashHandler(program) {
-  try {
-    const compLine = process.env.COMP_LINE ?? ''
-    const compPoint = parseInt(process.env.COMP_POINT ?? String(compLine.length), 10)
-    const partial = compLine.slice(0, compPoint)
-    const tokens = partial.split(/\s+/).filter((t, i, arr) => i < arr.length - 1 || t !== '')
-    if (partial.endsWith(' ')) tokens.push('')
-
-    const candidates = resolveCompletions(tokens, program)
-
-    // bash splits on '=' (COMP_WORDBREAKS), so it replaces only the part after '='.
-    // Strip the 'flag=' prefix from candidates so bash doesn't double-insert it.
-    const lastToken = tokens[tokens.length - 1] ?? ''
-    const eqIdx = lastToken.indexOf('=')
-    if (eqIdx !== -1) {
-      const bashPrefix = lastToken.slice(0, eqIdx + 1)
-      outputCandidates(candidates.filter(c => c.startsWith(bashPrefix)).map(c => c.slice(bashPrefix.length)))
-    } else {
-      outputCandidates(candidates)
-    }
-  } catch (err) { logDebug(err) }
+  const line = process.env.COMP_LINE ?? ''
+  const tokens = wordsUntil(line, parseInt(process.env.COMP_POINT ?? String(line.length), 10))
+  return answer(async () => {
+    const candidates = await resolveCompletions(tokens, program)
+    // bash also splits words at '=' and ':' (COMP_WORDBREAKS), so it replaces only what follows the
+    // last one, and what stands before it must not be printed again.
+    const kept = /^.*[=:]/.exec(tokens.at(-1) ?? '')?.[0].length ?? 0
+    return candidates.map(c => c.slice(kept))
+  })
 }
 
 // ─── Installation hooks ───────────────────────────────────────────────────────
 
 const HOOKS = {
   bash:       "complete -C 'crunes completions bash' crunes\n",
-  zsh:        "compdef '_comps=(\"${(@f)$(crunes completions zsh \"${(@)words}\")}\"); compadd -a _comps' crunes\n",
-  fish:       "complete -c crunes -f -a \"(crunes completions fish (commandline -opc))\"\n",
+  zsh:        `_crunes() { local -a found; found=(\${(f)"$(crunes completions zsh "\${(@)words[1,CURRENT]}")"}); compadd -a found }; compdef _crunes crunes\n`,
+  fish:       "complete -c crunes -f -a \"(crunes completions fish (commandline -opc) (commandline -ct))\"\n",
   powershell: "Register-ArgumentCompleter -Native -CommandName crunes -ScriptBlock { param($w,$ast,$pos); $line = $ast.Extent.Text; if ([string]::IsNullOrEmpty($w)) { $line += ' ' }; $env:CRUNES_COMP_LINE = $line; $env:CRUNES_COMP_POINT = $pos; $res = & crunes completions powershell; if ($res) { $res | Where-Object { $_ -like \"$w*\" } | ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) } } }\n",
 }
 

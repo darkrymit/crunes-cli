@@ -5,7 +5,7 @@ import { output } from '../../shared/output.js';
 import { getConfigPath } from '../config-writer.js';
 
 const EMPTY_CONFIG = JSON.stringify({ runes: {} }, null, 2) + '\n';
-const GITIGNORE_CONTENT = '# local overrides (machine-specific, never commit)\nconfig.local.json\nproject.local.json\n\n# run logs\nlogs/\n\n# local caches, databases, schema cache and job logs (gitignored by default)\ncaches/\nschemas/\nsqlite/\njobs/\n';
+const GITIGNORE_CONTENT = '# local overrides (machine-specific, never commit)\nconfig.local.json\nproject.local.json\n\n# run logs\nlogs/\n\n# local caches, databases and job logs (gitignored by default)\ncaches/\nsqlite/\njobs/\n';
 
 export async function handler({
   yes = false,

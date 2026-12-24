@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { hoistGlobalFlags, closestMatch } from '../../src/cli/argv.js'
+import { hoistGlobalFlags } from '../../src/cli/argv.js'
+import { closestMatch } from '../../src/shared/closest-match.js'
 
 describe('hoistGlobalFlags', () => {
   it('hoists global flags placed after run and before rune key', () => {

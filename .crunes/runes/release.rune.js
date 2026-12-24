@@ -142,8 +142,7 @@ async function runBump(args) {
   }
 
   // 2. Resolve Changelog
-  const dateOverride = args.date || args.d || ''
-  const releaseDate = dateOverride || new Date().toISOString().split('T')[0]
+  const releaseDate = args.date || new Date().toISOString().split('T')[0]
   const changelogText = await fs.read('CHANGELOG.md', { throw: false }) ?? ''
 
   const versionHeader = `## [${targetVersion}]`
@@ -159,9 +158,9 @@ async function runBump(args) {
       return [val]
     }
 
-    const addedItems   = getList(args.added || args.a)
-    const fixedItems   = getList(args.fixed || args.f)
-    const changedItems = getList(args.changed || args.c)
+    const addedItems   = getList(args.added)
+    const fixedItems   = getList(args.fixed)
+    const changedItems = getList(args.changed)
 
     if (addedItems.length === 0 && fixedItems.length === 0 && changedItems.length === 0) {
       throw new Error(`⚠ Target version "${targetVersion}" is not declared in CHANGELOG.md. Please write your changelog entries first or provide quick messages using the -a/--added, -f/--fixed, or -c/--changed flags.`)

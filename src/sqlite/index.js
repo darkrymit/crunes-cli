@@ -1,72 +1,44 @@
-import { readFile, readdir, writeFile, mkdir, rm } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { readdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { getSqliteBasePath, getSqliteJsonPath, getLocalBase } from '../store/index.js'
-import { storageKey } from '../store/storage-key.js'
+import { getSqliteBasePath, getLocalBase } from '../store/index.js'
+import { ofEachPlugin, storageKey } from '../store/storage-key.js'
 
 export function getSqlitePluginDir(pluginId) {
   return path.join(getSqliteBasePath(), 'plugins', pluginId)
 }
 
-export async function loadSqliteDbs() {
-  try {
-    return JSON.parse(await readFile(getSqliteJsonPath(), 'utf8'))
-  } catch {
-    return { format: '1', databases: {} }
-  }
-}
-
-export async function upsertSqliteDb(resolvedPath, { scope, projectId, pluginId, location, name }) {
-  const data = await loadSqliteDbs()
-  const effectiveProjectId = projectId ?? null
-  const key = storageKey(scope, { projectId: effectiveProjectId, pluginId, name })
-  data.databases[key] = {
-    path: resolvedPath,
-    scope,
-    projectKey: effectiveProjectId,
-    pluginId:   pluginId ?? null,
-    location,
-    name,
-    firstSeenAt: data.databases[key]?.firstSeenAt ?? new Date().toISOString(),
-  }
-  const p = getSqliteJsonPath()
-  await mkdir(dirname(p), { recursive: true })
-  await writeFile(p, JSON.stringify(data, null, 2), 'utf8')
-}
-
-export async function listSqliteDbs() {
-  const data = await loadSqliteDbs()
-  return Object.entries(data.databases).map(([key, entry]) => ({ key, ...entry }))
-}
-
-export async function listLocalSqliteDbs(projectDir) {
-  const results = []
-  const localSqliteDir = path.join(getLocalBase(projectDir), 'sqlite')
-
-  async function scanScope(scopeDir, scope, pluginId = null) {
-    let entries
-    try { entries = await readdir(scopeDir, { withFileTypes: true }) } catch { return }
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith('.sqlite')) continue
-      const name = entry.name.slice(0, -'.sqlite'.length)
-      const key = storageKey(scope, { projectId: null, pluginId, name })
-      const location = pluginId ? `@local-plugin-sqlite/${pluginId}/${name}` : `@local-sqlite/${name}`
-      results.push({ key, scope, projectKey: null, pluginId, location, name, firstSeenAt: null, path: path.join(scopeDir, entry.name) })
+async function databasesIn(folder, scope, pluginId = null) {
+  let entries
+  try { entries = await readdir(folder, { withFileTypes: true }) } catch { return [] }
+  const place = scope === 'global-plugin' ? '@global-plugin-sqlite' : pluginId ? '@local-plugin-sqlite' : '@local-sqlite'
+  return entries.filter(e => e.isFile() && e.name.endsWith('.sqlite')).map(entry => {
+    const name = entry.name.slice(0, -'.sqlite'.length)
+    return {
+      key: storageKey(scope, { projectId: null, pluginId, name }),
+      scope,
+      pluginId,
+      location: `${place}${pluginId ? `/${pluginId}` : ''}/${name}`,
+      name,
+      path: path.join(folder, entry.name),
     }
-  }
+  })
+}
 
-  await scanScope(path.join(localSqliteDir, 'project'), 'local')
+/** What `sqlite list` shows: this project's databases, then those plugins keep for every project. */
+export async function listSqliteDbs(projectDir, { plugin } = {}) {
+  const local = path.join(getLocalBase(projectDir), 'sqlite')
+  const databases = [
+    ...await databasesIn(path.join(local, 'project'), 'local'),
+    ...await ofEachPlugin(path.join(local, 'plugins'), (folder, id) => databasesIn(folder, 'local-plugin', id)),
+    ...await ofEachPlugin(path.join(getSqliteBasePath(), 'plugins'), (folder, id) => databasesIn(folder, 'global-plugin', id)),
+  ]
+  return databases.filter(d => plugin === undefined || (d.pluginId !== null && (plugin === true || d.pluginId === plugin)))
+}
 
-  const pluginsDir = path.join(localSqliteDir, 'plugins')
-  let pluginEntries
-  try { pluginEntries = await readdir(pluginsDir, { withFileTypes: true }) } catch { pluginEntries = [] }
-  for (const pluginEntry of pluginEntries) {
-    if (!pluginEntry.isDirectory()) continue
-    await scanScope(path.join(pluginsDir, pluginEntry.name), 'local-plugin', pluginEntry.name)
-  }
-
-  return results
+async function findDatabase(id, projectDir, options) {
+  const databases = Object.fromEntries((await listSqliteDbs(projectDir, options)).map(d => [d.key, d]))
+  return databases[resolveKey(id, databases)]
 }
 
 export function resolveKey(id, databases) {
@@ -77,24 +49,14 @@ export function resolveKey(id, databases) {
   throw new Error(`Ambiguous id "${id}" — matches: ${matches.join(', ')}.`)
 }
 
-export async function deleteSqliteDb(id) {
-  const data = await loadSqliteDbs()
-  const key = resolveKey(id, data.databases)
-  const { path: dbPath, name } = data.databases[key]
-  await rm(dbPath, { force: true })
-  await rm(dbPath + '-wal', { force: true })
-  await rm(dbPath + '-shm', { force: true })
-  delete data.databases[key]
-  const p = getSqliteJsonPath()
-  await mkdir(dirname(p), { recursive: true })
-  await writeFile(p, JSON.stringify(data, null, 2), 'utf8')
+export async function deleteSqliteDb(id, projectDir, options) {
+  const { path: dbPath, name } = await findDatabase(id, projectDir, options)
+  for (const suffix of ['', '-wal', '-shm']) await rm(dbPath + suffix, { force: true })
   return { name }
 }
 
-export async function querySqliteDb(id, sql) {
-  const data = await loadSqliteDbs()
-  const key = resolveKey(id, data.databases)
-  const { path: dbPath } = data.databases[key]
+export async function querySqliteDb(id, sql, projectDir, options) {
+  const { path: dbPath } = await findDatabase(id, projectDir, options)
   const db = new DatabaseSync(dbPath, { readOnly: true })
   try {
     return db.prepare(sql).all()

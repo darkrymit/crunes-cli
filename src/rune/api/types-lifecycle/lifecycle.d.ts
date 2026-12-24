@@ -166,7 +166,10 @@ declare namespace lifecycle {
     build(): any
   }
 
-  /** Parsed yargs-parser arguments passed to the rune's run() function. */
+  /**
+   * The arguments passed to run(). An option has one name, in camel case: `--dry-run` is `dryRun`.
+   * `--no-docker` is `docker`, true unless it is given.
+   */
   interface ParsedArgs extends Record<string, any> {
     /** Positional arguments in order. */
     _: string[]

@@ -3,7 +3,7 @@ import { mkdtemp, rm, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { upsertSqliteDb, loadSqliteDbs } from '../../../src/sqlite/index.js'
+import { listSqliteDbs } from '../../../src/sqlite/index.js'
 import { handler } from '../../../src/sqlite/commands/query.js'
 
 const PLUGIN_ID = 'my-plugin@1.0.0'
@@ -28,9 +28,7 @@ describe('sqlite query handler', () => {
     db.exec('CREATE TABLE t (id INTEGER PRIMARY KEY, val TEXT)')
     db.exec("INSERT INTO t VALUES (1, 'hello')")
     db.close()
-    await upsertSqliteDb(dbPath, { scope: 'global-plugin', projectId: null, pluginId: PLUGIN_ID, location: '@global-plugin-sqlite', name: 'notes' })
-    const { databases } = await loadSqliteDbs()
-    return Object.keys(databases)[0]
+    return (await listSqliteDbs(tmp))[0].key
   }
 
   it('prints column headers and data rows', async () => {

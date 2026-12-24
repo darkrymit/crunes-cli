@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { upsertSqliteDb } from '../../../src/sqlite/index.js'
 import { handler } from '../../../src/sqlite/commands/list.js'
 
 const PLUGIN_ID = 'my-plugin@1.0.0'
@@ -30,7 +29,8 @@ describe('sqlite list handler', () => {
 
   it('prints a table with header and a row per database', async () => {
     const dbPath = join(tmp, 'sqlite', 'plugins', PLUGIN_ID, 'notes.sqlite')
-    await upsertSqliteDb(dbPath, { scope: 'global-plugin', projectId: null, pluginId: PLUGIN_ID, location: '@global-plugin-sqlite', name: 'notes' })
+    await mkdir(join(tmp, 'sqlite', 'plugins', PLUGIN_ID), { recursive: true })
+    await writeFile(dbPath, '')
     await handler({ projectDir: tmp })
     const lines = console.log.mock.calls.map(c => c[0])
     expect(lines.some(l => l.includes('KEY'))).toBe(true)

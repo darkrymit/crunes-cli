@@ -3,6 +3,7 @@ import { loadConfig } from '../../core/config.js'
 import { getRune, resolvePluginRune, resolveRuneFromPlugins } from '../../rune/resolver.js'
 import { scopedPermissions, blockModule, commandRuns, runBlocks } from '../../core/rune-entry.js'
 import { overlay } from '../../core/extend.js'
+import { getLocalBase } from '../../store/index.js'
 import { expandVars } from '../../core/placeholders.js'
 import { neededLibraries } from '../../package/kinds.js'
 import { isNativeRune } from '../../package/trust.js'
@@ -23,8 +24,11 @@ const SUGGESTIONS = {
   globals: 'crunes docs globals',
 }
 
-/** Resolve a rune key to everything the docs pages need. Returns null when unknown. */
-export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
+/**
+ * Resolve a rune key to everything the docs pages need. Returns null when unknown. `only` leaves the
+ * schema of the other lifecycle ('run' or 'repl') out.
+ */
+export async function resolveRuneDocs(config, key, projectRoot, configRoot, { only } = {}) {
   const pluginMatch = await resolvePluginRune(config, key)
   const localEntry = pluginMatch ? null : getRune(config, key)
 
@@ -40,7 +44,7 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
   const resolved = pluginMatch ?? autoMatch ?? aliasMatch
   if (!localEntry && !resolved) return null
 
-  let runeFile, replFile = null, relativePath, basePerms, projectPerms, vars, pluginOpts = {}, displayName, displayDescription
+  let runeFile, replFile = null, relativePath, basePerms, projectPerms, vars, isolateOpts = {}, displayName, displayDescription
   let native = null, runs = null
 
   if (resolved) {
@@ -60,7 +64,7 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
     // Same precedence as runRune: an alias entry's own grants and vars, else the override's.
     projectPerms = scopedPermissions(localEntry) ?? scopedPermissions(override)
     vars = overlay(runeDef.vars, localEntry?.vars ?? override?.vars, `runes["${key}"].vars`)
-    pluginOpts = {
+    isolateOpts = {
       pluginDir,
       nodeModulesDir: join(pluginCacheDir, 'node_modules'),
       pluginDeps: pluginJson.dependencies ?? {},
@@ -69,6 +73,8 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
     displayName = localEntry?.name ?? runeDef.name ?? runeKey
     displayDescription = localEntry?.description ?? runeDef.description ?? null
   } else {
+    // Packages are found as in a run.
+    isolateOpts = { nodeModulesDir: join(getLocalBase(configRoot), 'node_modules'), pluginDeps: null }
     const desc = describeRunBlock(localEntry, configRoot)
     replFile = blockModule(localEntry, 'repl', configRoot)
     const shown = desc.command === null ? null : isPathCommand(desc.command) ? relative(projectRoot, desc.command).replace(/\\/g, '/') : desc.command
@@ -103,18 +109,18 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
 
   let schema = null
   let schemaError = null
-  try {
+  if (only !== 'repl') try {
     schema = native
       ? await getRunBlockSchema(native, projectRoot, { vars, runeKey: key })
-      : await getArgsSchema(runeFile, runEffective, projectRoot, { ...pluginOpts, vars, runeKey: key })
+      : await getArgsSchema(runeFile, runEffective, projectRoot, { ...isolateOpts, vars })
   } catch (err) {
     schemaError = err.message
     output.warn(`Could not load args schema for "${key}": ${err.message}`)
   }
 
   let repl = null
-  if (replFile) try {
-    const { argsSchema, commandsSchema } = await getReplSchema(replFile, replEffective, [], projectRoot, { ...pluginOpts, vars, runeKey: key })
+  if (replFile && only !== 'run') try {
+    const { argsSchema, commandsSchema } = await getReplSchema(replFile, replEffective, [], projectRoot, { ...isolateOpts, vars })
     if (argsSchema !== null || commandsSchema !== null) repl = { argsSchema, commandsSchema }
   } catch (err) {
     output.warn(`Could not load REPL schema for "${key}": ${err.message}`)
@@ -245,7 +251,7 @@ export async function handler({ key, path = [], format = 'text', projectRoot = p
     const isKnownRune = await resolveRuneDocs(config, sel.failedAt, projectRoot, configRoot).catch(() => null)
     if (isKnownRune) {
       lines.push('')
-      lines.push(`  "${sel.failedAt}" is a known rune. Multi-rune lookup was removed — run`)
+      lines.push(`  "${sel.failedAt}" is a known rune — run`)
       lines.push('  `crunes docs rune` for an index of all runes, or `crunes docs rune ' + sel.failedAt + '`.')
     }
     output.error(lines.join('\n'))

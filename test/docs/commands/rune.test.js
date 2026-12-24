@@ -88,7 +88,7 @@ describe('docs rune handler', () => {
     expect(exitSpy).toHaveBeenCalledWith(1)
   })
 
-  it('names the multi-rune migration when the failed segment is itself a rune key', async () => {
+  it('points to the other rune when the failed segment is itself a rune key', async () => {
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {})
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     await handler({ key: 'release', path: ['count'], projectRoot: tmp, configRoot: tmp })

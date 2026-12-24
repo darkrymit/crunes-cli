@@ -22,7 +22,7 @@ export function getRootlessBase(projectDir) {
 }
 
 /**
- * Where per-project local state (caches, sqlite, jobs, schemas, node_modules)
+ * Where per-project local state (caches, sqlite, jobs, node_modules)
  * lives. In a project that is `<project>/.crunes`; with no project config it
  * redirects into the store so the working directory is never written to.
  */
@@ -61,8 +61,6 @@ export function getMarketplaceCacheDir(name) {
 
 export function getCacheBasePath() { return path.join(getStorePath(), 'cache') }
 export function getSqliteBasePath() { return path.join(getStorePath(), 'sqlite') }
-export function getCacheJsonPath()  { return path.join(getStorePath(), 'cache.json') }
-export function getSqliteJsonPath() { return path.join(getStorePath(), 'sqlite.json') }
 
 export async function ensureStoreDirs() {
   const base = getStorePath()

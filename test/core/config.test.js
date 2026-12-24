@@ -29,15 +29,6 @@ describe('validateConfig', () => {
     expect(() => validateConfig(bad)).toThrow()
   })
 
-  it('refuses a rune entry with legacy path or permissions fields', () => {
-    const config = {
-      runes: {
-        myrune: { path: '.crunes/runes/myrune.js', permissions: { run: { allow: ['fs.read:*'] }, repl: { allow: [] } } }
-      }
-    }
-    expect(() => validateConfig(config)).toThrow('runes["myrune"] uses unsupported legacy fields (path / permissions)')
-  })
-
   it('throws on a plugin-rune override key missing the marketplace prefix', () => {
     const config = {
       runes: {
@@ -262,7 +253,7 @@ describe('validateConfig with fileNames', () => {
       }
     }
     expect(() => validateConfig(config, 'config.local.json')).toThrow(
-      'config.local.json: runes["my-rune"] uses unsupported legacy fields (path / permissions)'
+      'config.local.json: runes["my-rune"] has unknown key "permissions"'
     )
   })
 })

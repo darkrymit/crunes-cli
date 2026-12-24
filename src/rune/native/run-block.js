@@ -13,7 +13,7 @@ import { NoSectionError, RuneTimeoutError, ScriptExitError, TIMEOUT_STATUS, Usag
 import { LAYER } from '../../core/config.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { getLocalBase } from '../../store/index.js'
-import { isPathCommand, runtimeOf, resolveInterpreter, assertNotMissedRename } from './runtime.js'
+import { isPathCommand, runtimeOf, resolveInterpreter } from './runtime.js'
 import { spawnNative } from './spawn.js'
 import { startOf } from './program.js'
 import { isInlineSchema, normaliseJsonSchema, loadJsonSchema, validateParsed, mapToArgv, undeclaredArgs, assertCommand, ownRunOf } from './schema.js'
@@ -79,7 +79,7 @@ export async function getRunBlockSchema(desc, projectDir, { vars = {}, runeKey =
     return loadJsonSchema(desc.argsModule, relative(projectDir, desc.argsModule).replace(/\\/g, '/') || desc.argsModule)
   }
   const { getArgsSchema } = await import('../isolation/runner.js')
-  return getArgsSchema(desc.argsModule, blockGrants({ permissions: desc.argsPermissions }, vars), projectDir, { vars, runeKey })
+  return getArgsSchema(desc.argsModule, blockGrants({ permissions: desc.argsPermissions }, vars), projectDir, { vars })
 }
 
 /**
@@ -104,7 +104,7 @@ function helpText(schema, parsed, key) {
     const sel = selectNode(schema, commands)
     if (sel.node) return formatCommandPage(sel.node, { key, lifecycle: 'run', path: sel.matchedPath })
   }
-  return formatRuneIndex(schema, { key, lifecycle: 'run', includeBatch: false })
+  return formatRuneIndex(schema, { key, lifecycle: 'run' })
 }
 
 function wantsHelp(rawArgs) {
@@ -155,6 +155,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
     parsed = parseArgs(args, schema)
     name = [key, ...parsed.$commands].join(' ')
     recordUse(args, parsed, schema, opts.nested?.call)
+    if (parsed.$rest.length) assertCommand(schema, parsed, key)
     if (wantsHelp(args)) {
       const text = helpText(schema, parsed, key)
       if (!direct) return text
@@ -258,7 +259,6 @@ async function startBlock(block, args, call) {
     )
   }
 
-  assertNotMissedRename(command, runtime, dir)
   const cwd = folderOf(block, call)
 
   const interpreter = resolveInterpreter(runtime, dir)

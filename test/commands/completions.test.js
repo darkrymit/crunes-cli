@@ -7,19 +7,19 @@ import { buildProgram } from '../../src/cli/program.js'
 import { getPackagesJsonPath } from '../../src/store/index.js'
 
 const program = buildProgram()
-const TOP = ['run','repl','docs','version','doctor','list','history','job','shell','cache','schema','sqlite','config','init','create','add','plugin','library','template','marketplace','completions']
+const TOP = ['run','repl','docs','version','doctor','list','history','job','shell','cache','sqlite','config','init','create','add','plugin','library','template','marketplace','completions']
 
 describe('resolveCompletions — top level', () => {
-  it('returns all subcommands when only crunes typed', () => {
-    expect(resolveCompletions(['crunes'], program)).toEqual(TOP)
+  it('returns all subcommands when only crunes typed', async () => {
+    expect(await resolveCompletions(['crunes'], program)).toEqual(TOP)
   })
 
-  it('returns all subcommands when completing second token', () => {
-    expect(resolveCompletions(['crunes', ''], program)).toEqual(TOP)
+  it('returns all subcommands when completing second token', async () => {
+    expect(await resolveCompletions(['crunes', ''], program)).toEqual(TOP)
   })
 
-  it('filters subcommands by partial token', () => {
-    expect(resolveCompletions(['crunes', 'r'], program)).toEqual(['run', 'repl'])
+  it('filters subcommands by partial token', async () => {
+    expect(await resolveCompletions(['crunes', 'r'], program)).toEqual(['run', 'repl'])
   })
 })
 
@@ -31,20 +31,20 @@ describe('resolveCompletions — rune key commands', () => {
     fs.mkdirSync(path.join(dir, '.crunes'), { recursive: true })
     fs.writeFileSync(
       path.join(dir, '.crunes', 'config.json'),
-      JSON.stringify({ runes: { release: {}, 'pkg-info': {} } }),
+      JSON.stringify({ runes: { release: { run: 'git' }, 'pkg-info': { run: 'git' } } }),
     )
   })
 
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
-  it('completes rune keys for run', () => {
-    const result = resolveCompletions(['crunes', 'run', ''], program, { cwd: dir })
+  it('completes rune keys for run', async () => {
+    const result = await resolveCompletions(['crunes', 'run', ''], program, { cwd: dir })
     expect(result).toContain('release')
     expect(result).toContain('pkg-info')
   })
 
-  it('returns empty when config missing', () => {
-    expect(resolveCompletions(['crunes', 'run', ''], program, { cwd: os.tmpdir() })).toEqual([])
+  it('returns empty when config missing', async () => {
+    expect(await resolveCompletions(['crunes', 'run', ''], program, { cwd: os.tmpdir() })).toEqual([])
   })
 })
 
@@ -53,55 +53,55 @@ describe('resolveCompletions — plugin subcommands', () => {
   beforeEach(() => fs.writeFileSync(getPackagesJsonPath(), JSON.stringify({ plugins: { '_local@my-plugin': {} } })))
   afterEach(() => fs.rmSync(getPackagesJsonPath()))
 
-  it('returns plugin subcommands', () => {
-    expect(resolveCompletions(['crunes', 'plugin', ''], program)).toEqual(
+  it('returns plugin subcommands', async () => {
+    expect(await resolveCompletions(['crunes', 'plugin', ''], program)).toEqual(
       ['install', 'uninstall', 'list', 'update', 'trust', 'enable', 'disable', 'create']
     )
   })
 
-  it('returns installed plugin names for uninstall', () => {
-    const result = resolveCompletions(['crunes', 'plugin', 'uninstall', ''], program)
+  it('returns installed plugin names for uninstall', async () => {
+    const result = await resolveCompletions(['crunes', 'plugin', 'uninstall', ''], program)
     expect(result).toContain('_local@my-plugin')
   })
 
-  it('returns installed plugin names for enable', () => {
-    expect(resolveCompletions(['crunes', 'plugin', 'enable', ''], program)).toContain('_local@my-plugin')
+  it('returns installed plugin names for enable', async () => {
+    expect(await resolveCompletions(['crunes', 'plugin', 'enable', ''], program)).toContain('_local@my-plugin')
   })
 })
 
 describe('resolveCompletions — other subcommands', () => {
-  it('completes template subcommands', () => {
-    expect(resolveCompletions(['crunes', 'template', ''], program)).toEqual(['list', 'apply', 'create'])
+  it('completes template subcommands', async () => {
+    expect(await resolveCompletions(['crunes', 'template', ''], program)).toEqual(['list', 'apply', 'create'])
   })
 
-  it('completes marketplace subcommands', () => {
-    expect(resolveCompletions(['crunes', 'marketplace', ''], program)).toEqual(
+  it('completes marketplace subcommands', async () => {
+    expect(await resolveCompletions(['crunes', 'marketplace', ''], program)).toEqual(
       ['add', 'remove', 'list', 'search', 'update', 'browse']
     )
   })
 
-  it('completes completions subcommands', () => {
-    expect(resolveCompletions(['crunes', 'completions', ''], program)).toEqual(
+  it('completes completions subcommands', async () => {
+    expect(await resolveCompletions(['crunes', 'completions', ''], program)).toEqual(
       ['bash', 'zsh', 'fish', 'powershell', 'install']
     )
   })
 
-  it('completes --format value for run (text, jsonl)', () => {
-    expect(resolveCompletions(['crunes', 'run', 'release', '--format', ''], program)).toEqual(['text', 'json', 'jsonl'])
+  it('completes --format value for run', async () => {
+    expect(await resolveCompletions(['crunes', 'run', '--format', ''], program)).toEqual(['text', 'json', 'jsonl'])
   })
 
-  it('completes --format value for create (tree, markdown)', () => {
-    expect(resolveCompletions(['crunes', 'create', '--format', ''], program)).toEqual(['tree', 'markdown'])
+  it('completes --format value for create (tree, markdown)', async () => {
+    expect(await resolveCompletions(['crunes', 'create', '--format', ''], program)).toEqual(['tree', 'markdown'])
   })
 
-  it('completes a partially-typed global flag', () => {
-    expect(resolveCompletions(['crunes', 'run', 'release', '--plain'], program)).toEqual(['--plain'])
+  it('completes a partially-typed global flag', async () => {
+    expect(await resolveCompletions(['crunes', 'run', '--plain'], program)).toEqual(['--plain'])
   })
 })
 
 describe('resolveCompletions — docs subcommands', () => {
-  it('completes docs subcommands including new repl lifecycle commands', () => {
-    expect(resolveCompletions(['crunes', 'docs', ''], program)).toEqual([
+  it('completes docs subcommands including new repl lifecycle commands', async () => {
+    expect(await resolveCompletions(['crunes', 'docs', ''], program)).toEqual([
       'rune', 'utils', 'library', 'globals', 'intro', 'args', 'run',
       'repl', 'args-repl',
       'banner-repl', 'commands-repl', 'input-repl', 'complete-input-repl',
@@ -117,14 +117,14 @@ describe('resolveCompletions — --cwd flag', () => {
     fs.mkdirSync(path.join(dir, '.crunes'), { recursive: true })
     fs.writeFileSync(
       path.join(dir, '.crunes', 'config.json'),
-      JSON.stringify({ runes: { mykey: {} } }),
+      JSON.stringify({ runes: { mykey: { run: 'git' } } }),
     )
   })
 
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
-  it('resolves rune keys from --cwd path', () => {
-    const result = resolveCompletions(['crunes', '--cwd', dir, 'run', ''], program)
+  it('resolves rune keys from --cwd path', async () => {
+    const result = await resolveCompletions(['crunes', '--cwd', dir, 'run', ''], program)
     expect(result).toContain('mykey')
   })
 })

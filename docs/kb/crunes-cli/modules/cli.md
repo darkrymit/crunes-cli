@@ -36,6 +36,8 @@ The trade is real: a syntax error or circular import inside a handler module is 
 
 **`projectRoot()` reads the option at call time.** It does not cache. If the working directory changes between option parsing and the call, the handler sees the new one. Rare in normal use, reachable in tests.
 
+**Tab runs code of the project.** After a rune's key, completion asks its `args()` with the permissions the rune has, as `docs rune` does. An answer saved from an earlier run would be faster, and wrong as soon as `args()` looks at `env`, a file or an import. So pressing Tab in a downloaded project can start what its config allows. After two seconds, or on an error, Tab offers nothing, and nothing `args()` logs reaches the terminal.
+
 **`completions install` can duplicate.** It checks for its exact hook line before appending to a shell profile. A line that was manually reformatted no longer matches, so a second install appends a second copy.
 
 **The command surface is generated, not listed here.** `crunes --help` and `crunes <group> --help` are the authority for which commands and subcommands exist. A count written into a document is the copy that goes wrong — the note claiming the `docs` group had ten subcommands while listing twelve was wrong for months, which is why [the layout spec](kb:crunes/specs/knowledge-base.md) forbids stating a total a tool can count.

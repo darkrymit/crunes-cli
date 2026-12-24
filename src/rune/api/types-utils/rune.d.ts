@@ -53,6 +53,7 @@ declare namespace rune {
 
   /**
    * Checks whether `args` hit an unknown command at root (`$command === ''` with `$rest`).
+   * crunes does that before run(), unless a positional is declared beside the commands.
    * Returns a markdown error section (with fuzzy suggestions using `rune.key()`), or `null`.
    */
   function unknownCommand(args: Record<string, any>, opts?: { fuzzy?: boolean; commands?: string[]; schema?: ArgSchema | null }): RuneSection | null

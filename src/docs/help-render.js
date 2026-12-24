@@ -88,7 +88,9 @@ const typeNote = type => type ? `  [${type}]` : ''
 
 function optionRows(options, indent = '  ') {
   return (options ?? []).map(opt => {
-    const def = opt.def !== undefined ? `  [default: ${JSON.stringify(opt.def)}]` : ''
+    // --no-<name> means that <name> is on unless it is given, whatever default is declared.
+    const negated = /--no-[^<[]+$/.test(opt.flags)
+    const def = opt.def !== undefined && !negated ? `  [default: ${JSON.stringify(opt.def)}]` : ''
     const required = opt.required ? '  [required]' : ''
     return row(opt.flags, `${opt.description ?? ''}${typeNote(opt.type)}${def}${required}${choicesNote(opt.choices)}`, indent)
   })

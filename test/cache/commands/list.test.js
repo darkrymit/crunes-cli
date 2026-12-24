@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { upsertCacheBucket } from '../../../src/cache/index.js'
 import { handler } from '../../../src/cache/commands/list.js'
 
 describe('cache list handler', () => {
@@ -28,7 +27,7 @@ describe('cache list handler', () => {
 
   it('shows global-plugin bucket in listing', async () => {
     const pluginPath = join(tmp, 'cache', 'plugins', 'my-plugin', 'data')
-    await upsertCacheBucket(pluginPath, { scope: 'global-plugin', projectId: null, pluginId: 'my-plugin', location: '@global-plugin-cache', name: 'data' })
+    await mkdir(pluginPath, { recursive: true })
     await handler({ projectDir: tmp })
     const lines = console.log.mock.calls.map(c => c[0])
     expect(lines.some(l => l.includes('data'))).toBe(true)
@@ -36,7 +35,7 @@ describe('cache list handler', () => {
 
   it('prints a table with header columns when buckets exist', async () => {
     const bucketPath = join(tmp, 'cache', 'plugins', 'plug@1.0', 'default')
-    await upsertCacheBucket(bucketPath, { scope: 'global-plugin', projectId: null, pluginId: 'plug@1.0', location: '@global-plugin-cache', name: 'default' })
+    await mkdir(bucketPath, { recursive: true })
     await handler({ projectDir: tmp })
     const lines = console.log.mock.calls.map(c => c[0])
     expect(lines.some(l => l.includes('KEY'))).toBe(true)

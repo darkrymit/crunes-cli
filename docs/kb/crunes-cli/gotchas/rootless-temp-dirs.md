@@ -12,7 +12,7 @@ A directory without `.crunes/config.json` is not a project. Instead of refusing 
 
 A test that makes a temp directory and expects to find state under `<dir>/.crunes/` therefore finds nothing, and the operation it was testing reports success. **Write a `<dir>/.crunes/config.json` first** to make the directory a project.
 
-This catches tests for caches, sqlite, jobs, schemas and `@local-*` permission patterns — everything whose location is decided by `getLocalBase(projectDir)`.
+This catches tests for caches, sqlite, jobs and `@local-*` permission patterns — everything whose location is decided by `getLocalBase(projectDir)`.
 
 ## The related failure
 

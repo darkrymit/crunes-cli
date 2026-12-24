@@ -1,14 +1,14 @@
 import * as p from '@clack/prompts'
 import { deleteSqliteDb } from '../index.js'
 
-export async function handler({ id, yes, projectDir }) {
+export async function handler({ id, yes, projectDir, plugin }) {
   if (!yes) {
     const confirm = await p.confirm({ message: `Delete SQLite database matching "${id}"?` })
     if (p.isCancel(confirm) || !confirm) { p.cancel('Cancelled.'); process.exit(0) }
   }
   let result
   try {
-    result = await deleteSqliteDb(id)
+    result = await deleteSqliteDb(id, projectDir, { plugin })
   } catch (err) {
     console.error(`Error: ${err.message}`)
     process.exit(1)

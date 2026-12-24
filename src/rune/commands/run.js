@@ -9,7 +9,7 @@ import { exitAfterRune } from '../../shared/exit.js'
 import { isGlobMatch } from '../../shared/match.js'
 import { statusOf } from '../../shared/section.js'
 import { dropRecord, recordCall, recordFailure, recordStart } from '../../history/index.js'
-import { closestMatch } from '../../cli/argv.js'
+import { closestMatch } from '../../shared/closest-match.js'
 
 const VALID_FORMATS = new Set(['text', 'json', 'jsonl'])
 const RUN_FLAGS = ['--format', '-s', '--section', '--cwd', '--ccd', '-p', '--plain', '-y', '--yes', '--verbose']

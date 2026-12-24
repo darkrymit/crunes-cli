@@ -7,7 +7,7 @@ import { assertSyntax } from '../../rune/isolation/syntax.js'
 import { existsSync } from 'node:fs'
 import { loadJsonSchema } from '../../rune/native/schema.js'
 import { relative, resolve } from 'node:path'
-import { resolveInterpreter, assertNotMissedRename } from '../../rune/native/runtime.js'
+import { resolveInterpreter } from '../../rune/native/runtime.js'
 import { findProgram } from '../../rune/native/program.js'
 import { loadRegistry } from '../../package/registry.js'
 import { loadManifest } from '../../package/manifest.js'
@@ -87,7 +87,6 @@ function checkRunBlock(name, entry, projectRoot) {
     } else {
       assertExists(desc.command, projectRoot)
     }
-    assertNotMissedRename(desc.command, desc.runtime, projectRoot)
     if (desc.argsModule && /\.json$/i.test(desc.argsModule)) {
       loadJsonSchema(desc.argsModule, relative(projectRoot, desc.argsModule).replace(/\\/g, '/'))
     }

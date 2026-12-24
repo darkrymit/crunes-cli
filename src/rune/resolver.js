@@ -5,7 +5,7 @@ import { neededLibraries } from '../package/kinds.js'
 import { loadManifest } from '../package/manifest.js'
 import { computeEffectivePermissions } from './permissions/permissions.js'
 import { enterCall } from './call-chain.js'
-import { enabledKeys, getRune, normaliseRune } from '../core/config.js'
+import { enabledKeys, getRune } from '../core/config.js'
 import { getLocalBase, getStorePath } from '../store/index.js'
 import { describeRunBlock, runRunBlock } from './native/run-block.js'
 import { scopedPermissions, blockModule, blockOf } from '../core/rune-entry.js'
@@ -13,7 +13,7 @@ import { overlay } from '../core/extend.js'
 import { expandVars } from '../core/placeholders.js'
 import { checkedSection } from '../shared/section.js'
 
-export { getRune, normaliseRune }
+export { getRune }
 
 /** Which config layers a lookup consulted, for "Unknown key" diagnostics. */
 export function describeConfigLayers(configDir) {

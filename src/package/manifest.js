@@ -15,6 +15,7 @@ export async function loadManifest(packageDir, kind = 'plugin') {
 
 const ISOLATE_MODULE = /\.rune\.m?js$/i
 const ARGS_FILE = /\.(rune\.m?js|json)$/i
+const RUNE_KEYS = ['name', 'description', 'run', 'repl', 'args', 'vars']
 const RUNE_BLOCK_KEYS = {
   run: ['command', 'argv', 'permissions', 'output', 'pass', 'timeout'],
   repl: ['command', 'permissions', 'timeout'],
@@ -46,9 +47,8 @@ export function validateManifest(json) {
   for (const [key, rune] of Object.entries(json.runes)) {
     const at = `crunes.json: rune "${key}"`
     if (!rune || typeof rune !== 'object' || Array.isArray(rune)) throw new Error(`${at} must be an object`)
-    for (const old of ['path', 'permissions']) {
-      if (rune[old] !== undefined) throw new Error(`${at} has "${old}" — a plugin manifest names the module and its grants in the run and repl blocks`)
-    }
+    const unknownKeys = Object.keys(rune).filter(k => !RUNE_KEYS.includes(k))
+    if (unknownKeys.length) throw new Error(`${at} has unknown field ${unknownKeys.map(k => `"${k}"`).join(', ')}`)
     if (rune.run == null) throw new Error(`${at} has no run block`)
     for (const mode of ['run', 'repl']) {
       if (rune[mode] == null) continue

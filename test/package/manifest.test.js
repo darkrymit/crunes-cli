@@ -53,8 +53,8 @@ describe('validateManifest — format 1', () => {
     expect(() => validateManifest({ ...VALID, runes: { a: { run: 'a.rune.js', args: { options: [] } } } })).toThrow('declares its schema with its own args export')
   })
 
-  it('refuses the old fields and mode-scoped grants inside a block', () => {
-    expect(() => validateManifest({ ...VALID, runes: { a: { run: 'runes/a.rune.js', path: 'runes/a.js' } } })).toThrow('has "path"')
+  it('refuses unknown fields and mode-scoped grants inside a block', () => {
+    expect(() => validateManifest({ ...VALID, runes: { a: { run: 'runes/a.rune.js', permissions: {} } } })).toThrow('has unknown field "permissions"')
     expect(() => validateManifest({ ...VALID, runes: { a: { run: { command: 'runes/a.rune.js', permissions: { run: { allow: [] } } } } } }))
       .toThrow('run.permissions must be { "allow": [...], "deny": [...] }')
   })

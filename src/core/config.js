@@ -3,12 +3,12 @@ import { join, resolve } from 'node:path'
 import { getStorePath } from '../store/index.js'
 import { isPathCommand } from '../shared/command.js'
 import { isInlineSchema, normaliseJsonSchema } from '../rune/native/schema.js'
-import { closestMatch } from '../cli/argv.js'
+import { closestMatch } from '../shared/closest-match.js'
 import { allCommandsRun, commandRuns, runBlocks } from './rune-entry.js'
 import { assertOperators, fold, settle } from './extend.js'
 import { assertPlaceholders } from './placeholders.js'
 
-const TOP_LEVEL_KEYS = ['format', 'name', 'runes', 'plugins', 'libraries', 'templates', 'marketplaces', 'settings', '$schema']
+const TOP_LEVEL_KEYS = ['format', 'name', 'runes', 'plugins', 'libraries', 'templates', 'settings', '$schema']
 const RUNE_ENTRY_KEYS = ['run', 'args', 'repl', 'name', 'description', 'vars', 'plugin']
 const TEMPLATE_ENTRY_KEYS = ['path', 'plugin', 'name', 'description', 'permissions']
 
@@ -378,9 +378,6 @@ export function validateConfig(config, fileName = 'config.json') {
   if (config.runes && typeof config.runes === 'object') {
     for (const [runeKey, entry] of Object.entries(config.runes)) {
       if (!isObject(entry)) continue
-      if (entry.path !== undefined || entry.permissions !== undefined) {
-        throw new Error(`${fileName}: runes["${runeKey}"] uses unsupported legacy fields (path / permissions); declare a run block instead.`)
-      }
       validateEntry(runeKey, entry, fileName, true)
     }
   }
@@ -400,14 +397,8 @@ export function validateConfig(config, fileName = 'config.json') {
   }
 }
 
-export function normaliseRune(entry) {
-  return entry
-}
-
 export function getRune(config, key) {
-  const raw = (config.runes ?? {})[key]
-  if (raw == null) return null
-  return normaliseRune(raw)
+  return config.runes?.[key] ?? null
 }
 
 /** Beside an error from loadConfig(), which names the file and what is wrong in it. */

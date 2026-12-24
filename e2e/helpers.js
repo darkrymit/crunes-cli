@@ -51,8 +51,10 @@ export function makeProject(files = {}) {
     dir,
     write: entries => write(dir, entries),
     writeStore: entries => write(store, entries),
-    run(args, { cwd = dir, input = '', bin = CRUNES_BIN, env = {} } = {}) {
-      const result = spawnSync(process.execPath, [bin, '-p', ...args], {
+    exists: rel => existsSync(path.join(dir, rel)),
+    env: cleanEnv(home, store),
+    run(args, { cwd = dir, input = '', bin = CRUNES_BIN, env = {}, plain = true } = {}) {
+      const result = spawnSync(process.execPath, [bin, ...(plain ? ['-p'] : []), ...args], {
         cwd, input, encoding: 'utf8', env: { ...cleanEnv(home, store), ...env }, timeout: 60_000, windowsHide: true,
       })
       const report = [

@@ -27,7 +27,6 @@ import { expandVars } from '../../core/placeholders.js'
 import { parseArgs } from '../api/args-parser.js'
 import { RuneSession } from '../api/rune.js'
 import { allowUnreadInput } from '../api/shell.js'
-import { readSchemaCache, writeSchemaCache } from '../schema-cache.js'
 import { childEnv, jobEnv, withCall } from '../call-chain.js'
 import { noteIsolateStillEnding } from '../../shared/exit.js'
 import { checkedSection } from '../../shared/section.js'
@@ -1424,8 +1423,6 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
   setGlobal('$__projectDir', projectDir)
   setGlobal('$__rune_key',             runeContext?.key ?? null)
   setGlobal('$__rune_lifecycle',       runeContext?.lifecycle ?? 'run')
-  setGlobal('$__rune_args_schema',     JSON.stringify(runeContext?.argsSchema ?? null))
-  setGlobal('$__rune_commands_schema', JSON.stringify(runeContext?.commandsSchema ?? null))
   setGlobal('$__rune_runtime_context', JSON.stringify(runeContext?.runtime ?? {
     lifecycle: runeContext?.lifecycle ?? 'run',
     format: 'text',
@@ -1555,12 +1552,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     }))
 
     if (isVerbose) console.error(`[crunes:debug] injecting utils and console...`)
-    let runeContext = { key: runeKey, lifecycle, argsSchema: null, commandsSchema: null, runtime }
-    let cachedSchema
-    if (lifecycle === 'run') {
-      if (runeKey !== null) cachedSchema = await readSchemaCache(runeKey, 'args', runeFile, vars, projectDir)
-      runeContext.argsSchema = cachedSchema ?? null
-    }
+    const runeContext = { key: runeKey, lifecycle, runtime }
     const [utilsMod, , , runeSrc] = await Promise.all([
       injectUtils(isolate, context, utils, callChain, vars, projectDir, checkPermission, sections, wrappedOnEvent, runeContext, isolateMemoryMb, nested?.call),
       injectConsole(isolate, context, wrappedOnEvent),
@@ -1600,13 +1592,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     const schema = await extractSchema(context, 'args')
     const parsedArgs = parseArgs(args, schema)
     if (lifecycle === 'run') recordUse(args, parsedArgs, schema, nested?.call)
-    // The cache knows only the rune's own file. What args() returned now may come from a file it
-    // reads or imports, and it decides which options are refused.
-    const schemaJson = JSON.stringify(schema ?? null)
-    if (cachedSchema === undefined || JSON.stringify(cachedSchema) !== schemaJson) {
-      await context.evalClosure('globalThis.__crunes_setSchemas({ args: $0 })', [schemaJson])
-      if (runeKey !== null) await writeSchemaCache(runeKey, 'args', runeFile, vars, schema ?? null, projectDir).catch(() => {})
-    }
+    await context.evalClosure('globalThis.__crunes_setSchemas({ args: $0 })', [JSON.stringify(schema ?? null)])
 
     if (!await runeMod.namespace.get(lifecycle, { reference: true })) {
       throw new Error(`Rune "${runeFile}" does not export a ${lifecycle}() function.`)
@@ -1705,13 +1691,8 @@ export async function getArgsSchema(runeFile, effective, projectDir, {
   isolateMemoryMb = 128,
   isolateTimeoutMs = 30_000,
   vars = {},
-  runeKey = null,
   libraries = null,
 } = {}) {
-  if (runeKey !== null) {
-    const cached = await readSchemaCache(runeKey, 'args', runeFile, vars, projectDir)
-    if (cached !== undefined) return cached
-  }
   const augmented = {
     allow: [...effective.allow, ...getAutoPermits({ pluginId: null, pluginDir })],
     deny: effective.deny,
@@ -1750,11 +1731,7 @@ export async function getArgsSchema(runeFile, effective, projectDir, {
     await runeMod.evaluate({ timeout: isolateTimeoutMs })
     await context.eval('delete globalThis.$__hostRequire')
 
-    const schema = await extractSchema(context, 'args', { timeout: isolateTimeoutMs })
-    if (runeKey !== null) {
-      await writeSchemaCache(runeKey, 'args', runeFile, vars, schema, projectDir).catch(() => {})
-    }
-    return schema
+    return await extractSchema(context, 'args', { timeout: isolateTimeoutMs })
   } catch (err) {
     throw explainMissingBuffer(err)
   } finally {
@@ -1770,16 +1747,8 @@ export async function getReplSchema(runeFile, effective, args, projectDir, {
   isolateMemoryMb = 128,
   isolateTimeoutMs = 30_000,
   vars = {},
-  runeKey = null,
   libraries = null,
 } = {}) {
-  if (runeKey !== null) {
-    const cachedArgs = await readSchemaCache(runeKey, 'argsRepl', runeFile, vars, projectDir)
-    const cachedCmds = await readSchemaCache(runeKey, 'commandsRepl', runeFile, vars, projectDir)
-    if (cachedArgs !== undefined && cachedCmds !== undefined) {
-      return { argsSchema: cachedArgs, commandsSchema: cachedCmds }
-    }
-  }
   const augmented = {
     allow: [...effective.allow, ...getAutoPermits({ pluginId: null, pluginDir })],
     deny: effective.deny,
@@ -1824,12 +1793,6 @@ export async function getReplSchema(runeFile, effective, args, projectDir, {
 
     const commandsSchema = await extractSchema(context, 'commandsRepl', { timeout: isolateTimeoutMs })
 
-    if (runeKey !== null) {
-      await Promise.all([
-        writeSchemaCache(runeKey, 'argsRepl', runeFile, vars, argsSchema, projectDir).catch(() => {}),
-        writeSchemaCache(runeKey, 'commandsRepl', runeFile, vars, commandsSchema, projectDir).catch(() => {}),
-      ])
-    }
     return { argsSchema, commandsSchema }
   } finally {
     await dispose()
@@ -1919,17 +1882,10 @@ async function bootRepl({
     throw new Error(`PermissionError: ${msg}`)
   }))
 
-  let runeContext = { key: runeKey, lifecycle: 'repl', argsSchema: null, commandsSchema: null, runtime }
-  const readCached = type => runeKey === null ? undefined : readSchemaCache(runeKey, type, runeFile, vars, projectDir)
-  const cachedArgs = await readCached('argsRepl')
-  const cachedCommands = await readCached('commandsRepl')
-  runeContext.argsSchema = cachedArgs ?? null
-  runeContext.commandsSchema = cachedCommands ?? null
-  // On a rune's first session nothing is cached: help learns each schema as it is read below.
-  const learnSchema = async (type, name, schema) => {
-    await context.evalClosure('globalThis.__crunes_setSchemas({ [$0]: $1 })', [name, JSON.stringify(schema ?? null)])
-    if (runeKey !== null) await writeSchemaCache(runeKey, type, runeFile, vars, schema ?? null, projectDir).catch(() => {})
-  }
+  const runeContext = { key: runeKey, lifecycle: 'repl', runtime }
+  // Help learns each schema as it is read below.
+  const learnSchema = (name, schema) =>
+    context.evalClosure('globalThis.__crunes_setSchemas({ [$0]: $1 })', [name, JSON.stringify(schema ?? null)])
 
   const utilsMod = await injectUtils(isolate, context, utils, null, vars, projectDir, checkPermission, null, wrappedOnEvent, runeContext, isolateMemoryMb)
   await injectConsole(isolate, context, wrappedOnEvent)
@@ -1974,7 +1930,7 @@ async function bootRepl({
   // Parse argsRepl schema if exported, else no schema
   const argsSchema = await extractSchema(context, 'argsRepl', { timeout: 30_000 })
   const parsedArgs = parseArgs(args, argsSchema)
-  if (cachedArgs === undefined) await learnSchema('argsRepl', 'args', argsSchema)
+  await learnSchema('args', argsSchema)
 
   // Call repl(args) once as session initializer — captures initial prompt
   let initialPrompt = null
@@ -1988,7 +1944,7 @@ async function bootRepl({
   }
 
   const commandsSchema = await extractSchema(context, 'commandsRepl', { timeout: 30_000 })
-  if (cachedCommands === undefined) await learnSchema('commandsRepl', 'commands', commandsSchema)
+  await learnSchema('commands', commandsSchema)
 
   // Call bannerRepl(args) once after repl — captures banner text
   let banner = null

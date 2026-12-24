@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { join, win32 } from 'node:path'
 import { tmpdir } from 'node:os'
-import { isPathCommand, runtimeOf, findPython, resolveInterpreter, assertNotMissedRename, InterpreterNotFoundError } from '../../../src/rune/native/runtime.js'
+import { isPathCommand, runtimeOf, findPython, resolveInterpreter, InterpreterNotFoundError } from '../../../src/rune/native/runtime.js'
 
 describe('isPathCommand — a command is a file when a shell would treat it as one', () => {
   it.each([
@@ -72,29 +72,6 @@ describe('findPython — lookup order', () => {
     expect(err.message).toContain('/proj/.venv/bin/python')
     expect(err.message).toContain('python3: (not on PATH)')
     expect(err.message).toContain('set CRUNES_PYTHON')
-  })
-})
-
-describe('assertNotMissedRename — a plain .js handler importing @utils is refused', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'crunes-rename-'))
-  const file = (name, body) => { const p = join(dir, name); writeFileSync(p, body); return p }
-
-  it('refuses a static @utils import, naming the rename', () => {
-    const f = file('a.js', "import { fs } from '@utils'\n")
-    expect(() => assertNotMissedRename(f, 'node', dir)).toThrow('mv a.js a.rune.js')
-  })
-
-  it('refuses a side-effect and a dynamic @utils import', () => {
-    expect(() => assertNotMissedRename(file('b.mjs', "import '@utils'\n"), 'node', dir)).toThrow('b.rune.mjs')
-    expect(() => assertNotMissedRename(file('c.js', "await import('@utils')\n"), 'node', dir)).toThrow()
-  })
-
-  it('lets an ordinary Node script through', () => {
-    expect(() => assertNotMissedRename(file('d.js', "import fs from 'node:fs'\n// mentions @utils in a comment\n"), 'node', dir)).not.toThrow()
-  })
-
-  it('only applies to the node runtime', () => {
-    expect(() => assertNotMissedRename(file('e.py', "from '@utils'\n"), 'python', dir)).not.toThrow()
   })
 })
 

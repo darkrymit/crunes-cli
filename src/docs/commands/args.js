@@ -7,6 +7,8 @@ Runes declare options, positionals, examples, and nested commands using \`export
 
 - **\`.option(flags, description, defaultValue?)\`**: Declares a named flag.
   - *Example*: \`b.option('-v, --verbose', 'Verbose output', false)\`
+  - It has one name in \`args\`, the long one in camel case: \`-n, --dry-run\` is \`args.dryRun\`.
+  - \`--no-docker\` is \`args.docker\`: true, unless \`--no-docker\` is given. It needs no default.
 - **\`.positional(spec, description)\`**: Declares a descriptive positional parameter.
   - *Example*: \`b.positional('<target>', 'Target path')\`
   - *Variadic (Rest) Example*: \`b.positional('<targets...>', 'One or more target paths')\` (collects all remaining positional arguments into \`args.targets\` as an array)
@@ -17,7 +19,13 @@ Runes declare options, positionals, examples, and nested commands using \`export
 
 - **\`.allowUnknownOptions()\`**: Lets \`run(args)\` receive options you did not declare, for example to pass them on to another program.
 
-A rune that exports \`args\` is stopped with exit status 2 before \`run\` when it is given an option it does not declare, so a typo such as \`--limt 3\` is never ignored. \`--help\` prints the rune's help even when it is not declared. To also check commands and required positionals, start \`run\` with:
+A rune that exports \`args\` is stopped with exit status 2 before \`run\` when it is given an option it does not declare, so a typo such as \`--limt 3\` is never ignored. \`--help\` prints the rune's help even when it is not declared.
+
+A word where only a command can stand stops it the same way, with the commands there are. Text that is no command needs a positional, such as \`b.positional('[query...]', 'SQL')\`.
+
+\`args\` is asked each time, for a run, for \`crunes docs rune\` and when Tab is pressed, so it may decide by \`vars\`, \`env\` or files which commands and options there are. Tab waits two seconds for it at most.
+
+To also check for a missing command and required positionals, start \`run\` with:
 
 \`\`\`javascript
 const stop = rune.guard(args) // import { rune } from '@utils'

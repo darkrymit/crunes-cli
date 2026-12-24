@@ -13,9 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING — section filter**: `crunes run -s a,b <rune>` replaces `<rune>[-s a,b]`, also for `repl`. A filter that matches none of a rune's sections ends with status 1; it was a warning
 - **BREAKING — text output is only the content**: No section names or attributes; a heading appears when the rune sets `title`. Read `--format json` or `jsonl` from programs
 - **BREAKING — undeclared options**: A rune that exports `args` stops with status 2 before it runs when given an option it does not declare; `builder.allowUnknownOptions()` turns that off. `--help` works without being declared
+- **BREAKING — an option has one name in `args`**: `--dry-run` is `args.dryRun`; `args['dry-run']` and the short form, such as `args.n`, are gone. Also in `CRUNES_ARGS` of a script
+- **BREAKING — `--no-docker` is `args.docker`**: true, unless `--no-docker` is given, whatever default is declared. `args['no-docker']` never became true. A mapped program gets `--no-docker`; it did not
+- **BREAKING — undeclared commands**: A word where only a command can stand ends a rune with status 2 and the commands it has, also with `--help` and for a script with a schema; the rune ran without a command. Text beside commands needs a positional
+- **BREAKING — `crunes schema` is gone**, and so are the saved descriptions in `.crunes/schemas`: `args()` is asked each time, so help is right also after a change in the environment, a file or an import
 - **BREAKING — wrong sections fail**: A section of an unknown type, or without the data its type needs, fails the rune in every format. Returning anything but text or sections does too. A number as text content still counts as text
 - **BREAKING — a project's plain `deny` replaces the denies of a plugin**, as `allow` always did; it used to add to them. Write `deny+` to add
-- **BREAKING — unknown config keys are refused**, with the closest known key suggested
+- **BREAKING — unknown config keys are refused**, with the closest known key suggested, and so are unknown fields of a rune in a `crunes.json`
 - **BREAKING — `-p` is `--plain` everywhere**: The plugin filter of `cache` and `sqlite` commands is `--plugin`
 - **BREAKING — time limits count everything**: `timeout` includes waiting, also in plugin runes, and ends with status 124. Without one, 30 seconds of computing without a pause stops a rune, also one that another rune called. A `fetch` that gets no answer fails after 30 seconds unless it has a `signal`
 - **BREAKING — a denied permission ends with status 77**, in `run` and when a REPL cannot start; it was 1
@@ -59,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **More npm packages in sandboxed runes**: The version for browsers is used when a package has one, which makes `yaml`, `uuid`, `cheerio` and many others work; parts such as `date-fns/format` can be imported, and `module:date-fns` allows them
 - **`redirect` of `fetch`**: `"manual"` returns the redirect itself and `"error"` fails; the option had no effect
 - **Libraries**: Packages that runes import functions from, as `@lib/<name>`. `crunes library` manages them as `crunes plugin` does plugins, and `crunes docs library` shows what they offer. A library runs in the rune's sandbox; what needs Node goes into a native half, which the user trusts and whose calls need permissions. A plugin names the libraries it needs, and they are installed with it
+- **Tab completes a rune's commands, options and allowed values**, for `run`, `repl` and `docs rune`, and finds the runes of plugins and of the global config. It asks `args()` with the permissions of the rune, two seconds at most. Run `crunes completions install <shell>` again
 - **`setupCrunesTest({ libraries })`** mocks libraries in the unit tests of a rune
 - **`crunes library install crunes@db`**: `db.connect(address, { readOnly: true })` opens a database for reading only, with a `db.read` permission. The database itself refuses changes
 - **`rune.context()`**: The lifecycle, output format, plain mode and terminal a rune runs in
@@ -92,6 +97,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A mistyped rune name** gets a suggestion, and the runes of plugins are listed too; `config allow` and `deny` say that there is no such rune
 - **`job kill`, and `job.kill` in a rune, could stop another program**: Process numbers are used again, so an ended job may share its number with a program of today. A process now counts as the job only when it started with it, also for `job.exists` and `job list`
 - **`cache clear`, `delete` and `unset`** find the caches of the project; they said there was no such cache
+- **`cache list` and `sqlite list`** show what plugins keep for every project, and `sqlite query` and `delete` find the databases of the project
+- **Tab in zsh and fish**: The hook for zsh replaced the completions of every other program, and the one for fish left out the word being typed
 - **`list -g`** includes the runes of plugins the global config enables
 - **Tree nodes without a description** no longer print `undefined`
 - **`config set`, `allow` and `deny` with `--layer global`** make the global config when there is none yet

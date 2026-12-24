@@ -8,7 +8,7 @@ resource: src/cache/
 
 # cache
 
-Buckets a rune opens by name to memoise work or hold intermediate results. A registry at `<store>/cache.json` records every bucket ever created, its scope and its last access.
+Buckets a rune opens by name to memoise work or hold intermediate results. A bucket is a folder, and nothing else records it: `cache list` reads the folders.
 
 ## One file per entry
 
@@ -20,8 +20,8 @@ The cost is many small files instead of one, which is the right trade for a stor
 
 | Scope | Location |
 |---|---|
-| `local` | `.crunes/cache/project/` |
-| `local-plugin` | `.crunes/cache/plugins/<pluginId>/` |
+| `local` | `.crunes/caches/project/` |
+| `local-plugin` | `.crunes/caches/plugins/<pluginId>/` |
 | `global-plugin` | `<store>/cache/plugins/<pluginId>/` |
 
 A project-scoped bucket dies with the project's `.crunes/`; a global plugin bucket outlives every project. **The scope is fixed at creation** — moving a bucket between scopes means creating a new one and copying.
@@ -38,8 +38,4 @@ There is no background daemon, and that is the point — the cache is touched on
 
 **Permanent entries survive `clear`.** An entry with no expiry is never removed by `clear`. Expecting a full wipe requires `unset` per key, or deleting the bucket.
 
-**Global plugin buckets do not show up.** A project's own buckets are found by reading its folder. Global ones are looked up in the registry, and no code writes to it, so `list`, `clear`, `unset` and `delete` do not know them.
-
-**The registry outlives the directory.** Deleting a cache directory by hand leaves its registry entry, so `cache list` shows buckets that no longer exist. Use the delete command to deregister cleanly.
-
-**A missing bucket directory reads as empty.** `clear` on a bucket whose directory is gone succeeds and reports zero removed; ENOENT is swallowed deliberately so cleanup is safe to run twice.
+**`clear` without a name reaches further than the project.** It also covers the buckets plugins keep for every project, since `cache list` shows those too. Only expired entries go.

@@ -97,7 +97,7 @@ export async function run(args) { return 'RAN ' + JSON.stringify(args) }`,
   })
   const DECLARED = `export function args(b) {
   return b.option('-n, --limit <number>', 'How many').option('--dry-run', 'Try').option('--no-color', 'Plain')
-    .command('pass', 'Pass on', c => c.allowUnknownOptions())
+    .positional('[files...]', 'Files').command('pass', 'Pass on', c => c.allowUnknownOptions())
 }`
 
   it('stop the rune before it runs', () => {

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { parseFlags } from '../api/args-parser.js'
-import { closestMatch } from '../../cli/argv.js'
+import { parseFlags } from '../api/option-flags.js'
+import { closestMatch } from '../../shared/closest-match.js'
 import { UsageError } from '../../core/errors.js'
 
 const SCHEMA_KEYS = ['positionals', 'options', 'examples', 'commands']
@@ -136,7 +136,7 @@ export function ownRunOf(schema, parsed) {
 }
 
 /** The command node a parsed call landed on, and every option in force there. */
-function nodeFor(schema, commands) {
+export function nodeFor(schema, commands) {
   let node = schema
   const options = [...(schema.options ?? [])]
   for (const name of commands) {
@@ -227,8 +227,8 @@ function expand(to, value) {
 }
 
 /** The flag as the program would see it when an option declares no `to`: its long form, else its short one. */
-function flagToken(option, key) {
-  return /--/.test(option.flags) ? `--${key}` : `-${key}`
+function flagToken(option, flag) {
+  return /--/.test(option.flags) ? `--${flag}` : `-${flag}`
 }
 
 /**
@@ -236,7 +236,7 @@ function flagToken(option, key) {
  * matched command with its own options, then the positionals. So an option goes where it is
  * declared, as `docker compose -f <file> up -d` needs. Each argument becomes its
  * `to` tokens — with {value} filled in — or, without one, its own flag and value. A boolean is
- * passed only when true; an option the caller left unset and that has no default is omitted.
+ * passed only when true, and --no-<name> only when <name> is false; an option the caller left unset and that has no default is omitted.
  * A command with a `run` of its own is not named to the program, which knows nothing of it.
  */
 export function mapToArgv(schema, parsed) {
@@ -244,15 +244,15 @@ export function mapToArgv(schema, parsed) {
   const tokens = []
   const addOptions = options => {
     for (const o of options ?? []) {
-      const { key, type } = parseFlags(o.flags)
-      const value = parsed[key]
+      const { key, flag, type, negated } = parseFlags(o.flags)
+      const value = negated ? parsed[key] === false : parsed[key]
       if (value === undefined || value === false) continue
       if (type === 'boolean' && !o.type) {
-        if (value === true) tokens.push(...(o.to !== undefined ? expand(o.to) : [flagToken(o, key)]))
+        if (value === true) tokens.push(...(o.to !== undefined ? expand(o.to) : [flagToken(o, flag)]))
         continue
       }
       for (const v of Array.isArray(value) ? value : [value]) {
-        tokens.push(...(o.to !== undefined ? expand(o.to, v) : [flagToken(o, key), String(v)]))
+        tokens.push(...(o.to !== undefined ? expand(o.to, v) : [flagToken(o, flag), String(v)]))
       }
     }
   }
@@ -281,11 +281,11 @@ export function undeclaredArgs(schema, parsed, raw) {
   const long = new Set(['help'])
   const short = new Map([['h', false]]) // short flag → whether it takes a value
   for (const o of options) {
-    const { key, alias, type } = parseFlags(o.flags)
-    if (/--/.test(o.flags)) long.add(key)
-    else short.set(key, type !== 'boolean')
+    const { flag, alias, type, negated } = parseFlags(o.flags)
+    if (/--/.test(o.flags)) long.add(flag)
+    else short.set(flag, type !== 'boolean')
     if (alias) short.set(alias, type !== 'boolean')
-    if (type === 'boolean') long.add(`no-${key}`)
+    if (type === 'boolean' && !negated) long.add(`no-${flag}`)
   }
   const problems = []
   for (const token of raw) {

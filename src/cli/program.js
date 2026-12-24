@@ -340,7 +340,7 @@ export function buildProgram() {
 
   cache
     .command('list')
-    .description('List cache buckets for the current project')
+    .description('List cache buckets of this project, and those plugins keep for every project')
     .option('--plugin [pluginId]', 'filter to plugin-related buckets; pass a value to match a specific plugin')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (opts) => {
@@ -359,7 +359,7 @@ export function buildProgram() {
 
   cache
     .command('delete <id>')
-    .description('Delete a cache bucket directory and deregister it')
+    .description('Delete a cache bucket directory')
     .option('--plugin [pluginId]', 'filter to plugin-related buckets')
     .action(async (id, opts) => {
       const { handler } = await import('../cache/commands/delete.js')
@@ -375,31 +375,12 @@ export function buildProgram() {
       await handler({ id, key, projectDir: projectRoot(), plugin: opts.plugin })
     })
 
-  // Schema cache management commands
-  const schema = program.command('schema').description('Manage schema cache')
-
-  schema
-    .command('list')
-    .description('List cached schemas for the current project')
-    .action(async () => {
-      const { handler } = await import('../rune/commands/schema/list.js')
-      await handler({ projectDir: projectRoot() })
-    })
-
-  schema
-    .command('delete <rune-key>')
-    .description('Delete cached schema files for a rune key')
-    .action(async (runeKey) => {
-      const { handler } = await import('../rune/commands/schema/delete.js')
-      await handler({ runeKey, projectDir: projectRoot() })
-    })
-
   // SQLite management commands
   const sqlite = program.command('sqlite').description('Manage SQLite databases')
 
   sqlite
     .command('list')
-    .description('List all registered SQLite databases')
+    .description('List SQLite databases of this project, and those plugins keep for every project')
     .option('--plugin [pluginId]', 'filter to plugin-related databases; pass a value to match a specific plugin')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (opts) => {
@@ -409,7 +390,7 @@ export function buildProgram() {
 
   sqlite
     .command('delete <id>')
-    .description('Delete a SQLite database file and deregister it')
+    .description('Delete a SQLite database file')
     .option('--plugin [pluginId]', 'filter to plugin-related databases')
     .action(async (id, opts) => {
       const { handler } = await import('../sqlite/commands/delete.js')
@@ -418,7 +399,7 @@ export function buildProgram() {
 
   sqlite
     .command('query <id> <sql>')
-    .description('Run a SQL query against a registered SQLite database (readonly)')
+    .description('Run a SQL query against a SQLite database (readonly)')
     .option('--plugin [pluginId]', 'filter to plugin-related databases')
     .action(async (id, sql, opts) => {
       const { handler } = await import('../sqlite/commands/query.js')
@@ -693,27 +674,33 @@ export function buildProgram() {
     .command('bash [args...]')
     .description('Bash completion handler — called by the installed hook at tab-press time.')
     .allowUnknownOption()
+    .passThroughOptions()
+    .helpOption(false)
     .action(async () => {
       const { bashHandler } = await import('./commands/completions.js')
-      bashHandler(program)
+      await bashHandler(program)
     })
 
   completions
     .command('zsh [words...]')
     .description('Zsh completion handler — called by the installed hook at tab-press time.')
     .allowUnknownOption()
+    .passThroughOptions()
+    .helpOption(false)
     .action(async (words) => {
-      const { zshHandler } = await import('./commands/completions.js')
-      zshHandler(['crunes', ...words], program)
+      const { wordsHandler } = await import('./commands/completions.js')
+      await wordsHandler(words, program)
     })
 
   completions
     .command('fish [words...]')
     .description('Fish completion handler — called by the installed hook at tab-press time.')
     .allowUnknownOption()
+    .passThroughOptions()
+    .helpOption(false)
     .action(async (words) => {
-      const { fishHandler } = await import('./commands/completions.js')
-      fishHandler(['crunes', ...words], program)
+      const { wordsHandler } = await import('./commands/completions.js')
+      await wordsHandler(words, program)
     })
 
   completions
@@ -722,7 +709,7 @@ export function buildProgram() {
     .allowUnknownOption()
     .action(async (elements) => {
       const { powershellHandler } = await import('./commands/completions.js')
-      powershellHandler(['crunes', ...elements], program)
+      await powershellHandler(elements, program)
     })
 
   completions

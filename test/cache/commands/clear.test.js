@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { upsertCacheBucket, loadCacheBuckets } from '../../../src/cache/index.js'
+import { listCacheBuckets } from '../../../src/cache/index.js'
 import { handler } from '../../../src/cache/commands/clear.js'
 
 const PLUGIN_ID = 'my-plugin@1.0.0'
@@ -25,9 +25,7 @@ describe('cache clear handler', () => {
     await mkdir(bucketPath, { recursive: true })
     await writeFile(join(bucketPath, 'old.json'), JSON.stringify({ value: 1, expiresAt: Date.now() - 5000 }))
     await writeFile(join(bucketPath, 'fresh.json'), JSON.stringify({ value: 2, expiresAt: Date.now() + 60000 }))
-    await upsertCacheBucket(bucketPath, { scope: 'global-plugin', projectId: null, pluginId: PLUGIN_ID, location: '@global-plugin-cache', name: 'default' })
-    const { buckets } = await loadCacheBuckets()
-    const id = Object.keys(buckets)[0]
+    const id = (await listCacheBuckets(tmp))[0].key
     await handler({ id, projectDir: tmp })
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Removed 1 expired key'))
   })
@@ -35,9 +33,7 @@ describe('cache clear handler', () => {
   it('reports no expired keys when none found', async () => {
     const bucketPath = join(tmp, 'cache', 'plugins', PLUGIN_ID, 'default')
     await mkdir(bucketPath, { recursive: true })
-    await upsertCacheBucket(bucketPath, { scope: 'global-plugin', projectId: null, pluginId: PLUGIN_ID, location: '@global-plugin-cache', name: 'default' })
-    const { buckets } = await loadCacheBuckets()
-    const id = Object.keys(buckets)[0]
+    const id = (await listCacheBuckets(tmp))[0].key
     await handler({ id, projectDir: tmp })
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('No expired keys'))
   })

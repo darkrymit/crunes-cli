@@ -4,7 +4,9 @@
 
 import * as md from 'crunes:md'
 import * as tree from 'crunes:tree'
-import { selectNode, toSegments, formatRuneIndex, formatCommandPage } from '../../docs/help-render.js'
+import { selectNode, toSegments, formatRuneIndex, formatCommandPage, row } from '../../docs/help-render.js'
+import { argName, parseFlags } from '../api/option-flags.js'
+import { closestMatch } from '../../shared/closest-match.js'
 
 // The other half of error-code.js: a host error's code arrives as a line of its stack.
 function __restoreCode(err) {
@@ -1410,8 +1412,8 @@ globalThis.fetch = (input, init) => globalThis.utils.http.fetch(input, init)
 
 const __runeKey            = typeof $__rune_key !== 'undefined' ? $__rune_key : null
 const __runeLifecycle      = typeof $__rune_lifecycle !== 'undefined' ? $__rune_lifecycle : 'run'
-let __runeArgsSchema     = typeof $__rune_args_schema !== 'undefined' ? JSON.parse($__rune_args_schema) : null
-let __runeCommandsSchema = typeof $__rune_commands_schema !== 'undefined' ? JSON.parse($__rune_commands_schema) : null
+let __runeArgsSchema     = null
+let __runeCommandsSchema = null
 const __runeRuntimeContext = typeof $__rune_runtime_context !== 'undefined'
   ? JSON.parse($__rune_runtime_context)
   : { lifecycle: __runeLifecycle, format: 'text', plain: false, isTTY: false }
@@ -1431,9 +1433,6 @@ function __renderRuneHelp(path) {
       key: __runeKey ?? 'rune',
       lifecycle: __runeLifecycle,
       repl: __runeCommandsSchema ? { commands: __runeCommandsSchema.commands ?? [] } : null,
-      // Effective permissions are computed host-side and are not available
-      // inside the isolate, so the batch block is omitted rather than guessed.
-      includeBatch: false,
     })
   }
   const sel = selectNode(__runeArgsSchema, segments)
@@ -1447,7 +1446,7 @@ function __renderRuneHelp(path) {
   return formatCommandPage(sel.node, { key: __runeKey ?? 'rune', lifecycle: __runeLifecycle, path: sel.matchedPath })
 }
 
-// The host reads the schemas from the rune itself, so on its first run they arrive after this module.
+// The host reads the schemas from the rune itself, so they arrive after this module.
 globalThis.__crunes_setSchemas = ({ args, commands }) => {
   if (args !== undefined) __runeArgsSchema = JSON.parse(args)
   if (commands !== undefined) __runeCommandsSchema = JSON.parse(commands)
@@ -1482,30 +1481,9 @@ function __resolveSchemaNode(schema, commands) {
   return { node, options }
 }
 
-/** Every key yargs-parser sets for an option: as declared, in camel case, and with hyphens. */
-function __parsedSpellings(name) {
-  const mixedCase = name !== name.toLowerCase() && name !== name.toUpperCase()
-  const camel = (mixedCase ? name : name.toLowerCase()).replace(/-+(.)?/g, (_, c) => (c ?? '').toUpperCase())
-  const hyphens = name.replace(/(?!^)[A-Z]/g, '-$&').toLowerCase()
-  return [name, camel, hyphens]
-}
-
 function __allowedArgKeys(node, options) {
   const allowed = new Set(['_', '$command', '$commands', '$rest', '$raw'])
-  for (const opt of options ?? []) {
-    for (const part of String(opt.flags ?? '').split(',')) {
-      const p = part.trim()
-      const sm = p.match(/^-([a-zA-Z])$/)
-      if (sm) { allowed.add(sm[1]); continue }
-      const lm = p.match(/^--([a-zA-Z][a-zA-Z0-9-]*)(?:\s|$)/)
-      if (lm) {
-        // The parser reads --no-color as color: false, also when it is declared as --no-color.
-        for (const name of lm[1].startsWith('no-') ? [lm[1], lm[1].slice(3)] : [lm[1]]) {
-          for (const spelling of __parsedSpellings(name)) allowed.add(spelling)
-        }
-      }
-    }
-  }
+  for (const opt of options ?? []) allowed.add(parseFlags(opt.flags).key)
   for (const pos of node?.positionals ?? []) {
     const m = String(pos.spec ?? '').match(/^[<\[](?:([a-zA-Z0-9_-]+?)(?:\.\.\.)?)[>\]]$/)
     if (m) allowed.add(m[1])
@@ -1570,12 +1548,9 @@ globalThis.utils.rune.unknownOptions = (args, opts = {}) => {
   const rawKeys = Object.keys(args).filter(k => !allowed.has(k))
   if (rawKeys.length === 0) return null
 
-  const rawSet = new Set(rawKeys)
-  const deduped = rawKeys.filter(k => {
-    const kebab = k.replace(/([A-Z])/g, '-$1').toLowerCase()
-    return kebab === k || !rawSet.has(kebab)
-  })
-  const formatted = deduped.map(k => (k.length === 1 ? `-${k}` : `--${k}`))
+  // As it was typed: --dry-rnu, not the name dryRnu it has in args.
+  const typed = new Map((args.$raw ?? []).map(t => /^--([^=]+)/.exec(t)?.[1]).filter(Boolean).map(flag => [argName(flag), flag]))
+  const formatted = rawKeys.map(k => (k.length === 1 ? `-${k}` : `--${typed.get(k) ?? k}`))
   const prefix = __runeKey ?? 'rune'
   const cmdPart = args.$command ? ` ${args.$command}` : ''
   return globalThis.utils.section.create(__errorSectionName(), {
@@ -1609,11 +1584,31 @@ globalThis.utils.rune.missingPositionals = (args, opts = {}) => {
 }
 
 /**
- * Runs before run(): a mistyped option must not be ignored while the rune does something else.
+ * Runs before run(): a mistyped option or command must not be ignored while the rune does something else.
  * A rune without args() is left alone, and one that takes any option says so with builder.allowUnknownOptions(). --help works without being declared.
  */
 const __helpSection = globalThis.utils.rune.helpSection
 const __unknownOptions = globalThis.utils.rune.unknownOptions
+
+/** A word where only a command can stand, that is none. A rune that takes text there declares it as a positional. */
+function __checkCommand(args) {
+  const { node } = __resolveSchemaNode(__runeArgsSchema, args.$commands)
+  if (!node?.commands?.length || node.positionals?.length || !args.$rest?.length) return null
+  const at = [__runeKey ?? 'rune', ...args.$commands].join(' ')
+  const typed = String(args.$rest[0])
+  const meant = closestMatch(typed, node.commands.map(c => c.name))
+  return globalThis.utils.section.create(__errorSectionName(), {
+    type: 'markdown',
+    content: [
+      `Unknown command: ${[...args.$commands, typed].join(' ')}${meant ? `. Did you mean "${meant}"?` : ''}`,
+      '',
+      'Commands:',
+      ...node.commands.map(c => row([...args.$commands, c.name].join(' '), c.description)),
+      '',
+      `Run \`${at} --help\` for usage.`,
+    ].join('\n'),
+  }, __usageError)
+}
 globalThis.__crunes_checkOptions = (args) => {
   if (!__runeArgsSchema) return null
   let level = __runeArgsSchema
@@ -1622,10 +1617,13 @@ globalThis.__crunes_checkOptions = (args) => {
     level = level?.commands?.find(c => c.name === name)
     open ||= level?.allowUnknownOptions
   }
-  if (open) return null
   const { node, options } = __resolveSchemaNode(__runeArgsSchema, args.$commands)
   const declared = __allowedArgKeys(node, options)
-  if (['help', 'h'].some(k => args[k] !== undefined && args[k] !== false && !declared.has(k))) return __helpSection(args.$command)
+  const given = k => args[k] !== undefined && args[k] !== false
+  // Before --help, which cannot tell anything about a command that does not exist.
+  const noCommand = __checkCommand(args)
+  if (noCommand || open) return noCommand
+  if (['help', 'h'].some(k => given(k) && !declared.has(k))) return __helpSection(args.$command)
   return __unknownOptions(args)
 }
 

@@ -1,50 +1,52 @@
 import yargsParser from 'yargs-parser'
+import { parseFlags } from './option-flags.js'
 
 // Values stay as typed unless the schema declares a number: "1.10" and "007" are versions and ids,
 // not 1.1 and 7. Options declared with a number type are still coerced.
-const YARGS_CONFIGURATION = { 'parse-numbers': false, 'parse-positional-numbers': false }
+// strip-dashed leaves only the name in camel case.
+const YARGS_CONFIGURATION = { 'parse-numbers': false, 'parse-positional-numbers': false, 'strip-dashed': true }
 const NUMBER_TYPES = ['number', 'integer']
-
-const FLAG_SHORT = /^-([a-zA-Z])$/
-const FLAG_LONG  = /^--([a-zA-Z][a-zA-Z0-9-]*)(?:\s+<([a-zA-Z0-9_-]+)>|\s+\[([a-zA-Z0-9_-]+)\])?$/
-
-export function parseFlags(flagStr) {
-  const parts = flagStr.split(',').map(s => s.trim())
-  let short = undefined
-  let long  = null
-  let type  = 'boolean'
-
-  for (const part of parts) {
-    const sm = part.match(FLAG_SHORT)
-    if (sm) { short = sm[1]; continue }
-    const lm = part.match(FLAG_LONG)
-    if (lm) {
-      long = lm[1]
-      if (lm[2] || lm[3]) {
-        const t = (lm[2] || lm[3]).toLowerCase()
-        type = t === 'number' ? 'number' : 'string'
-      }
-    }
-  }
-
-  const key = long ?? short
-  if (!key) throw new Error(`invalid flag spec "${flagStr}"`)
-  return { key, alias: short, type }
-}
 
 export function buildYargsConfig(schema) {
   if (!schema) return {}
   const cfg = { alias: {}, boolean: [], number: [], string: [], default: {}, configuration: YARGS_CONFIGURATION }
-  for (const opt of schema.options ?? []) {
-    const { key, alias, type: flagType } = parseFlags(opt.flags)
-    const type = NUMBER_TYPES.includes(opt.type) ? 'number' : flagType
-    if (alias) cfg.alias[alias] = key
-    if (type === 'boolean') cfg.boolean.push(key)
-    else if (type === 'number') cfg.number.push(key)
-    else cfg.string.push(key)
-    if (opt.def !== undefined) cfg.default[key] = opt.def
+  const options = (schema.options ?? []).map(opt => ({ ...opt, ...parseFlags(opt.flags), declaredType: opt.type }))
+  for (const { flag, key, alias, negated, type: flagType, declaredType, def } of options) {
+    if (negated) {
+      // On unless --no-<name> is given, or left open when --<name> is an option too. Its short form
+      // means "off", so it is no alias: parseWith() reads it.
+      const name = flag.slice(3)
+      if (alias) cfg.boolean.push(alias)
+      if (options.some(o => o.key === key && !o.negated)) continue
+      cfg.boolean.push(name)
+      cfg.default[name] = true
+      continue
+    }
+    const type = NUMBER_TYPES.includes(declaredType) ? 'number' : flagType
+    if (alias) cfg.alias[alias] = flag
+    if (type === 'boolean') cfg.boolean.push(flag)
+    // With --no-<name> beside it, parseWith() makes the number: yargs-parser would make false a 0.
+    else if (type === 'number' && !options.some(o => o.key === key && o.negated)) cfg.number.push(flag)
+    else cfg.string.push(flag)
+    if (def !== undefined) cfg.default[flag] = def
   }
   return cfg
+}
+
+/** Parse with a schema's options, each of which then has one name: its short form is dropped. */
+function parseWith(rawArgs, schema) {
+  const parsed = yargsParser(rawArgs, buildYargsConfig(schema))
+  const options = schema.options.map(opt => ({ ...parseFlags(opt.flags), declaredType: opt.type }))
+  for (const { key, alias, type, negated, declaredType } of options) {
+    if ((type === 'number' || NUMBER_TYPES.includes(declaredType)) && options.some(o => o.key === key && o.negated)) {
+      const number = value => (typeof value === 'string' ? toNumber(value) : value)
+      if (parsed[key] !== undefined) parsed[key] = Array.isArray(parsed[key]) ? parsed[key].map(number) : number(parsed[key])
+    }
+    if (!alias || alias === key) continue
+    if (negated && parsed[alias]) parsed[key] = false
+    delete parsed[alias]
+  }
+  return parsed
 }
 
 // A value that is not a number is kept as typed, so validation can name it.
@@ -113,8 +115,7 @@ export function parseArgs(rawArgs, schema) {
       }
     }
 
-    const rootCfg = buildYargsConfig({ options: Array.from(activeOptions.values()) })
-    const tempParsed = yargsParser(rawArgs, rootCfg)
+    const tempParsed = parseWith(rawArgs, { options: Array.from(activeOptions.values()) })
     const nextPosIndex = commandsMatched.length
     const nextArg = tempParsed._[nextPosIndex]
 
@@ -143,10 +144,8 @@ export function parseArgs(rawArgs, schema) {
     }
   }
 
-  const finalSchema = { options: Array.from(optionsMap.values()) }
-  const finalCfg = buildYargsConfig(finalSchema)
-  const parsed = yargsParser(rawArgs, finalCfg)
-  
+  const parsed = parseWith(rawArgs, { options: Array.from(optionsMap.values()) })
+
   parsed.$raw = rawArgs
 
   // 3. Expose Unified Command Properties
