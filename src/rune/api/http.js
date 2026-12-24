@@ -185,6 +185,9 @@ function startAnswerLimit(ms) {
 }
 
 export function createHttpUtils(checkPermission, { answerLimitMs = ANSWER_LIMIT_MS } = {}) {
+  // One controller for each request the server has not answered yet.
+  const unanswered = new Set()
+
   async function fetch(url, { method = 'GET', headers = {}, body, signal, ...rest } = {}) {
     if (checkPermission) checkPermission('http.fetch', `${method}::${url}`)
 
@@ -212,11 +215,13 @@ export function createHttpUtils(checkPermission, { answerLimitMs = ANSWER_LIMIT_
     }
 
     const limit = signal ? null : startAnswerLimit(answerLimitMs)
+    const ending = new AbortController()
+    unanswered.add(ending)
     // While a streamed body is still being sent, the server has nothing to answer yet.
     if (limit && typeof finalBody?.on === 'function') finalBody.on('progress', limit.restart)
     noteRequest()
     try {
-      return await globalThis.fetch(url, { method, headers, body: finalBody, signal: signal ?? limit.signal, ...rest })
+      return await globalThis.fetch(url, { method, headers, body: finalBody, signal: AbortSignal.any([signal ?? limit.signal, ending.signal]), ...rest })
     } catch (err) {
       if (limit?.signal.aborted) {
         throw new FetchError(
@@ -227,6 +232,7 @@ export function createHttpUtils(checkPermission, { answerLimitMs = ANSWER_LIMIT_
       // Node says why only in the cause, which a rune does not get.
       throw Object.assign(new FetchError(err.message, { cause: err }), err.cause?.code && { code: err.cause.code })
     } finally {
+      unanswered.delete(ending)
       limit?.clear()
     }
   }
@@ -270,7 +276,9 @@ export function createHttpUtils(checkPermission, { answerLimitMs = ANSWER_LIMIT_
       downloads.get(id)?.cancel()
       downloads.delete(id)
     },
-    disposeDownloads() {
+    /** Ends what the rune still waited for: an open request would keep crunes running. */
+    disposeRequests() {
+      for (const request of unanswered) request.abort()
       for (const id of [...downloads.keys()]) this._cancelDownload(id)
     },
     disposeServers() {

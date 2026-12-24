@@ -68,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Output of `shell.exec`, `shell.spawn`, `rune.spawn` and `rune.exec`** in other alphabets no longer breaks when a character arrives in two pieces
 - **Several `ws.server` at once**: Messages for the clients of one went to those of another
 - **A rune that fails after several requests at once** ended with a crash of Node and a wrong status on Windows
+- **A rune ends its open requests**: One that returned without waiting for an answer kept crunes running for up to 30 seconds. A request that must arrive needs an `await`
 - **`WebAssembly.compile` and `instantiate`** in sandboxed runes sometimes never finished
 - **Downloads**: One that is cancelled ends, and one that is read slowly makes the server wait; both used to go on in the background and fill the memory
 - **A package that cannot be used** says why in one line, such as what it needs of Node or where it was looked for, instead of a build error

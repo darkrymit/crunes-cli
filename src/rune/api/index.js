@@ -96,7 +96,7 @@ export function createUtils(dir, checkPermission = null, pluginDir = null, permi
       sqlite.dispose()
       if (_ws) _ws.dispose()
       utils.http.disposeServers()
-      utils.http.disposeDownloads()
+      utils.http.disposeRequests()
       if (_db) await _db.dispose()
       utils.shell.dispose()
       await Promise.all(stopped)

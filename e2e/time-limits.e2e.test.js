@@ -100,6 +100,20 @@ describe('a rune that fails while it still waits for something', () => {
   })
 })
 
+describe('a rune that returns while a request is still open', () => {
+  it('ends with its result and does not wait for the answer', async () => {
+    const server = createServer(() => {}).listen(0, '127.0.0.1')
+    await new Promise(resolve => server.once('listening', resolve))
+    slowRune(`export async function run() { fetch('http://127.0.0.1:${server.address().port}/').catch(() => {}); await new Promise(r => setTimeout(r, 100)); return 'the result' }`, { allow: ['http.fetch:GET::**'] })
+    const started = Date.now()
+    const { code, stdout, report } = project.run(['run', 'slow'])
+    expect(code, report).toBe(0)
+    expect(stdout).toContain('the result')
+    expect(Date.now() - started).toBeLessThan(5_000)
+    server.close()
+  }, 40_000)
+})
+
 describe('a rune that runs out of memory', () => {
   it('fails and says so, also when it takes a while', () => {
     project = makeProject({

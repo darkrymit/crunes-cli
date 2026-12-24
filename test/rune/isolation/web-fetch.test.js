@@ -17,6 +17,10 @@ beforeAll(async () => {
   server = createServer((req, res) => {
     requests++
     if (req.url === '/moved') return res.writeHead(302, { location: '/echo' }).end()
+    if (req.url === '/silent') {
+      open++
+      return res.on('close', () => { open-- })
+    }
     if (req.url === '/endless') {
       open++
       const timer = setInterval(() => res.write('x'), 5)
@@ -106,6 +110,14 @@ describe('fetch', () => {
 
     it('when the rune ends without reading the answer', async () => {
       expect(await inSandbox(`return String((await fetch('${url}/endless')).status)`)).toBe('200')
+      await closed()
+    })
+
+    it('when the rune ends before the server answers, whether it returns or fails', async () => {
+      const waiting = `fetch('${url}/silent').catch(() => {}); fetch('${url}/silent', { signal: AbortSignal.timeout(60000) }).catch(() => {}); await new Promise(r => setTimeout(r, 100))`
+      expect(await inSandbox(`${waiting}; return 'done'`)).toBe('done')
+      await closed()
+      await expect(inSandbox(`${waiting}; throw new Error('no luck')`)).rejects.toThrow('no luck')
       await closed()
     })
 
