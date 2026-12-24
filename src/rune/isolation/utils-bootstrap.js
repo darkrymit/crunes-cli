@@ -721,7 +721,7 @@ globalThis.utils = {
       const { address, signal } = requestDetails(request)
       signal?.throwIfAborted()
       const body = takeSource(request)
-      const opts = { method: request.method, headers: Object.fromEntries(request.headers) }
+      const opts = { method: request.method, headers: Object.fromEntries(request.headers), redirect: request.redirect }
       const failure = (msg, code) => signal?.aborted ? signal.reason : __failure(msg, code)
       const signalArgs = signal
         ? [(abortCb) => {

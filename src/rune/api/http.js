@@ -184,11 +184,31 @@ function startAnswerLimit(ms) {
   return { signal: controller.signal, restart, clear: () => clearTimeout(timer) }
 }
 
+const REDIRECTS = new Set([301, 302, 303, 307, 308])
+const MAX_REDIRECTS = 20
+
+/** The request a redirect leads to, as the Fetch standard changes it on the way. */
+function redirected({ address, method, headers, body }, res, location) {
+  const from = new URL(address)
+  const to = new URL(location, from)
+  if (!/^https?:$/.test(to.protocol)) throw new TypeError(`${from.href} redirects to ${to.href}, which is no web address`)
+  if (!to.hash) to.hash = from.hash
+  if (res.status !== 303 && typeof body?.pipe === 'function') throw new TypeError(`${from.href} redirects to ${to.href}, but a stream cannot be sent twice`)
+  headers = new Headers(headers)
+  if ((res.status === 303 && !['GET', 'HEAD'].includes(method)) || (res.status < 303 && method === 'POST')) {
+    method = 'GET'
+    body = undefined
+    for (const name of ['content-encoding', 'content-language', 'content-location', 'content-type', 'content-length']) headers.delete(name)
+  }
+  if (to.origin !== from.origin) for (const name of ['authorization', 'proxy-authorization', 'cookie', 'host']) headers.delete(name)
+  return { address: to.href, method, headers, body }
+}
+
 export function createHttpUtils(checkPermission, { answerLimitMs = ANSWER_LIMIT_MS } = {}) {
   // One controller for each request the server has not answered yet.
   const unanswered = new Set()
 
-  async function fetch(url, { method = 'GET', headers = {}, body, signal, ...rest } = {}) {
+  async function fetch(url, { method = 'GET', headers = {}, body, signal, redirect = 'follow', ...rest } = {}) {
     if (checkPermission) checkPermission('http.fetch', `${method}::${url}`)
 
     let finalBody = body
@@ -220,9 +240,23 @@ export function createHttpUtils(checkPermission, { answerLimitMs = ANSWER_LIMIT_
     // While a streamed body is still being sent, the server has nothing to answer yet.
     if (limit && typeof finalBody?.on === 'function') finalBody.on('progress', limit.restart)
     noteRequest()
+    let request = { address: url, method, headers, body: finalBody }
     try {
-      return await globalThis.fetch(url, { method, headers, body: finalBody, signal: AbortSignal.any([signal ?? limit.signal, ending.signal]), ...rest })
+      // Followed here and not by Node, so that each address on the way can be checked.
+      for (let steps = 0; ; steps++) {
+        const { address, ...init } = request
+        const res = await globalThis.fetch(address, { ...init, signal: AbortSignal.any([signal ?? limit.signal, ending.signal]), ...rest, redirect: 'manual' })
+        const location = REDIRECTS.has(res.status) && res.headers.get('location')
+        if (!location || redirect === 'manual') return steps ? Object.defineProperty(res, 'redirected', { value: true }) : res
+        res.body?.cancel().catch(() => {})
+        if (redirect === 'error') throw new TypeError(`${address} redirects to ${location}, which the request does not allow`)
+        if (steps === MAX_REDIRECTS) throw new TypeError(`More than ${MAX_REDIRECTS} redirects, the last one to ${location}`)
+        request = redirected(request, res, location)
+        if (checkPermission) checkPermission('http.fetch', `${request.method}::${request.address}`)
+        limit?.restart()
+      }
     } catch (err) {
+      if (err.name === 'PermissionError') throw err
       if (limit?.signal.aborted) {
         throw new FetchError(
           `No answer from ${new URL(url).host} after ${answerLimitMs / 1000}s. To wait longer, set your own limit: fetch(url, { signal: AbortSignal.timeout(120_000) })`,

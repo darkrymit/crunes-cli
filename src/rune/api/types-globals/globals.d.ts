@@ -403,6 +403,8 @@ declare namespace globals {
     headers?: Record<string, string> | Headers
     body?: string | ArrayBuffer | ArrayBufferView | ReadableStream<Uint8Array> | FormData | URLSearchParams | Blob | null
     signal?: AbortSignal
+    /** "follow" (default) goes on to the new address, which needs a permission too; "manual" returns the redirect itself; "error" fails. */
+    redirect?: 'follow' | 'manual' | 'error'
   }
 
   /** HTTP response — returned by http.fetch() and constructed by http.server() request handlers. */
@@ -442,6 +444,7 @@ declare namespace globals {
     readonly method: string
     readonly headers: Headers
     readonly signal: AbortSignal
+    readonly redirect: 'follow' | 'manual' | 'error'
     /** The request body as a ReadableStream, or null if there is no body. */
     readonly body: ReadableStream<Uint8Array> | null
     readonly bodyUsed: boolean

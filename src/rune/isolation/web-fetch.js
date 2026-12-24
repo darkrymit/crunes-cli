@@ -298,6 +298,7 @@ export class Request extends Body {
   #headers
   #signal
   #givenSignal
+  #redirect
 
   constructor(input, init) {
     super()
@@ -314,6 +315,8 @@ export class Request extends Body {
     const signal = init.signal === undefined ? from?.#givenSignal : init.signal
     if (signal && !(signal instanceof AbortSignal)) throw new TypeError('Request: signal must be an AbortSignal')
     this.#givenSignal = signal ?? null
+    this.#redirect = String(init.redirect ?? from?.redirect ?? 'follow')
+    if (!['follow', 'error', 'manual'].includes(this.#redirect)) throw new TypeError(`Request: redirect must be "follow", "error" or "manual", not "${this.#redirect}"`)
 
     const own = init.body !== null && init.body !== undefined
     if (/^(GET|HEAD)$/.test(this.#method) && (own || (from && hasSource(from)))) throw new TypeError('Request with GET/HEAD method cannot have body.')
@@ -329,11 +332,12 @@ export class Request extends Body {
   get url() { return new URL(this.#url).href }
   get method() { return this.#method }
   get headers() { return this.#headers }
+  get redirect() { return this.#redirect }
   get signal() { return this.#givenSignal ?? (this.#signal ??= new AbortController().signal) }
 
   clone() {
     const source = splitSource(this)
-    const copy = new Request(this.#url, { method: this.#method, headers: this.#headers, signal: this.#givenSignal })
+    const copy = new Request(this.#url, { method: this.#method, headers: this.#headers, signal: this.#givenSignal, redirect: this.#redirect })
     setSource(copy, source)
     return copy
   }

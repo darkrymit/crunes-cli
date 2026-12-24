@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING — `Buffer` is gone from sandboxed runes**: It is Node's own and not a web standard. Use `TextEncoder`, `TextDecoder` and `Uint8Array`, and `codec` from `@utils` for hex and base64; a rune that still uses it is told so. Scripts are not affected
 - **BREAKING — `URL`, `URLSearchParams`, `TextDecoder`, `structuredClone`, `atob` and `btoa` follow the web standard** in sandboxed runes: a space in a query is written `+`, `TextDecoder` drops a byte order mark, `atob` and `btoa` refuse what they cannot convert, and `structuredClone` refuses functions instead of leaving them out
 - **BREAKING — requests and events follow the web standard** in sandboxed runes: A body can be read once, also that of a request `http.server` gets; `new Request` needs a full address, and its `headers` replace those of the request it is made from; invalid header names and values are refused; a text `Response` has a content type; an error a listener throws ends the rune after the other listeners ran
+- **BREAKING — each redirect needs a permission**: `fetch` in a sandboxed rune followed a redirect to any address. Now every address on the way is checked, and one that is not allowed ends the rune with status 77 and the command that allows it
 - **Exit status 2 for wrong usage**: Unknown flags and commands suggest the closest name. Wrong arguments for a script rune end with it too; it was 1
 - **Global flags** such as `--cwd` and `-p` may stand anywhere before the rune key
 - **`rune.exec` runs sandboxed runes inside the same crunes**, several times faster; scripts, `repl` and `stdin` still start another one
@@ -53,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Requests and events as in Node**: `fetch` gives a real `Response`, with `url`, `redirected`, `arrayBuffer`, `bytes`, `formData` and `clone`; `Response.json` and `Response.redirect`; `Headers.getSetCookie`; `AbortSignal.any`, `onabort`; listeners with `once`, `signal` and `handleEvent`; `DOMException`
 - **Files, compression and the rest of what Node has** in sandboxed runes: `File`, `Blob.stream` and `bytes`, `CompressionStream` and `DecompressionStream`, `URLPattern`, `MessageChannel`, `navigator.userAgent`, `performance.timeOrigin`, `WebAssembly.compileStreaming`, and the classes behind streams and `crypto`
 - **More npm packages in sandboxed runes**: The version for browsers is used when a package has one, which makes `yaml`, `uuid`, `cheerio` and many others work; parts such as `date-fns/format` can be imported, and `module:date-fns` allows them
+- **`redirect` of `fetch`**: `"manual"` returns the redirect itself and `"error"` fails; the option had no effect
 - **`rune.context()`**: The lifecycle, output format, plain mode and terminal a rune runs in
 
 ### Fixed
