@@ -34,6 +34,7 @@ import { checkedSection } from '../../shared/section.js'
 import { notingFiles, recordCall, recordCutOff, recordUse } from '../../history/index.js'
 import { keepingErrorCodes, systemCode } from './error-code.js'
 import { extractSchema } from './schema-builder.js'
+import { explainMissingBuffer, injectWebHost } from './web-host.js'
 import { withTimeLimit, DEFAULT_BUSY_LIMIT_MS } from './time-limit.js'
 import { RuneStoppedError, RuneTimeoutError } from '../../core/errors.js'
 
@@ -700,6 +701,8 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
   setGlobal('$__utils_notify_send', new ivm.Reference(async (title, message, opts) => {
     return utils.notify.send(title, message, opts)
   }))
+
+  injectWebHost(setGlobal)
 
   // Web Crypto bridge — CryptoKey handle map (keys never cross ivm boundary)
   const cryptoKeyHandles = new Map()
@@ -1687,7 +1690,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     if (timedOut) recordCutOff(nested?.call)
     // Nothing but the memory limit ends an isolate before the cleanup below does.
     if (isolate.isDisposed) throw new Error(`Rune "${runeKey ?? 'rune'}" ran out of memory. A rune may use ${isolateMemoryMb} MB.`)
-    throw err
+    throw explainMissingBuffer(err)
   } finally {
     try {
       if (isVerbose) console.error(`[crunes:debug] disposing Isolate...`)
@@ -1790,6 +1793,8 @@ export async function getArgsSchema(runeFile, effective, projectDir, {
       await writeSchemaCache(runeKey, 'args', runeFile, vars, schema, projectDir).catch(() => {})
     }
     return schema
+  } catch (err) {
+    throw explainMissingBuffer(err)
   } finally {
     await dispose()
     isolate.dispose()
@@ -1932,7 +1937,7 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
   } catch (err) {
     await disposeUtils({ killChildren: true }).catch(() => {})
     if (!isolate.isDisposed) isolate.dispose()
-    throw err
+    throw explainMissingBuffer(err)
   }
 }
 
@@ -2064,6 +2069,8 @@ async function bootRepl({
         signal.addEventListener('abort', giveUp, { once: true })
       })
       return await Promise.race([evalPromise, abortPromise])
+    } catch (err) {
+      throw explainMissingBuffer(err)
     } finally {
       signal?.removeEventListener('abort', onAbort)
     }

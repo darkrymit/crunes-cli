@@ -41,9 +41,8 @@ const __vars = JSON.parse($__vars)
 const __os = Object.freeze(JSON.parse($__os))
 const __stdinIsTTY = Boolean($__stdin_is_tty)
 
-import { TextEncoder, TextDecoder } from 'fast-text-encoding'
+import { TextEncoder, TextDecoder, URL, URLSearchParams, atob, btoa, structuredClone, exactBuffer } from './web-globals.js'
 import { ReadableStream, WritableStream, TransformStream, ByteLengthQueuingStrategy, CountQueuingStrategy } from 'web-streams-polyfill'
-import { Buffer } from 'buffer'
 
 globalThis.ReadableStream = ReadableStream
 globalThis.WritableStream = WritableStream
@@ -214,81 +213,8 @@ class FormData {
 }
 globalThis.FormData = FormData
 
-class URLSearchParams {
-  constructor(init) {
-    this._params = []
-    if (typeof init === 'string') {
-      const s = init.startsWith('?') ? init.slice(1) : init
-      for (const pair of s.split('&')) {
-        if (!pair) continue
-        const eq = pair.indexOf('=')
-        if (eq === -1) { this._params.push([decodeURIComponent(pair), '']) }
-        else { this._params.push([decodeURIComponent(pair.slice(0, eq)), decodeURIComponent(pair.slice(eq + 1))]) }
-      }
-    } else if (Array.isArray(init)) {
-      for (const [k, v] of init) this._params.push([String(k), String(v)])
-    } else if (init && typeof init === 'object') {
-      for (const [k, v] of Object.entries(init)) this._params.push([k, String(v)])
-    }
-  }
-  append(name, value) { this._params.push([name, String(value)]) }
-  delete(name) { this._params = this._params.filter(([k]) => k !== name) }
-  get(name) { return (this._params.find(([k]) => k === name) ?? [null, null])[1] }
-  getAll(name) { return this._params.filter(([k]) => k === name).map(([, v]) => v) }
-  has(name) { return this._params.some(([k]) => k === name) }
-  set(name, value) {
-    const idx = this._params.findIndex(([k]) => k === name)
-    if (idx !== -1) {
-      this._params = this._params.filter(([k]) => k !== name)
-      this._params.splice(idx, 0, [name, String(value)])
-    } else {
-      this._params.push([name, String(value)])
-    }
-  }
-  toString() { return this._params.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&') }
-  entries() { return this._params[Symbol.iterator]() }
-  keys() { return this._params.map(([k]) => k)[Symbol.iterator]() }
-  values() { return this._params.map(([, v]) => v)[Symbol.iterator]() }
-  [Symbol.iterator]() { return this._params[Symbol.iterator]() }
-}
 globalThis.URLSearchParams = URLSearchParams
 
-class URL {
-  constructor(input, base) {
-    const str = String(input)
-    let full = str
-    if (base !== undefined) {
-      const b = base instanceof URL ? base.href : String(base)
-      if (/^https?:\/\//i.test(str)) { full = str }
-      else if (str.startsWith('//')) { full = b.match(/^https?:/i)?.[0] + str }
-      else if (str.startsWith('/')) { full = b.replace(/^(https?:\/\/[^/]+).*/i, '$1') + str }
-      else { full = b.replace(/[^/]*$/, '') + str }
-    }
-    const m = full.match(/^([a-z][a-z0-9+\-.]*):\/\/([^/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$/i)
-    if (!m) throw new TypeError(`Invalid URL: ${str}`)
-    this._protocol = m[1].toLowerCase() + ':'
-    const host = m[2] || ''
-    const ci = host.indexOf(':')
-    this._hostname = ci === -1 ? host : host.slice(0, ci)
-    this._port = ci === -1 ? '' : host.slice(ci + 1)
-    this._pathname = m[3] || '/'
-    this._search = m[4] || ''
-    this._hash = m[5] || ''
-    this._searchParams = new URLSearchParams(this._search)
-  }
-  get protocol() { return this._protocol }
-  get hostname() { return this._hostname }
-  get port() { return this._port }
-  get host() { return this._port ? `${this._hostname}:${this._port}` : this._hostname }
-  get pathname() { return this._pathname }
-  get search() { return this._searchParams.toString() ? '?' + this._searchParams.toString() : '' }
-  get searchParams() { return this._searchParams }
-  get hash() { return this._hash }
-  get origin() { return `${this._protocol}//${this.host}` }
-  get href() { return `${this._protocol}//${this.host}${this._pathname}${this.search}${this._hash}` }
-  toString() { return this.href }
-  toJSON() { return this.href }
-}
 globalThis.URL = URL
 
 class TextEncoderStream {
@@ -309,10 +235,11 @@ class TextDecoderStream {
     const decoder = new TextDecoder(label, options)
     const transform = new TransformStream({
       transform(chunk, controller) {
-        controller.enqueue(decoder.decode(chunk))
+        const text = decoder.decode(chunk, { stream: true })
+        if (text) controller.enqueue(text)
       },
       flush(controller) {
-        const remaining = decoder.decode(new Uint8Array(0))
+        const remaining = decoder.decode()
         if (remaining) controller.enqueue(remaining)
       }
     })
@@ -324,12 +251,11 @@ class TextDecoderStream {
 globalThis.TextEncoderStream = TextEncoderStream
 globalThis.TextDecoderStream = TextDecoderStream
 
-globalThis.structuredClone = (val) => JSON.parse(JSON.stringify(val))
+globalThis.structuredClone = structuredClone
 globalThis.queueMicrotask = (fn) => Promise.resolve().then(fn)
-globalThis.btoa = (str) => Buffer.from(str, 'binary').toString('base64')
-globalThis.atob = (b64) => Buffer.from(b64, 'base64').toString('binary')
+globalThis.btoa = btoa
+globalThis.atob = atob
 globalThis.performance = { now: () => $__performance_now.applySync(undefined, []) }
-globalThis.Buffer = Buffer
 
 class Request {
   constructor(input, init = {}) {
@@ -549,30 +475,30 @@ globalThis.crypto = {
   },
   subtle: {
     digest: (alg, data) => {
-      const buf = data instanceof ArrayBuffer ? data : data.buffer
+      const buf = exactBuffer(data)
       return $__webcrypto_subtle_digest.apply(undefined, [alg, buf], { arguments: { copy: true }, result: { promise: true, copy: true } })
     },
     sign: (alg, key, data) => {
-      const buf = data instanceof ArrayBuffer ? data : data.buffer
+      const buf = exactBuffer(data)
       return $__webcrypto_subtle_sign.apply(undefined, [alg, key, buf], { arguments: { copy: true }, result: { promise: true, copy: true } })
     },
     verify: (alg, key, sig, data) => {
-      const sigBuf = sig instanceof ArrayBuffer ? sig : sig.buffer
-      const dataBuf = data instanceof ArrayBuffer ? data : data.buffer
+      const sigBuf = exactBuffer(sig)
+      const dataBuf = exactBuffer(data)
       return $__webcrypto_subtle_verify.apply(undefined, [alg, key, sigBuf, dataBuf], { arguments: { copy: true }, result: { promise: true, copy: true } })
     },
     encrypt: (alg, key, data) => {
-      const buf = data instanceof ArrayBuffer ? data : data.buffer
+      const buf = exactBuffer(data)
       return $__webcrypto_subtle_encrypt.apply(undefined, [alg, key, buf], { arguments: { copy: true }, result: { promise: true, copy: true } })
     },
     decrypt: (alg, key, data) => {
-      const buf = data instanceof ArrayBuffer ? data : data.buffer
+      const buf = exactBuffer(data)
       return $__webcrypto_subtle_decrypt.apply(undefined, [alg, key, buf], { arguments: { copy: true }, result: { promise: true, copy: true } })
     },
     generateKey: (alg, extractable, usages) =>
       $__webcrypto_subtle_generate_key.apply(undefined, [alg, extractable, usages], { arguments: { copy: true }, result: { promise: true, copy: true } }),
     importKey: (format, keyData, alg, extractable, usages) => {
-      const data = keyData instanceof ArrayBuffer ? keyData : (ArrayBuffer.isView(keyData) ? keyData.buffer : keyData)
+      const data = ArrayBuffer.isView(keyData) ? exactBuffer(keyData) : keyData
       return $__webcrypto_subtle_import_key.apply(undefined, [format, data, alg, extractable, usages], { arguments: { copy: true }, result: { promise: true, copy: true } })
     },
     exportKey: (format, key) =>
@@ -584,7 +510,7 @@ globalThis.crypto = {
     wrapKey: (format, key, wrappingKey, wrapAlg) =>
       $__webcrypto_subtle_wrap_key.apply(undefined, [format, key, wrappingKey, wrapAlg], { arguments: { copy: true }, result: { promise: true, copy: true } }),
     unwrapKey: (format, wrappedData, unwrappingKey, unwrapAlg, unwrappedAlg, extractable, usages) => {
-      const buf = wrappedData instanceof ArrayBuffer ? wrappedData : wrappedData.buffer
+      const buf = exactBuffer(wrappedData)
       return $__webcrypto_subtle_unwrap_key.apply(undefined, [format, buf, unwrappingKey, unwrapAlg, unwrappedAlg, extractable, usages], { arguments: { copy: true }, result: { promise: true, copy: true } })
     },
   },

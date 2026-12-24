@@ -26,7 +26,7 @@ The `utils` object injected into every rune at runtime. `index.js` assembles the
 - **crypto.js** — Cryptographic utilities: `hash`, `hashAsHex`, `hashAsBase64`, `hmac`, `hmacAsHex`, `hmacAsBase64`, `encrypt`, `decrypt`, `uuid`, `randomHex`, `randomBase64`, `randomBytesFn`.
 - **args-parser.js** — `parseArgs(rawArgs, schema)`, `buildYargsConfig(schema)`, `mapPositionals(parsed, positionals, offset)`, `parseFlags(flagStr)` — converts a rune's `args()` schema into a yargs-parser config and runs the parser. Called by `isolation/runner.js` before invoking `run(parsedArgs)`.
 
-**Sandbox globals:** `setTimeout`, `clearTimeout`, `setInterval`, `clearInterval`, `TextEncoder`, `TextDecoder`, `TextEncoderStream`, `TextDecoderStream`, `AbortController`, `AbortSignal`, `Blob`, `Headers`, `FormData`, `URLSearchParams`, `Request`, `ReadableStream`, `WritableStream`, `TransformStream`, and `fetch` are available on `globalThis` inside every rune without any import. All other utilities — including `help` — must be imported from `@utils`.
+**Sandbox globals:** `setTimeout`, `clearTimeout`, `setInterval`, `clearInterval`, `TextEncoder`, `TextDecoder`, `TextEncoderStream`, `TextDecoderStream`, `atob`, `btoa`, `structuredClone`, `AbortController`, `AbortSignal`, `Blob`, `Headers`, `FormData`, `URL`, `URLSearchParams`, `Request`, `ReadableStream`, `WritableStream`, `TransformStream`, and `fetch` are available on `globalThis` inside every rune without any import. All other utilities — including `help` — must be imported from `@utils`.
 
 ## Related Modules
 

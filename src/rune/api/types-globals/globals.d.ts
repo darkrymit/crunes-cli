@@ -49,32 +49,54 @@ declare namespace globals {
      *
      * @param str The string to encode.
      */
-    encode(str: string): Uint8Array
+    encode(str?: string): Uint8Array
+    /**
+     * Encodes as much of a string as fits into an existing array.
+     *
+     * @param str The string to encode.
+     * @param target The array to fill.
+     */
+    encodeInto(str: string, target: Uint8Array): { read: number; written: number }
   }
 
   /**
-   * Decodes UTF-8 bytes into a string.
+   * Decodes bytes into a string.
    */
   class TextDecoder {
-    /** The encoding label — always "utf-8" for this implementation. */
+    /** The name of the encoding, such as "utf-8" or "windows-1252" (which "latin1" stands for). */
     readonly encoding: string
-    /** Always false — fatal mode is not supported. */
+    /** Whether bytes that do not fit the encoding throw a TypeError; otherwise they become "\uFFFD". */
     readonly fatal: boolean
-    /** Always false — BOM stripping is not supported. */
+    /** Whether a byte order mark at the start is kept in the text; otherwise it is dropped. */
     readonly ignoreBOM: boolean
     /**
      * Creates a new TextDecoder.
      *
-     * @param label Encoding label (default: "utf-8"). Only UTF-8 encodings are supported.
+     * @param label The encoding (default: "utf-8"), such as "latin1", "utf-16le" or "windows-1251".
      */
-    constructor(label?: string)
+    constructor(label?: string, options?: { fatal?: boolean; ignoreBOM?: boolean })
     /**
-     * Decodes raw UTF-8 bytes into a string.
+     * Decodes bytes into a string.
      *
      * @param bytes The raw binary bytes.
+     * @param options With `stream: true`, more bytes follow: a character cut off at the end waits for them. Call decode() without it after the last piece.
      */
-    decode(bytes: Uint8Array): string
+    decode(bytes?: ArrayBuffer | ArrayBufferView, options?: { stream?: boolean }): string
   }
+
+  /** Decodes base64 into a string with one character per byte. Throws an InvalidCharacterError when the text is not base64. */
+  function atob(base64: string): string
+
+  /** Encodes a string as base64, one byte per character. Throws an InvalidCharacterError for characters above U+00FF. */
+  function btoa(text: string): string
+
+  /**
+   * Copies a value with everything inside it: dates, maps, sets, typed arrays, errors and references to itself.
+   * Throws a DataCloneError for functions and symbols.
+   *
+   * @param options `transfer` lists the ArrayBuffers to move instead of copy; they are empty afterwards.
+   */
+  function structuredClone<T>(value: T, options?: { transfer?: ArrayBuffer[] }): T
 
   /**
    * Represents the signal object of an AbortController.
@@ -221,18 +243,47 @@ declare namespace globals {
   }
 
   class URLSearchParams {
-    constructor(init?: string | Record<string, string> | [string, string][])
+    constructor(init?: string | Record<string, string> | Iterable<[string, string]>)
+    /** The number of entries. */
+    readonly size: number
     append(name: string, value: string): void
     get(name: string): string | null
     getAll(name: string): string[]
-    has(name: string): boolean
+    has(name: string, value?: string): boolean
     set(name: string, value: string): void
-    delete(name: string): void
+    delete(name: string, value?: string): void
+    /** Sorts the entries by name; entries with the same name keep their order. */
+    sort(): void
+    forEach(fn: (value: string, name: string, params: URLSearchParams) => void): void
     toString(): string
     entries(): IterableIterator<[string, string]>
     keys(): IterableIterator<string>
     values(): IterableIterator<string>
     [Symbol.iterator](): IterableIterator<[string, string]>
+  }
+
+  /** A web address. Every part except `origin` and `searchParams` can be set. */
+  class URL {
+    /** Throws a TypeError when the address is not valid. */
+    constructor(input: string | URL, base?: string | URL)
+    static canParse(input: string | URL, base?: string | URL): boolean
+    /** Like the constructor, but null when the address is not valid. */
+    static parse(input: string | URL, base?: string | URL): URL | null
+    href: string
+    protocol: string
+    username: string
+    password: string
+    host: string
+    hostname: string
+    port: string
+    pathname: string
+    search: string
+    hash: string
+    readonly origin: string
+    /** The query; changes to it change the address too. */
+    readonly searchParams: URLSearchParams
+    toString(): string
+    toJSON(): string
   }
 
   /** Options accepted by http.fetch() and global fetch(). */
