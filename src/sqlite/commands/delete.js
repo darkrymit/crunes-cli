@@ -1,5 +1,6 @@
 import * as p from '@clack/prompts'
 import { deleteSqliteDb } from '../index.js'
+import { fail } from '../../shared/output.js'
 
 export async function handler({ id, yes, projectDir, plugin }) {
   if (!yes) {
@@ -10,8 +11,7 @@ export async function handler({ id, yes, projectDir, plugin }) {
   try {
     result = await deleteSqliteDb(id, projectDir, { plugin })
   } catch (err) {
-    console.error(`Error: ${err.message}`)
-    process.exit(1)
+    fail(err.message)
   }
   console.log(`Deleted SQLite database "${result.name}".`)
 }

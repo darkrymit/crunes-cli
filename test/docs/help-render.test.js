@@ -249,7 +249,7 @@ describe('formatRuneIndex', () => {
   })
 
   it('renders the drill-down footer', () => {
-    expect(formatRuneIndex(SCHEMA, META)).toContain('Drill down: crunes docs rune release <command>')
+    expect(formatRuneIndex(SCHEMA, META)).toContain('Drill down: crunes docs rune release.<command>')
   })
 
   it('handles a null schema without throwing', () => {
@@ -298,7 +298,7 @@ describe('formatGlobalIndex', () => {
   })
 
   it('renders the drill-down footer', () => {
-    expect(formatGlobalIndex(ENTRIES)).toContain('Drill down: crunes docs rune <key> [command path...]')
+    expect(formatGlobalIndex(ENTRIES)).toContain('Drill down: crunes docs rune <key>, or <key>.<command>')
   })
 
   it('renders an empty-state line when there are no runes', () => {

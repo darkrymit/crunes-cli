@@ -1,6 +1,9 @@
 import * as esbuild from 'esbuild'
-import { chmodSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { buildKnowledge } from './src/docs/build-knowledge.js'
+import { CAPABILITIES } from './src/rune/permissions/grant-advice.js'
 
 const inputs = new Set()
 const recordInputs = result => { for (const file of Object.keys(result.metafile.inputs)) inputs.add(file) }
@@ -76,22 +79,18 @@ for (const file of await readdir(API_DIR)) {
   if (CREATE_REQUIRE_LINE.test(source)) for (const [, spec] of source.matchAll(LAZY_REQUIRE)) lazyLibraries.add(spec)
 }
 
-// The same for the data behind `crunes docs`, in the one-file program.
-const loadApartPlugin = {
-  name: 'load-apart',
-  setup(build) {
-    build.onResolve({ filter: /\/generated\/[^/]+\.json$/ }, args => {
-      const file = args.path.split('/').at(-1)
-      mkdirSync('dist/docs-data', { recursive: true })
-      copyFileSync(`src/docs/generated/${file}`, `dist/docs-data/${file}`)
-      return { path: `./docs-data/${file}`, external: true }
-    })
-  },
-}
-
-for (const dir of ['dist/chunks', 'dist/vendor', 'dist/docs-data']) {
+for (const dir of ['dist/chunks', 'dist/vendor', 'dist/knowledge', 'src/docs/generated/knowledge']) {
   try { rmSync(dir, { recursive: true, force: true }) } catch {}
 }
+
+// The knowledge base behind `crunes docs`. The copy in src/ is for running from a checkout.
+const { files, api } = buildKnowledge({ capabilities: CAPABILITIES })
+for (const [file, text] of Object.entries({ ...files, 'api.json': JSON.stringify(api) })) {
+  const to = path.join('src/docs/generated/knowledge', file)
+  mkdirSync(path.dirname(to), { recursive: true })
+  writeFileSync(to, text)
+}
+cpSync('src/docs/generated/knowledge', 'dist/knowledge', { recursive: true })
 
 recordInputs(await esbuild.build({
   entryPoints: Object.fromEntries([...lazyLibraries].map(spec => [vendorName(spec), spec])),
@@ -116,7 +115,7 @@ recordInputs(await esbuild.build({
   external: ['isolated-vm', 'esbuild', 'comment-json', '@earendil-works/pi-tui'],
   define: { 'import.meta.url': '__fileUrl' },
   banner: { js: 'const __fileUrl = require("node:url").pathToFileURL(__filename).href' },
-  plugins: [embedIsolateSourcesPlugin, vendorLazyRequiresPlugin, loadApartPlugin],
+  plugins: [embedIsolateSourcesPlugin, vendorLazyRequiresPlugin],
   metafile: true,
 }))
 copyFileSync('src/cli/launcher.js', 'dist/cli.js')

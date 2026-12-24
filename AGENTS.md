@@ -10,8 +10,8 @@ Before brainstorming, planning, or touching any code:
 
 1. **Get Live Codebase Context via Context Runes** — Scope the `m` rune to the modules relevant to the task and the `kb` rune to matching entries; avoid loading all modules unless the task spans the full codebase. Re-run crunes at any point if exploration reveals additional dependencies.
    * *Structural map + KB in one shot:* `crunes -p run m rune && crunes -p run kb rune`
-   * *`@utils` API reference (always prefer over reading source):* `crunes -p docs utils <ns>` e.g. `crunes -p docs utils ws http`
-   * *Full ecosystem handbook (for broad context):* `crunes -p docs intro`
+   * *`@utils` API reference (always prefer over reading source):* `node dist/cli.js -p docs utils <ns>` e.g. `node dist/cli.js -p docs utils ws http.fetch`
+   * *Recipes and reference (for broad context):* `node dist/cli.js -p docs list`, then `docs read <references>`
 2. **Read the Self-Contained CLI Instructions** — Familiarize yourself with the sandboxed environment constraints, module mapping, and local testing workflows described in this file.
 3. **Then brainstorm, plan, and code** — in that order.
 
@@ -22,7 +22,7 @@ Before brainstorming, planning, or touching any code:
 - **`dist/` IS NEVER COMMITTED** — The `dist/` directory is gitignored and is **never** committed to Git, even during releases. It is compiled locally for testing and built dynamically by CI. Never modify any files in `dist/` by hand as they are overwritten by `npm run build`.
 - **ALWAYS SYNC `package-lock.json`** — After changing packages or bumping the version in `package.json`, always run `npm install` to regenerate the lockfile before committing. The `release` rune will flag any mismatch with a ⚠ indicator.
 - **RUNES AND SRC ARE STRICT ESM** — All files under `.crunes/runes/` and `src/` must use ES module imports and exports. Never use `require()`.
-- **LOCAL RUNES RUN INSIDE `isolated-vm`** — Local runes run in a sandboxed V8 isolate and cannot access standard Node.js built-ins directly. All I/O operations must go through `import { fs, shell, section, ... } from '@utils'`. Run `crunes -p docs utils <ns>` for the full namespace reference.
+- **LOCAL RUNES RUN INSIDE `isolated-vm`** — Local runes run in a sandboxed V8 isolate and cannot access standard Node.js built-ins directly. All I/O operations must go through `import { fs, shell, section, ... } from '@utils'`. Run `node dist/cli.js -p docs utils <ns>` for the full namespace reference.
 - **TEST RUNES BEFORE COMMITTING** — Verify rune output by running `node dist/cli.js -p run <rune>` before staging any changes.
 - **PREFER CONTEXT RUNES OVER FS TOOLS** — Use context runes like `m` and `kb` to search and understand the codebase. Only fall back to `grep` or `ls` when crunes is unable to answer the question.
 - **ONLY READ FILES THAT IMPACT IMPLEMENTATION** — Ask "will this file's contents change my implementation approach?" before reading any file to avoid cluttering context.
@@ -101,7 +101,7 @@ Our primary documentation is the `crunes-cli` knowledge bundle at `docs/kb/crune
 - **Audit links:** `crunes -p run kb broken --all` and `kb dead --all`
 - **Fallback (Crunes offline):** Refer to `docs/kb/crunes-cli/index.md` manually.
 
-**The API surface is not in the bundle.** `crunes docs utils`, `crunes docs rune`, `crunes docs globals` and `crunes docs intro` render it from the TypeScript declarations and live rune schemas, so they describe the installed version. Never restate a signature, namespace list or command inventory in a document.
+**The API surface is not in the bundle.** `crunes docs` shows it, from the TypeScript declarations, live rune schemas and the written pages in `src/docs/knowledge/`, so it describes the installed version. Never restate a signature, namespace list or command inventory in a document. What users of crunes should know belongs in `src/docs/knowledge/`, what only its developers need in the bundle.
 
 The layout every bundle obeys is the `crunes` bundle's `specs/knowledge-base.md`, in the monorepo root.
 

@@ -1,5 +1,5 @@
 import { render } from '../../shared/render.js'
-import { output } from '../../shared/output.js'
+import { fail } from '../../shared/output.js'
 import { readHistory } from '../index.js'
 import { duration, result, shownRune, shownTime } from './list.js'
 
@@ -14,8 +14,7 @@ export async function handler({ id, format = 'text' }) {
   // A process id is used again some day; the latest run with it is the one just seen in the list.
   const [run] = await readHistory({ pid: id, limit: 1 })
   if (!run) {
-    output.error(`No run "${id}" in the history. See: crunes history --all`)
-    process.exit(1)
+    fail(`No run "${id}" in the history. See: crunes history list --all`, { code: 'NOT_FOUND' })
   }
   if (format === 'json') {
     process.stdout.write(JSON.stringify(run, null, 2) + '\n')

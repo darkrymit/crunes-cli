@@ -10,6 +10,7 @@ if (process.env.CRUNES_NO_TIMEOUT === '1') {
 import { buildProgram } from './program.js'
 import { hoistGlobalFlags } from './argv.js'
 import { closestMatch } from '../shared/closest-match.js'
+import { configure, fail, isVerbose } from '../shared/output.js'
 
 const program = buildProgram()
 
@@ -32,6 +33,12 @@ process.on('unhandledRejection', (reason) => {
 
 process.argv = hoistGlobalFlags(process.argv)
 
+/** Known before the command is, because a mistake in the call is told in the same way. */
+function wantsJson(words) {
+  const at = words.findLastIndex(word => word === '--format' || word.startsWith('--format='))
+  return at !== -1 && (words[at] === '--format' ? words[at + 1] : words[at].slice(9)) === 'json'
+}
+
 // Commander resolves --help against the root program before it rejects an unknown
 // command, so `crunes nosuch --help` printed the root help and exited 0 — which reads
 // as "nosuch exists". Reject the unknown name first, whatever follows it.
@@ -42,6 +49,12 @@ while (cmdIdx < process.argv.length && process.argv[cmdIdx].startsWith('-')) {
   const tok = process.argv[cmdIdx]
   cmdIdx += VALUED_GLOBALS.has(tok) ? 2 : 1
 }
+const globals = process.argv.slice(2, cmdIdx)
+configure({
+  plain: globals.includes('-p') || globals.includes('--plain'),
+  verbose: globals.includes('--verbose'),
+  json: !['run', 'repl'].includes(process.argv[cmdIdx]) && wantsJson(process.argv.slice(cmdIdx)),
+})
 if (cmdIdx < process.argv.length) {
   const name = process.argv[cmdIdx]
   const known = new Set(['help'])
@@ -50,15 +63,9 @@ if (cmdIdx < process.argv.length) {
     for (const a of c.aliases()) known.add(a)
   }
   if (!known.has(name)) {
-    console.error(`error: unknown command '${name}'`)
     const suggestion = closestMatch(name, [...known])
-    if (suggestion) console.error(`\nDid you mean ${suggestion}?`)
-    console.error(`Run 'crunes --help' for a list of commands.`)
-    process.exit(2)
+    fail(`unknown command '${name}'${suggestion ? `\n(Did you mean ${suggestion}?)` : ''}`, { status: 2, hint: 'crunes --help' })
   }
 }
 
-program.parseAsync(process.argv).catch(err => {
-  console.error('[crunes] FATAL CLI ERROR:', err)
-  process.exit(1)
-})
+program.parseAsync(process.argv).catch(err => fail(isVerbose ? err.stack : err.message))

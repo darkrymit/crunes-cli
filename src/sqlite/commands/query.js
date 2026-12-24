@@ -1,4 +1,5 @@
 import { querySqliteDb } from '../index.js'
+import { fail } from '../../shared/output.js'
 
 function pad(s, n) { return String(s ?? '').padEnd(n) }
 
@@ -7,8 +8,7 @@ export async function handler({ id, sql, projectDir, plugin }) {
   try {
     rows = await querySqliteDb(id, sql, projectDir, { plugin })
   } catch (err) {
-    console.error(`Error: ${err.message}`)
-    process.exit(1)
+    fail(err.message)
   }
   if (rows.length === 0) { console.log('No rows.'); return }
   const cols = Object.keys(rows[0])

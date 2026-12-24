@@ -2,7 +2,7 @@ function indentDesc(desc, indent) {
   return desc.split('\n').join('\n' + indent)
 }
 
-function sigLineTyped(name, params, returns) {
+export function signature(name, params, returns) {
   const args = (params ?? []).map(p => {
     if (p.fields) {
       // reflection object param — show as name?: { fields }
@@ -51,7 +51,7 @@ function renderFunctionBody(node, indent) {
 
 function renderFunction(node, indent) {
   const lines = []
-  lines.push(`${indent}${sigLineTyped(node.name, node.params, node.returns)}`)
+  lines.push(`${indent}${signature(node.name, node.params, node.returns)}`)
   lines.push(...renderFunctionBody(node, indent))
   return lines.join('\n')
 }
@@ -91,10 +91,10 @@ function renderMethods(methods, indent) {
     if (overloads.length > 1) {
       // Fully typed overload lines — nothing below
       for (const o of overloads) {
-        lines.push(`${indent}${sigLineTyped(o.name, o.params, o.returns)}`)
+        lines.push(`${indent}${signature(o.name, o.params, o.returns)}`)
       }
     } else {
-      lines.push(`${indent}${sigLineTyped(m.name, m.params, m.returns)}`)
+      lines.push(`${indent}${signature(m.name, m.params, m.returns)}`)
       lines.push(...renderFunctionBody(m, indent))
     }
     i += overloads.length
@@ -105,7 +105,7 @@ function renderMethods(methods, indent) {
 function renderClassOrInterface(node, indent) {
   const lines = []
   const heading = node.kind === 'class'
-    ? `${indent}${sigLineTyped(node.name, node.constructor ?? [], undefined)}`
+    ? `${indent}${signature(node.name, node.constructor ?? [], undefined)}`
     : node.extends
       ? `${indent}${node.name} extends ${node.extends}`
       : `${indent}${node.name}`

@@ -109,10 +109,9 @@ A `run` block whose command is not a `*.rune.js` module never touches the isolat
 The lifecycle exports a rune may declare — `args`, `run`, `repl`, `argsRepl`, `inputRepl`, `bannerRepl`, `commandsRepl`, `completeInputRepl`, `disposeRepl` — are documented by the CLI itself and are deliberately not restated here:
 
 ```
-crunes docs run          # the run(args) export
-crunes docs repl         # the repl(args) export
-crunes docs args         # the args(builder) schema
-crunes docs utils        # every @utils namespace
+crunes docs list exports/        # each export
+crunes docs read exports/run     # one of them
+crunes docs list utils/          # every @utils namespace
 ```
 
 Those pages are generated from the TypeScript declarations, so they describe the installed version. A copy here would describe whichever version it was written against — the same reasoning as [skills state no API surface](kb:crunes/decisions/skills-state-no-api.md).

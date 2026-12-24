@@ -20,11 +20,20 @@ The consequence is exactly the behaviour wanted at both ends: `crunes -v` prints
 
 ## Global flags apply once
 
-`--plain`, `--verbose`, `--cwd` and `--ccd` are global. A `preAction` hook calls `configureOutput({ plain, verbose })` once before any command runs — the single point where colour and verbosity take effect across the whole process, so no module threads them through.
+`--plain`, `--verbose`, `--cwd` and `--ccd` are global. A `preAction` hook calls `configureOutput({ plain, verbose, json })` once before any command runs — the single point where colour and verbosity take effect across the whole process, so no module threads them through.
 
 `--cwd` and `--ccd` are independent. `--cwd` moves the project root used to load config and resolve local runes; `--ccd` moves only the config directory, which is what makes a monorepo layout possible where one shared config sits above packages that are each their own root.
 
 They may stand anywhere before the rune key, or anywhere on a command that takes none: `hoistGlobalFlags` moves them to the front before Commander parses, because Commander accepts a root option only before the subcommand. From the rune key on, nothing is moved.
+
+## The rules for runes hold here too
+
+What we ask of authors, crunes does itself, and `e2e/own-rules.e2e.test.js` walks through all commands to check it, new ones included:
+
+- A group without its command prints help on standard output and ends with status 0. It does nothing else, so reading the history is `history list`.
+- A mistyped command or option is named, with what was meant, and ends with status 2.
+- A command with `--format json` gives data also when there is nothing, and a failure as the same object `crunes run` gives.
+- Every failure starts with the same sign. `fail()` in `shared/output.js` is the one way to end with one.
 
 ## Decisions folded here
 

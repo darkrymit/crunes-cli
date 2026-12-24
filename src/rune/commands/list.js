@@ -1,7 +1,7 @@
 import Table from 'cli-table3';
 import { loadConfig, CONFIG_HINT, enabledKeys, LAYER, ENABLED_IN, ROOTLESS } from '../../core/config.js'
 import { enumerateRunes } from '../enumerate.js'
-import { output, useColor } from '../../shared/output.js';
+import { fail, useColor } from '../../shared/output.js';
 
 /**
  * Rune rows with the config layer each one came from. Runes contributed by a
@@ -35,9 +35,7 @@ export async function handler({
   try {
     ({ rows: entries, rootless } = await collectListRows({ projectRoot, configRoot, global }));
   } catch (err) {
-    output.error(`Config unreadable: ${err.message}`);
-    output.info(CONFIG_HINT);
-    process.exit(1);
+    fail(`Config unreadable: ${err.message}`, { code: 'CONFIG_ERROR', hint: CONFIG_HINT });
   }
 
   if (format === 'json') {

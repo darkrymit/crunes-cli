@@ -1,45 +1,49 @@
 ---
 type: module
 title: docs
-description: The documentation engine — renders the API reference from TypeScript declarations and rune help from live schemas, so what an agent reads describes the installed version rather than a copy.
-tags: [module, documentation, typedoc]
+description: The knowledge that ships with crunes and its packages — pages made from written text and TypeScript declarations at build time, filled in with what is true in the project when they are read, and rune help from live schemas.
+tags: [module, documentation, typedoc, knowledge-base, mustache]
 resource: src/docs/
 ---
 
 # docs
 
-Documentation is **compiled, not stored**. Nothing in this module serves prose someone wrote about the API; every page is rendered from a source that changes when the code changes.
+Everything `crunes docs` shows, for people and for programs. It is one knowledge base put together from several: crunes' own, and those of the plugins and libraries turned on in the project. Why it is one, and what the project's own knowledge base is for, is [a decision of the whole project](kb:crunes/decisions/knowledge-ships-with-the-tool.md).
 
-That property is why an agent holding only the CLI still gets an accurate reference, and why [the skills state no API surface](kb:crunes/decisions/skills-state-no-api.md).
+**Submodules:** `build-knowledge.js` with `ts-walker.js`, `ts-formatter.js` and `api-pages.js` (step one), `template.js` and `values.js` (step two), `catalog.js`, `references.js`, `search.js` and `show.js` (reading), `library-types.js`, `help-render.js` (help of runes), `knowledge/` (the written pages), `commands/`.
 
-**Submodules:** `ts-walker.js` (normalises the TypeDoc AST), `ts-formatter.js` (renders it), `intro-compiler.js` (assembles the handbook), `help-render.js` (the shared renderer for rune help and `docs rune`), `commands/`.
+## Two steps
 
-## Two sources, two behaviours
+**At build time** `build-knowledge.js` turns the written pages in `knowledge/` and the type data of the API into a knowledge base in `dist/knowledge/`: a page for each group of functions with a section for each function, and the indexes. `{{x}}` is filled in here. `{{{x}}}` becomes `{{x}}` for the second step.
 
-**`docs utils` and `docs globals` read a build artifact.** `src/docs/generated/*.json` is produced by TypeDoc during `npm run build` from the `.d.ts` files in `src/rune/api/types-*`. Lookup is then a file read rather than a TypeScript compilation.
+**When a page is read** `template.js` fills in what is true here: permissions, config files, failed runs, the commands a rune has. Only pages with `kb_template: mustache` have this step, and it is the only one that pages of packages have.
 
-The cost is a **one-build lag**: a method added to a `.d.ts` is undocumented until the next build. Accepted deliberately — running TypeDoc on demand would make every documentation lookup slow, and the lookups are frequent.
+A value is found out only when a page names it, because some cost a sandbox. **A name nobody provides is an error on every level**, unlike in ordinary Mustache: an early version showed "no permission yet" for a rune that had one, because a missing value had become an empty list. Only names that depend on the project, such as the commands of a rune, may be missing, and only in a section. So a page can leave out a command the project turned off, and a typo is still found.
 
-**`docs rune` boots a real isolate.** To show a rune's arguments it creates a throwaway sandbox, evaluates the whole module, and calls the `args()` export. The schema shown is therefore exactly the schema the rune would use, including one built dynamically — which static AST parsing could not guarantee.
+## One source, two forms
 
-## Progressive disclosure
+`docs utils`, `library`, `globals` and `rune` give the same facts as `docs read` or, with `--format json`, as data. Both come from `dist/knowledge/`: the pages, and `api.json` with the parameters, types and permissions they were made from. A permission is read from the description, `` Requires `fs.read:<path>` ``; a test fails when a function asks for one that is not found.
 
-Rune help and `docs rune` share one renderer and disclose in levels, so a rune with a deep command tree does not produce a page that floods an agent's context:
+Libraries are read when they are opened. `library-types.js` finds the members of a type file without the TypeScript compiler, which users do not have, so parameters stay inside the signature. A file it does not understand is shown whole.
 
-* `crunes docs rune` — every resolvable rune with its command tree.
-* `crunes docs rune <key>` — that rune's command index.
-* `crunes docs rune <key> <command>...` — one bounded page for that command: its own options, positionals, examples, and direct children only.
+## References
 
-`--format json` mirrors the text scope at every level. In-rune `rune.helpText()` / `rune.helpSection()` use the same renderer, which is what keeps a rune's own `--help` consistent with the CLI's view of it.
+The end of a reference says how much: `utils/` a folder, `utils/fs#` an outline, `utils/fs` a page, `utils/fs#stat` a section, `utils/fs#read*` those that match. Several go into one call, and that is on purpose the only batching there is. An unknown one is reported, the others are still given, and the status is 1.
 
-A rune whose schema fails to build is reported inline in the index and does not prevent the healthy runes from listing.
+A plugin called like a folder of crunes, or like another plugin, is found by its full name.
+
+## Help of runes
+
+**`docs rune` boots a real isolate.** To show a rune's arguments it creates a throwaway sandbox, evaluates the whole module, and calls the `args()` export. The schema shown is therefore exactly the schema the rune would use, including one built dynamically, which static AST parsing could not guarantee.
+
+It discloses in levels, so a rune with a deep command tree does not flood an agent's context: every rune with its commands, one rune (`kb`), one command (`kb.read`), or all that match (`'kb.*'`). In-rune `rune.helpText()` and `rune.helpSection()` use the same renderer, which keeps a rune's own `--help` consistent with the CLI's view of it. A rune whose schema fails to build is reported in the index and does not prevent the others from listing.
 
 ## Gotchas
 
-**`docs rune` runs the entire module, not just `args()`.** Module-body side effects execute and permission checks apply during documentation generation. A rune that opens a connection or writes a file at import time does so every time someone asks what its arguments are. Side-effectful code belongs inside `run()`.
+**`docs rune` runs the entire module, not just `args()`.** Module-body side effects execute and permission checks apply. A rune that opens a connection at import time does so every time someone asks what its arguments are. Side-effectful code belongs inside `run()`. A page that names `{{rune.…}}` does the same.
 
-**Unknown inputs exit 1 after processing the valid ones.** `crunes docs utils http nosuch` prints `http`, warns about `nosuch`, then exits non-zero. Batch generation still gets partial output, but a caller who needs to detect failure must check the status rather than the output.
+**Changes to types have a lag of one build.** A method added to a `.d.ts` in `src/rune/api/types-*` is not documented until `npm run build`, and a changed page not until `node build.mjs`. Running TypeDoc on demand would make every lookup slow.
 
-**`docs run` documents the export, not the command.** `crunes docs run` is about the `run(args)` function a rune author writes — `$command`, `$commands`, `_`, `$raw`. It is not documentation for the `crunes run` CLI command. The same applies to `docs repl`. The naming follows the export, and confusing the two is the most common mistake made with this module.
+**A new global or export needs a line in `knowledge/groups.json`,** which sorts them into pages. A test names the one that is missing. Words that people search for and a function does not say go into `knowledge/words.json`.
 
-**A multi-paragraph description belongs in the document, not the index.** The namespace index prints one line per namespace and takes only the first paragraph; a description written as several paragraphs used to break the list apart mid-way. The full text still renders on the namespace's own page.
+**`exports/run` is about the function `run(args)` of a rune file,** not about the command `crunes run`. The same goes for `exports/repl`.

@@ -109,8 +109,18 @@ describe('Tab', () => {
   it('knows the REPL options, and only the commands for docs rune', () => {
     makeApp()
     expect(tab('zsh', 'repl', 'talk', '--d')).toEqual(['--deep'])
-    expect(tab('zsh', 'docs', 'rune', 'app', '')).toEqual(['status', 'remote'])
-    expect(tab('zsh', 'docs', 'rune', 'app', 'remote', '')).toEqual(['add', 'remove'])
+    expect(tab('zsh', 'docs', 'rune', 'app.')).toEqual(['app.status', 'app.remote', 'app.remote.add', 'app.remote.remove'])
+    expect(tab('zsh', 'docs', 'rune', 'talk', 'app.remote.a')).toEqual(['app.remote.add'])
+  })
+
+  it('goes down into the documentation', () => {
+    makeApp()
+    expect(tab('zsh', 'docs', 'read', 'u')).toEqual(['utils/'])
+    expect(tab('zsh', 'docs', 'read', 'recipes/', 'utils/sq')).toEqual(['utils/sqlite'])
+    expect(tab('zsh', 'docs', 'read', 'utils/fs#sta')).toEqual(['utils/fs#stat'])
+    expect(tab('zsh', 'docs', 'read', 'fs.sta')).toEqual(['fs.stat'])
+    expect(tab('zsh', 'docs', 'utils', 'fs.sta')).toEqual(['fs.stat'])
+    expect(tab('zsh', 'docs', 'globals', 'we')).toEqual(['web'])
   })
 
   it('works after the & that PowerShell may start a program with', () => {

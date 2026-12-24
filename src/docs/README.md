@@ -1,19 +1,21 @@
 # docs
 
-Documentation commands: loads TypeDoc-generated JSON, walks and formats API surfaces for utils/globals, renders the full sandbox intro, and formats rune arg schemas into usage strings. Full docs: `docs/kb/crunes-cli/modules/docs.md`
+What `crunes docs` shows: the knowledge that ships with crunes and its packages, and the help of runes. Full docs: `docs/kb/crunes-cli/modules/docs.md`
 
 ## Files
 
-- **help-render.js** — `flattenCommands`, `selectNode`, `formatGlobalIndex`, `formatRuneIndex`, `formatCommandPage` — pure, import-free renderer for the three bounded rune documentation pages. Shared byte-for-byte by the host CLI and the sandbox (`utils.rune.helpText`), which is why it must declare zero imports.
-- **intro-compiler.js** — `compileIntro({ config, format, projectRoot, configRoot, hasProjectError })` — compiles the full Crunes ecosystem intro document: lifecycle/globals API reference, active rune list, utils namespace reference, and workspace context. Outputs text or JSON.
-- **ts-walker.js** — `walk(typedocJson)` — walks TypeDoc JSON and extracts namespaces, functions, classes, and interfaces into structured IR member trees.
-- **ts-formatter.js** — `formatNode(node, opts)`, `formatMembers(members, opts)` — renders IR nodes to terminal-style text: typed sig lines, desc-only Parameters block, Returns label only when documented.
-- **commands/args.js** — `handler()` — outputs static help for the `args(builder)` export and builder method reference.
-- **commands/globals.js** — `handler({ format })` — displays injected sandbox globals and ES2020 builtins documentation using `ts-walker` + `ts-formatter`.
-- **commands/intro.js** — `handler({ global, out, format, projectRoot, configRoot })` — generates Crunes intro documentation and writes to file or stdout.
-- **commands/rune.js** — `handler({ key, path, format, projectRoot, configRoot })` — CLI handler for `crunes docs rune [key] [path...]`: renders the global rune index when `key` is omitted, the rune command index for a bare key, and a single bounded command page when a command path is given.
-- **commands/run.js** — `handler()` — outputs static help for the `run(args)` export and parsed arguments structure.
-- **commands/utils.js** — `handler({ namespaces, format })` — displays utils namespace reference documentation, filtered to specific namespaces or all, using `ts-walker` + `ts-formatter`.
+- **knowledge/** — The written pages, `groups.json` (which global or export stands on which page) and `words.json` (words a function should also be found by).
+- **build-knowledge.js** — `buildKnowledge({ capabilities })` — step one, at build time: written pages and type data become the files of `dist/knowledge/` and `api.json`.
+- **ts-walker.js**, **ts-formatter.js**, **api-pages.js** — TypeDoc JSON to members, members to text, members to sections with their permissions.
+- **template.js** — `render(text, values)`, `renderFirst`, `namesIn`, `open` — Mustache that refuses a name without a value.
+- **values.js** — `valuesFor(names, context)` — what a page can fill in when it is read.
+- **catalog.js** — `openCatalog({ projectRoot, configRoot })` — all pages and folders there are here; `readApi()`.
+- **references.js** — `resolve(reference, catalog)` — what `utils/fs#read*` stands for.
+- **search.js**, **show.js** — finding, and printing as text or JSON.
+- **library-types.js** — `readTypes(source)` — the members of a library's type file, without TypeScript.
+- **markdown.js** — front matter, sections, links, first sentences.
+- **help-render.js** — the help of runes. Shared with the sandbox (`utils.rune.helpText`), which is why it must declare zero imports.
+- **commands/** — `list`, `read`, `search`, `utils`, `library`, `globals`, `rune`.
 
 ## Related Modules
 

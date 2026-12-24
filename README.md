@@ -58,14 +58,15 @@ crunes repl <key> [args...]          # Run a rune in interactive REPL mode
 crunes run --time <key>              # Run a rune and say how long it took, start-up included
 crunes list                          # List all registered local and plugin runes
 
-# Interactive Documentation (Dynamic CLI Help)
-crunes docs intro                    # Compile workspace and ecosystem handbook
-crunes docs rune <key...>            # Show arguments schema, help, and usages
-crunes docs utils [namespaces...]    # Show detailed signatures for the @utils API
+# Documentation (comes with crunes, its plugins and libraries)
+crunes docs list                     # What there is: recipes, reference, functions
+crunes docs search <words>           # Find a function or page by what it does
+crunes docs read <references...>     # Pages, outlines and sections, several at once
+crunes docs rune [key[.command]...]  # How the runes of this project are called
 
 # Run History (kept on this computer)
-crunes history [rune]                # Latest runs in this folder: when, how long, how they ended
-crunes history --all --failed        # Failed runs of every folder; --slow sorts by duration
+crunes history list [rune]           # Latest runs in this folder: when, how long, how they ended
+crunes history list --all --failed   # Failed runs of every folder; --slow sorts by duration
 crunes history show <id>             # One run: the programs, web requests and runes it waited for
 crunes history clear                 # Remove all entries
 
@@ -89,28 +90,19 @@ crunes marketplace add <url>         # Register a marketplace source
 
 ---
 
-## Ecosystem Documentation
+## Documentation
 
-Crunes features a fully dynamic documentation engine built directly into the CLI. Rather than keeping static, outdated markdown guides, you can compile up-to-date workspace handbooks containing precise types, active schemas, and active permissions:
+The documentation comes with the program, so it always fits the version you have. It knows your project too: pages show your runes' permissions and your config files, and leave out what you turned off.
 
-### 1. Compile the Ecosystem Handbook
-Generates a comprehensive document covering anatomy, CLI conventions, configuration, API reference, and sandbox utilities:
 ```bash
-crunes docs intro
-crunes docs intro --out INTRO.md
+crunes docs list                                 # everything on one screen
+crunes docs read recipes/first-rune              # from nothing to a tested rune
+crunes docs search read a file line by line      # find a function by what it does
+crunes docs read fs.stat 'utils/http#' utils/    # one function, an outline and a folder in one call
+crunes docs utils fs.stat --format json          # the same as data
 ```
 
-### 2. Query `@utils` Sandbox API Signatures
-Read function parameters, return values, fields, and permission restrictions dynamically compiled from TypeScript declarations:
-```bash
-crunes docs utils fs sqlite
-```
-
-### 3. Check Custom Rune Schemas
-Read custom arguments, positional parameters, and examples for any of your local or plugin-registered runes:
-```bash
-crunes docs rune fetch-status
-```
+Plugins and libraries can bring pages of their own. See `crunes docs read reference/knowledge-pages`.
 
 ---
 

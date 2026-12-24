@@ -109,7 +109,7 @@ describe('a run that is a list', () => {
     start({ dev: failing })
     const result = expectRun(['dev', 'restart'], 'one\nbefore\n', 3)
     expect(result.stderr).toContain('"dev restart" stopped at 2 of 3: fail.js (exit 3)')
-    const [entry] = JSON.parse(project.run(['history', '--format', 'json']).stdout)
+    const [entry] = JSON.parse(project.run(['history', 'list', '--format', 'json']).stdout)
     expect(entry.calls.map(c => [c.run, c.exit])).toEqual([['show.js', 0], ['fail.js', 3]])
   })
 

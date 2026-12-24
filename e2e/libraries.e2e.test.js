@@ -181,7 +181,7 @@ test('second', async () => { mocked('two'); assert.equal(await run(), 'two!') })
   })
 
   it('is shown by docs, list, search and doctor', () => {
-    expect(project.run(['docs', 'library']).stdout).toContain('@lib/notes  Notebooks  (mkt@notes)')
+    expect(project.run(['docs', 'library']).stdout).toContain('@lib/notes  Notebooks (mkt@notes)')
     expect(project.run(['docs', 'lib', 'notes']).stdout).toContain('open(title: string): Promise<Note>')
     expect(project.run(['lib', 'list']).stdout).toContain('mkt@notes  v1.0.0 [enabled: project] (native code: trusted)')
     expect(project.run(['marketplace', 'search', 'note']).stdout).toContain('library  mkt@notes  Notebooks')

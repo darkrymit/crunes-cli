@@ -1,8 +1,7 @@
 /** Time utilities for rune execution */
 declare namespace time {
   /**
-   * Resolves after `ms` milliseconds — bridged to host-side setTimeout,
-   * since the isolate has no global setTimeout.
+   * Resolves after `ms` milliseconds.
    *
    * Always `await` this call; omitting `await` returns an unresolved Promise
    * and execution continues immediately.

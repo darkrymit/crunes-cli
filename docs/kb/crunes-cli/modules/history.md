@@ -8,7 +8,7 @@ resource: src/history/
 
 # history
 
-Answers what ran lately, what was slow and what failed, for `crunes history`. Nothing leaves the computer.
+Answers what ran lately, what was slow and what failed, for `crunes history list`. Nothing leaves the computer.
 
 ## One file per process, two lines
 

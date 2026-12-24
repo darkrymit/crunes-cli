@@ -6,6 +6,7 @@ import os from 'node:os'
 import { extract as tarExtract } from 'tar'
 import { KINDS, listOf } from '../package/kinds.js'
 import { getMarketplacesJsonPath, getMarketplaceCacheDir, ensureStoreDirs } from '../store/index.js'
+import { output } from '../shared/output.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -247,7 +248,7 @@ export async function searchMarketplaces(query) {
           }
         }
       } catch (err) {
-        console.error(`Warning: could not load marketplace "${name}": ${err.message}`)
+        output.warn(`Could not load marketplace "${name}": ${err.message}`)
       }
     })
   )

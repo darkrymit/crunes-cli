@@ -49,9 +49,9 @@ describe('help renderer drift', () => {
   async function hostPage(path) {
     const written = []
     const spy = vi.spyOn(process.stdout, 'write').mockImplementation((c) => { written.push(c); return true })
-    await handler({ key: 'r', path, projectRoot: tmp, configRoot: tmp })
+    await handler({ references: [['r', ...path].join('.')], projectRoot: tmp, configRoot: tmp })
     spy.mockRestore()
-    return written.join('').trimEnd()
+    return written.join('').replace(/^--- .*\n/, '').trimEnd() // the reference it opens with
   }
 
   async function sandboxPage(argv) {

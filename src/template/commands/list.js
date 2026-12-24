@@ -2,7 +2,7 @@ import Table from 'cli-table3'
 import { loadConfig } from '../../core/config.js'
 import { loadRegistry } from '../../package/registry.js'
 import { loadManifest } from '../../package/manifest.js'
-import { output, useColor } from '../../shared/output.js'
+import { fail, output, useColor } from '../../shared/output.js'
 
 export async function handler({
   source,
@@ -37,8 +37,7 @@ export async function handler({
     if (source && source !== 'project') {
       const found = Object.keys(registry.plugins ?? {}).some(k => k === source || k.slice(k.indexOf('@') + 1) === source)
       if (!found) {
-        output.error(`Plugin "${source}" is not installed.`)
-        process.exit(1)
+        fail(`Plugin "${source}" is not installed.`, { code: 'NOT_FOUND' })
       }
     }
 
@@ -55,13 +54,13 @@ export async function handler({
     }
   }
 
-  if (results.length === 0) {
-    output.info('No templates found. Add local ones with: crunes template create')
+  if (format === 'json') {
+    process.stdout.write(JSON.stringify(results, null, 2) + '\n')
     return
   }
 
-  if (format === 'json') {
-    process.stdout.write(JSON.stringify(results, null, 2) + '\n')
+  if (results.length === 0) {
+    output.info('No templates found. Add local ones with: crunes template create')
     return
   }
 

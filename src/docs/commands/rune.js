@@ -1,5 +1,5 @@
 import { join, relative } from 'node:path'
-import { loadConfig } from '../../core/config.js'
+import { CONFIG_HINT, loadConfig } from '../../core/config.js'
 import { getRune, resolvePluginRune, resolveRuneFromPlugins } from '../../rune/resolver.js'
 import { scopedPermissions, blockModule, commandRuns, runBlocks } from '../../core/rune-entry.js'
 import { overlay } from '../../core/extend.js'
@@ -10,19 +10,13 @@ import { isNativeRune } from '../../package/trust.js'
 import { getArgsSchema, getReplSchema, getPluginRunePath } from '../../rune/isolation/runner.js'
 import { loadManifest } from '../../package/manifest.js'
 import { computeEffectivePermissions } from '../../rune/permissions/permissions.js'
-import { output } from '../../shared/output.js'
+import { closestMatch } from '../../shared/closest-match.js'
+import { isGlobMatch } from '../../shared/match.js'
+import { fail, output } from '../../shared/output.js'
 import { enumerateRunes } from '../../rune/enumerate.js'
 import { formatRuneIndex, formatCommandPage, formatGlobalIndex, selectNode, flattenCommands } from '../help-render.js'
 import { describeRunBlock, getRunBlockSchema, SEVERAL } from '../../rune/native/run-block.js'
 import { isPathCommand, resolveInterpreter } from '../../rune/native/runtime.js'
-
-const SUGGESTIONS = {
-  run: 'crunes docs run',
-  args: 'crunes docs args',
-  intro: 'crunes docs intro',
-  utils: 'crunes docs utils',
-  globals: 'crunes docs globals',
-}
 
 /**
  * Resolve a rune key to everything the docs pages need. Returns null when unknown. `only` leaves the
@@ -50,7 +44,8 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot, { on
   if (resolved) {
     const { pluginKey, runeKey, pluginDir, pluginCacheDir } = resolved
     const pluginJson = await loadManifest(pluginDir)
-    const runeDef = pluginJson.runes[runeKey] ?? {}
+    const runeDef = pluginJson.runes?.[runeKey]
+    if (!runeDef) return null
     const override = config.runes?.[`${pluginKey}:${runeKey}`]
     if (isNativeRune(runeDef)) {
       native = describeRunBlock({ run: runeDef.run, args: runeDef.args }, pluginDir)
@@ -115,7 +110,6 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot, { on
       : await getArgsSchema(runeFile, runEffective, projectRoot, { ...isolateOpts, vars })
   } catch (err) {
     schemaError = err.message
-    output.warn(`Could not load args schema for "${key}": ${err.message}`)
   }
 
   let repl = null
@@ -127,7 +121,7 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot, { on
   }
 
   const passThrough = native != null && schema == null && schemaError == null
-  return { key, name: displayName, description: displayDescription, relativePath, runs, passThrough, schema, schemaError, repl }
+  return { key, name: displayName, description: displayDescription, relativePath, runs, passThrough, schema, schemaError, repl, vars, allow: runEffective.allow }
 }
 
 /** `[{ path, description }]` — the index shape, deliberately without option detail. */
@@ -142,133 +136,129 @@ function directChildRows(node, path) {
   }))
 }
 
-export async function handler({ key, path = [], format = 'text', projectRoot = process.cwd(), configRoot = projectRoot }) {
+async function index(config, { format, projectRoot, configRoot }) {
+  const entries = []
+  for (const e of await enumerateRunes(config)) {
+    let docs = null
+    let error = null
+    try {
+      docs = await resolveRuneDocs(config, e.key, projectRoot, configRoot)
+      error = docs ? docs.schemaError : 'rune could not be resolved'
+    } catch (err) {
+      error = err.message
+    }
+    entries.push(error ? { ...e, error } : { ...e, schema: docs.schema })
+  }
+
+  if (format === 'json') {
+    process.stdout.write(JSON.stringify(entries.map(e => ({
+      reference: e.key,
+      key: e.key,
+      name: e.name,
+      description: e.description,
+      source: e.source,
+      error: e.error ?? null,
+      commands: e.error ? [] : commandRows(e.schema?.commands),
+    })), null, 2) + '\n')
+  } else {
+    process.stdout.write(formatGlobalIndex(entries) + '\n')
+  }
+  if (entries.some(e => e.error)) process.exit(1)
+}
+
+const shownRepl = docs => docs.repl ? { commands: docs.repl.commandsSchema?.commands ?? [] } : null
+
+const runeData = (reference, docs) => ({
+  reference,
+  key: docs.key,
+  name: docs.name,
+  description: docs.description,
+  relativePath: docs.relativePath,
+  ...(docs.runs ? { runs: docs.runs } : {}),
+  options: docs.schema?.options ?? [],
+  positionals: docs.schema?.positionals ?? [],
+  // Mirrors the text index: withheld while there are commands to drill into.
+  examples: (docs.schema?.commands ?? []).length === 0 ? (docs.schema?.examples ?? []) : [],
+  commands: commandRows(docs.schema?.commands),
+  repl: shownRepl(docs),
+})
+
+const commandData = (reference, path, node) => ({
+  reference,
+  path,
+  description: node.description ?? null,
+  positionals: node.positionals ?? [],
+  options: node.options ?? [],
+  examples: node.examples ?? [],
+  commands: directChildRows(node, path),
+})
+
+/**
+ * The rune a reference starts with and the commands behind it: `session.digest`. The key itself may
+ * hold dots, so the longest one wins.
+ */
+async function findRune(reference, load) {
+  for (let end = reference.length; end > 0; end = reference.lastIndexOf('.', end - 1)) {
+    const docs = await load(reference.slice(0, end))
+    if (docs) return { docs, path: reference.slice(end + 1) }
+  }
+  return null
+}
+
+/** What one reference stands for: `[{ reference, text, data }]`. Throws when there is nothing. */
+async function pagesFor(reference, load, keys) {
+  const found = await findRune(reference, load)
+  if (!found) {
+    const meant = closestMatch(reference.split('.')[0], keys)
+    throw new Error(`Unknown rune: "${reference}".${meant ? ` Did you mean "${meant}"?` : ''} See: crunes docs rune`)
+  }
+  const { docs, path } = found
+  if (docs.schemaError) throw Object.assign(new Error(`The arguments of "${docs.key}" are unknown: ${docs.schemaError}`), { code: 'FAILED' })
+  if (!path) return [{ reference, text: formatRuneIndex(docs.schema, { ...docs, repl: shownRepl(docs) }), data: runeData(reference, docs) }]
+
+  const command = (name, node) => ({ reference: `${docs.key}.${name.replaceAll(' ', '.')}`, text: formatCommandPage(node, { key: docs.key, path: name }), data: commandData(`${docs.key}.${name.replaceAll(' ', '.')}`, name, node) })
+  if (path.includes('*')) {
+    const matching = flattenCommands(docs.schema?.commands).filter(r => isGlobMatch(r.path.replaceAll(' ', '/'), path.replaceAll('.', '/')))
+    if (matching.length) return matching.map(r => command(r.path, r.node))
+    throw new Error(`"${docs.key}" has no command that matches "${path}". See: crunes docs rune ${docs.key}`)
+  }
+  const { node, matchedPath, failedAt, candidates } = selectNode(docs.schema, path.split('.'))
+  if (node) return [command(matchedPath, node)]
+  const meant = closestMatch(failedAt, candidates)
+  throw new Error(`"${failedAt}" is not a command of ${matchedPath ? `"${docs.key} ${matchedPath}"` : `"${docs.key}"`}.${meant ? ` Did you mean "${meant}"?` : ''} Commands: ${candidates.join(', ') || '(none)'}`)
+}
+
+/** The help of runes and their commands: `crunes docs rune kb.read session.digest`. */
+export async function handler({ references = [], format = 'text', projectRoot = process.cwd(), configRoot = projectRoot }) {
   let config
   try {
     config = loadConfig(configRoot)
   } catch (err) {
-    output.error(`Config unreadable: ${err.message}`)
-    process.exit(1)
-    return
+    return fail(`Config unreadable: ${err.message}`, { code: 'CONFIG_ERROR', hint: CONFIG_HINT })
   }
+  if (!references.length) return index(config, { format, projectRoot, configRoot })
 
-  if (key == null) {
-    const listed = await enumerateRunes(config)
-    const entries = []
-    let anyFailed = false
-
-    for (const e of listed) {
-      let docsEntry = null
-      let error = null
-      try {
-        docsEntry = await resolveRuneDocs(config, e.key, projectRoot, configRoot)
-        if (!docsEntry) error = 'rune could not be resolved'
-        else if (docsEntry.schemaError) error = docsEntry.schemaError
-      } catch (err) {
-        error = err.message
-      }
-      if (error) {
-        anyFailed = true
-        entries.push({ ...e, error })
-      } else {
-        entries.push({ ...e, schema: docsEntry.schema })
-      }
+  const known = new Map()
+  const load = async key => {
+    if (!known.has(key)) known.set(key, await resolveRuneDocs(config, key, projectRoot, configRoot))
+    return known.get(key)
+  }
+  const keys = (await enumerateRunes(config)).map(e => e.key)
+  const pages = []
+  for (const reference of references) {
+    try {
+      pages.push(...await pagesFor(reference, load, keys))
+    } catch (err) {
+      const before = pages.at(-1)?.data
+      const isCommand = before?.commands?.some(c => c.path.split(' ').at(-1) === reference)
+      const message = isCommand ? `"${reference}" is not a rune. A command follows its rune after a dot: ${before.reference}.${reference}` : err.message
+      output.error(message)
+      pages.push({ reference, error: { code: err.code === 'FAILED' ? 'FAILED' : 'NOT_FOUND', message } })
     }
-
-    if (format === 'json') {
-      process.stdout.write(JSON.stringify(entries.map(e => ({
-        key: e.key,
-        name: e.name,
-        description: e.description,
-        source: e.source,
-        error: e.error ?? null,
-        commands: e.error ? [] : commandRows(e.schema?.commands),
-      })), null, 2) + '\n')
-    } else {
-      process.stdout.write(formatGlobalIndex(entries) + '\n')
-    }
-
-    if (anyFailed) process.exit(1)
-    return
   }
 
-  let docs
-  try {
-    docs = await resolveRuneDocs(config, key, projectRoot, configRoot)
-  } catch (err) {
-    output.warn(err.message)
-    process.exit(1)
-    return
-  }
-
-  if (!docs) {
-    if (SUGGESTIONS[key]) {
-      output.warn(`Unknown rune: "${key}". (Tip: Did you mean "${SUGGESTIONS[key]}"?)`)
-    } else {
-      output.warn(`Unknown rune: "${key}"`)
-    }
-    process.exit(1)
-    return
-  }
-
-  const segments = path ?? []
-
-  if (segments.length === 0) {
-    if (format === 'json') {
-      process.stdout.write(JSON.stringify({
-        key: docs.key,
-        name: docs.name,
-        description: docs.description,
-        relativePath: docs.relativePath,
-        ...(docs.runs ? { runs: docs.runs } : {}),
-        options: docs.schema?.options ?? [],
-        positionals: docs.schema?.positionals ?? [],
-        // Mirrors the text index: withheld while there are commands to drill into.
-        examples: (docs.schema?.commands ?? []).length === 0 ? (docs.schema?.examples ?? []) : [],
-        commands: commandRows(docs.schema?.commands),
-        repl: docs.repl ? { commands: docs.repl.commandsSchema?.commands ?? [] } : null,
-      }, null, 2) + '\n')
-    } else {
-      process.stdout.write(formatRuneIndex(docs.schema, {
-        key: docs.key,
-        name: docs.name,
-        description: docs.description,
-        relativePath: docs.relativePath,
-        runs: docs.runs,
-        passThrough: docs.passThrough,
-        repl: docs.repl ? { commands: docs.repl.commandsSchema?.commands ?? [] } : null,
-      }) + '\n')
-    }
-    return
-  }
-
-  const sel = selectNode(docs.schema, segments)
-  if (!sel.node) {
-    const lines = [`"${sel.failedAt}" is not a command of rune "${docs.key}"${sel.matchedPath ? ` at path "${sel.matchedPath}"` : ''}.`]
-    lines.push('')
-    lines.push(`  Available commands: ${sel.candidates.length ? sel.candidates.join(', ') : '(none)'}`)
-
-    const isKnownRune = await resolveRuneDocs(config, sel.failedAt, projectRoot, configRoot).catch(() => null)
-    if (isKnownRune) {
-      lines.push('')
-      lines.push(`  "${sel.failedAt}" is a known rune — run`)
-      lines.push('  `crunes docs rune` for an index of all runes, or `crunes docs rune ' + sel.failedAt + '`.')
-    }
-    output.error(lines.join('\n'))
-    process.exit(1)
-    return
-  }
-
-  if (format === 'json') {
-    process.stdout.write(JSON.stringify({
-      path: sel.matchedPath,
-      description: sel.node.description ?? null,
-      positionals: sel.node.positionals ?? [],
-      options: sel.node.options ?? [],
-      examples: sel.node.examples ?? [],
-      commands: directChildRows(sel.node, sel.matchedPath),
-    }, null, 2) + '\n')
-  } else {
-    process.stdout.write(formatCommandPage(sel.node, { key: docs.key, path: sel.matchedPath }) + '\n')
-  }
+  const good = pages.filter(p => !p.error)
+  if (format === 'json') process.stdout.write(JSON.stringify(pages.map(p => p.data ?? { reference: p.reference, error: p.error }), null, 2) + '\n')
+  else if (good.length) process.stdout.write(good.map(p => `--- ${p.reference}\n${p.text}`).join('\n\n') + '\n')
+  if (good.length < pages.length) process.exit(1)
 }

@@ -1,4 +1,5 @@
 import { clearAllCacheBuckets, clearCacheBucket } from '../index.js'
+import { fail } from '../../shared/output.js'
 
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -15,8 +16,7 @@ export async function handler({ id, projectDir, plugin }) {
   try {
     result = await clearCacheBucket(id, projectDir, { plugin })
   } catch (err) {
-    console.error(`Error: ${err.message}`)
-    process.exit(1)
+    fail(err.message)
   }
   if (result.removed === 0) {
     console.log(`No expired keys in "${result.name}".`)

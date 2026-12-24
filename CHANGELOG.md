@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING — `-p` is `--plain` everywhere**: The plugin filter of `cache` and `sqlite` commands is `--plugin`
 - **BREAKING — time limits count everything**: `timeout` includes waiting, also in plugin runes, and ends with status 124. Without one, 30 seconds of computing without a pause stops a rune, also one that another rune called. A `fetch` that gets no answer fails after 30 seconds unless it has a `signal`
 - **BREAKING — a denied permission ends with status 77**, in `run` and when a REPL cannot start; it was 1
+- **BREAKING — `crunes docs` is a knowledge base**: `docs list`, `docs read` and `docs search` open what comes with crunes, its plugins and libraries. `docs intro` and the pages on exports, such as `docs args`, are pages now: `crunes docs read exports/args`
+- **BREAKING — `docs utils`, `docs library`, `docs globals` and `docs rune` take references**: `fs.stat`, `db.connect`, `fetch`, `kb.read`, several at once. `docs rune kb read` is `docs rune kb.read`. With `--format json` each gives the same as its page, as a list whose entries have a `reference`; everything is `crunes docs utils '*' --format json`, and permissions have a field of their own
+- **BREAKING — `crunes history` is `crunes history list`**, so that every group shows its help when called alone
+- **A group without a command**, such as `crunes docs`, prints its help on standard output and ends with status 0; it was an error
+- **Failures look the same everywhere**, and are an object in every command with `--format json`, as in `crunes run`. Empty lists are JSON too in `template list` and `marketplace browse`
 - **A script's exit status** is crunes's own with `--format jsonl` and for a rune that calls it, as in text; it was 1
 - **`job list` only shows**: It used to delete the finished jobs it found. It lists the running ones, says how many have finished, and `--all` covers every folder
 - **`plugin list`** says which config enables a plugin: `[enabled: global]` instead of `[enabled]`
@@ -42,10 +47,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster start**: The program is one file, and large libraries load on first use
 
 ### Added
+- **Recipes**: From a first rune to a plugin, a blocked permission or a failed run, with this project's permissions, config files and failures filled in: `crunes docs list recipes/`
+- **Plugins and libraries bring knowledge**: A `docs/` folder in a package is part of `crunes docs` while the package is turned on. Its pages can be Mustache templates that know the rune as it is in the project, so what is turned off is not mentioned. See `crunes docs read reference/knowledge-pages`
+- **`crunes docs search`**: Finds functions and pages by what they do
+- **Tab completes references** of `crunes docs`
 - **`--format json`** for `run`, `doctor`, `shell explain` and the `list` commands of runes, jobs, caches, databases, plugins, marketplaces and templates; `CRUNES_FORMAT` sets the default for runs
 - **`crunes run --time`**: The time of a run on standard error, split into starting crunes and the rune itself, also when it fails; a `timing` field with `--format json`, a last `timing` event with `jsonl`
 - **Section types**: `text`, `table`, `kv`, `list`, `code` and `json`, beside `markdown` and `tree`; `crunes docs utils section` shows their shapes
-- **`crunes history`**: The latest runs with their duration and how they ended, for this folder or `--all`; `--failed`, `--slow`, a rune's name, `show <id>` with the programs, web hosts and runes it waited for and how long each took, and `clear`. It stays on your computer, for about 30 days, and names the commands and options a rune declares, but no values, file names, messages or output. `settings.history: false` in the global config or `CRUNES_HISTORY=0` turns it off
+- **`crunes history list`**: The latest runs with their duration and how they ended, for this folder or `--all`; `--failed`, `--slow`, a rune's name, `show <id>` with the programs, web hosts and runes it waited for and how long each took, and `clear`. It stays on your computer, for about 30 days, and names the commands and options a rune declares, but no values, file names, messages or output. `settings.history: false` in the global config or `CRUNES_HISTORY=0` turns it off
 - **Runes can report problems**: A section of type `problems` lists errors and warnings with file and line. Any error in it ends the run with status 1; programs get the list as data, and a crash still as an error
 - **Command families without a script**: A command in an `args` block may have a `run` of its own, so `dev test` and `dev up` can start different programs
 - **Several programs in a row**: `run` may be a list, for a rune or a command. The first that fails stops the rest and gives the exit status
@@ -62,7 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Files, compression and the rest of what Node has** in sandboxed runes: `File`, `Blob.stream` and `bytes`, `CompressionStream` and `DecompressionStream`, `URLPattern`, `MessageChannel`, `navigator.userAgent`, `performance.timeOrigin`, `WebAssembly.compileStreaming`, and the classes behind streams and `crypto`
 - **More npm packages in sandboxed runes**: The version for browsers is used when a package has one, which makes `yaml`, `uuid`, `cheerio` and many others work; parts such as `date-fns/format` can be imported, and `module:date-fns` allows them
 - **`redirect` of `fetch`**: `"manual"` returns the redirect itself and `"error"` fails; the option had no effect
-- **Libraries**: Packages that runes import functions from, as `@lib/<name>`. `crunes library` manages them as `crunes plugin` does plugins, and `crunes docs library` shows what they offer. A library runs in the rune's sandbox; what needs Node goes into a native half, which the user trusts and whose calls need permissions. A plugin names the libraries it needs, and they are installed with it
+- **Libraries**: Packages that runes import functions from, as `@lib/<name>`. `crunes library` manages them as `crunes plugin` does plugins, and `crunes docs library` shows what they offer, function by function. A library runs in the rune's sandbox; what needs Node goes into a native half, which the user trusts and whose calls need permissions. A plugin names the libraries it needs, and they are installed with it
 - **Tab completes a rune's commands, options and allowed values**, for `run`, `repl` and `docs rune`, and finds the runes of plugins and of the global config. It asks `args()` with the permissions of the rune, two seconds at most. Run `crunes completions install <shell>` again
 - **`setupCrunesTest({ libraries })`** mocks libraries in the unit tests of a rune
 - **`crunes library install crunes@db`**: `db.connect(address, { readOnly: true })` opens a database for reading only, with a `db.read` permission. The database itself refuses changes

@@ -1,4 +1,4 @@
-import { output } from '../../shared/output.js'
+import { fail, output } from '../../shared/output.js'
 import { loadRegistry, resolvePackageKey } from '../registry.js'
 import { resolveFromMarketplace } from '../../marketplace/marketplace.js'
 import { installPackage } from '../install.js'
@@ -13,8 +13,7 @@ export async function handler({ kind = 'plugin', name, projectRoot, configRoot }
   if (name) {
     const key = resolvePackageKey(name, registry, kind)
     if (!installed[key]) {
-      output.cancel(`The ${kind} "${name}" is not installed. Run: crunes ${kind} list`)
-      process.exit(1)
+      fail(`The ${kind} "${name}" is not installed. Run: crunes ${kind} list`)
     }
     keys = [key]
   }

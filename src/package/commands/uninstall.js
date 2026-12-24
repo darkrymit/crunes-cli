@@ -1,5 +1,5 @@
 import * as p from '@clack/prompts'
-import { output } from '../../shared/output.js'
+import { fail, output } from '../../shared/output.js'
 import { loadRegistry, resolvePackageKey } from '../registry.js'
 import { uninstallPackage } from '../install.js'
 
@@ -9,8 +9,7 @@ export async function handler({ kind = 'plugin', name, yes, projectRoot, configR
     key = resolvePackageKey(name, await loadRegistry(), kind)
     if (!key) throw new Error(`The ${kind} "${name}" is not installed. Run: crunes ${kind} list`)
   } catch (err) {
-    output.cancel(`Error: ${err.message}`)
-    process.exit(1)
+    fail(err.message)
   }
 
   if (!yes) {
@@ -25,7 +24,6 @@ export async function handler({ kind = 'plugin', name, yes, projectRoot, configR
     await uninstallPackage(kind, key, configRoot ?? projectRoot, { global })
     output.outro(`Uninstalled ${key}`)
   } catch (err) {
-    output.cancel(`Failed: ${err.message}`)
-    process.exit(1)
+    fail(err.message)
   }
 }

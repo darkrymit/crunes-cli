@@ -13,7 +13,7 @@ const folder = () => path.join(store(), 'history')
 const files = () => (existsSync(folder()) ? readdirSync(folder()) : [])
 const raw = () => files().map(f => readFileSync(path.join(folder(), f), 'utf8')).join('')
 const history = (...args) => {
-  const result = project.run(['history', '--format', 'json', ...args])
+  const result = project.run(['history', 'list', '--format', 'json', ...args])
   expect(result.code, result.report).toBe(0)
   return JSON.parse(result.stdout)
 }
@@ -197,7 +197,7 @@ export async function run(args) { return 'ran' }`
     expect(use('--SECRET-option', 'x')).toBeUndefined()
     expect(use('list', '--', '--all', 'SECRET')).toEqual(['list'])
     expect(raw()).not.toContain('SECRET')
-    expect(project.run(['history']).stdout).toContain('r search --deep\t')
+    expect(project.run(['history', 'list']).stdout).toContain('r search --deep\t')
   })
 
   it('is kept for scripts with a schema and for called runes', () => {
@@ -305,10 +305,10 @@ describe('crunes history', () => {
     expect(pids('--slow')).toEqual([2, 3, 1])
     expect(pids('--limit', '1')).toEqual([3])
 
-    const text = project.run(['history', '--all'])
+    const text = project.run(['history', 'list', '--all'])
     expect(text.stdout).toContain('failed')
     expect(text.stdout).toContain('9.0 s')
-    expect(project.run(['history', '--limit', 'x']).code).toBe(2)
+    expect(project.run(['history', 'list', '--limit', 'x']).code).toBe(2)
   })
 
   it('reads past damaged and half-written files, and fields it does not know', () => {
@@ -326,7 +326,7 @@ describe('crunes history', () => {
 
   it('says so when there is nothing, and can be emptied', () => {
     runes({ ok: OK })
-    expect(project.run(['history']).stdout).toContain('No runs recorded')
+    expect(project.run(['history', 'list']).stdout).toContain('No runs recorded')
     expect(project.run(['history', 'show', '123']).code).toBe(1)
     project.run(['run', 'ok'])
     const help = project.run(['history', '--help']).stdout

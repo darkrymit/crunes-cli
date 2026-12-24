@@ -1,0 +1,23 @@
+{
+  "globals": {
+    "web": { "description": "Web requests, and what goes in and comes out of them.", "members": ["fetch", "Request", "RequestInit", "Response", "Headers", "FormData", "Blob", "File"] },
+    "url": { "description": "Web addresses, taken apart and matched.", "members": ["URL", "URLSearchParams", "URLPattern"] },
+    "streams": { "description": "Data read or written piece by piece, and compressed on the way.", "members": ["ReadableStream", "ReadableStreamDefaultReader", "ReadableStreamReadResult", "WritableStream", "WritableStreamDefaultWriter", "TransformStream", "ByteLengthQueuingStrategy", "CountQueuingStrategy", "CompressionStream", "DecompressionStream", "TextDecoderStream", "TextEncoderStream"] },
+    "text": { "description": "Text to bytes and back, and base64.", "members": ["TextEncoder", "TextDecoder", "atob", "btoa"] },
+    "timers": { "description": "Doing something later or again and again, and measuring time.", "members": ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] },
+    "events": { "description": "Events, messages between parts of a rune, and stopping what is under way.", "members": ["AbortController", "AbortSignal", "Event", "EventTarget", "CustomEvent", "MessageChannel", "MessagePort", "MessageEvent", "DOMException"] },
+    "crypto": { "description": "The Web Crypto API: random values, hashes, signatures and encryption.", "members": ["crypto", "Crypto", "SubtleCrypto", "CryptoKey", "CryptoKeyPair", "JsonWebKey"] },
+    "logging": { "description": "Messages for the person at the terminal, beside the result of a rune.", "members": ["console", "Console", "logger", "Logger"] },
+    "other": { "description": "Copying values, what crunes calls itself, and the language itself.", "members": ["structuredClone", "navigator", "RuneSection"] }
+  },
+  "exports": {
+    "args": ["args", "ArgBuilder", "CommandBuilder"],
+    "run": ["run", "ParsedArgs", "dispose"],
+    "repl": ["repl", "disposeRepl"],
+    "args-repl": ["argsRepl"],
+    "banner-repl": ["bannerRepl"],
+    "commands-repl": ["commandsRepl"],
+    "input-repl": ["inputRepl", "InputEvent", "ReplSignal"],
+    "complete-input-repl": ["completeInputRepl", "CompletionItem"]
+  }
+}

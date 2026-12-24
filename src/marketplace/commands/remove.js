@@ -1,11 +1,11 @@
 import { removeMarketplace } from '../marketplace.js'
+import { fail } from '../../shared/output.js'
 
 export async function handler({ url }) {
   try {
     await removeMarketplace(url)
     console.log(`Marketplace "${url}" removed.`)
   } catch (err) {
-    console.error(`Error: ${err.message}`)
-    process.exit(1)
+    fail(err.message)
   }
 }

@@ -46,7 +46,7 @@ async function allRuneKeys(configRoot) {
 
 const VALUED_FLAGS = ['--format', '-s', '--section', '--cwd', '--ccd']
 
-/** Where the rune key stands among the words after `run`, `repl` or `docs rune`, or -1 while it is being typed. */
+/** Where the rune key stands among the words after `run` or `repl`, or -1 while it is being typed. */
 function keyPosition(words) {
   let i = 0
   while (i < words.length - 1 && words[i].startsWith('-')) i += VALUED_FLAGS.includes(words[i]) ? 2 : 1
@@ -85,12 +85,40 @@ export function schemaCandidates(schema, words) {
 }
 
 /** What to offer after a rune's key: its args() says so, with the rune's own permissions and vars. */
-async function runeCandidates(command, key, words, { projectRoot, configRoot }) {
-  const { resolveRuneDocs } = await import('../../docs/commands/rune.js')
+async function runeCandidates(command, key, words, roots) {
   const lifecycle = command === 'repl' ? 'repl' : 'run'
-  const docs = await resolveRuneDocs(loadConfig(configRoot), key.replace(/^project:/, ''), projectRoot, configRoot, { only: lifecycle })
-  if (command === 'rune') return schemaCandidates({ commands: docs?.schema?.commands }, words).filter(c => !c.startsWith('-'))
+  const docs = await runeDocs(key, roots, lifecycle)
   return schemaCandidates(lifecycle === 'repl' ? docs?.repl?.argsSchema : docs?.schema, words)
+}
+
+async function runeDocs(key, { projectRoot, configRoot }, lifecycle = 'run') {
+  const { resolveRuneDocs } = await import('../../docs/commands/rune.js')
+  return resolveRuneDocs(loadConfig(configRoot), key.replace(/^project:/, ''), projectRoot, configRoot, { only: lifecycle })
+}
+
+/** References for `docs`: folders first, then what is in the one being typed, sections after `#` or a dot. */
+async function docsCandidates(command, partial, { projectRoot, configRoot }) {
+  if (command === 'rune') {
+    const keys = await allRuneKeys(configRoot)
+    const key = keys.filter(k => partial.startsWith(`${k}.`)).sort((a, b) => b.length - a.length)[0]
+    if (!key) return keys
+    const { flattenCommands } = await import('../../docs/help-render.js')
+    const docs = await runeDocs(key, { projectRoot, configRoot })
+    return flattenCommands(docs?.schema?.commands).map(c => `${key}.${c.path.replaceAll(' ', '.')}`)
+  }
+  const { openCatalog, readSections } = await import('../../docs/catalog.js')
+  const { contentsOf } = await import('../../docs/references.js')
+  const catalog = await openCatalog({ projectRoot, configRoot })
+  const home = { utils: 'utils/', library: '@lib/', lib: '@lib/', globals: 'globals/' }[command] ?? ''
+  const typed = partial.startsWith(home) ? partial : home + partial
+  const back = reference => partial.startsWith(home) ? reference : reference.slice(home.length)
+  const [, short, mark] = /^(.*?)([.#])/.exec(typed.slice(home.length || typed.lastIndexOf('/') + 1)) ?? []
+  if (mark) {
+    const start = typed.slice(0, home.length || typed.lastIndexOf('/') + 1)
+    const page = catalog.pages.find(p => p.reference === start + short) ?? (mark === '.' && catalog.pages.find(p => p.reference === `utils/${short}`))
+    return page ? (await readSections(page)).map(s => back(start + short + mark + s.name)) : []
+  }
+  return contentsOf(typed.slice(0, Math.max(0, typed.lastIndexOf('/'))), catalog).map(item => back(item.reference))
 }
 
 function logDebug(err) {
@@ -103,12 +131,12 @@ function logDebug(err) {
 
 // ─── Core Dynamic Resolver ────────────────────────────────────────────────────
 
-/** For `run`, `repl` and `docs rune` with a key: that command, the key and the words after it. */
+/** For `run` and `repl` with a key: that command, the key and the words after it. */
 function findRuneWords(args) {
   let at = 0
   while (at < args.length && args[at].startsWith('-')) at += ['--cwd', '--ccd'].includes(args[at]) ? 2 : 1
-  const command = args[at] === 'docs' && args[at + 1] === 'rune' ? args[++at] : args[at]
-  if (!['run', 'repl', 'rune'].includes(command)) return null
+  const command = args[at]
+  if (!['run', 'repl'].includes(command)) return null
   const rest = args.slice(at + 1)
   const position = keyPosition(rest)
   return position === -1 ? null : { command, key: rest[position], words: rest.slice(position + 1) }
@@ -224,8 +252,9 @@ export async function resolveCompletions(tokens, program, { cwd } = {}) {
   if (argDef) {
     const argName = argDef.name()
 
-    if (argName === 'rune') loadRuneKeys(configRoot).forEach(k => candidates.add(k))
-    else if (positionalArgs.length === 0 && ((argName === 'args' && ['run', 'repl'].includes(currentCmd.name())) || (argName === 'key' && currentCmd.name() === 'rune'))) {
+    if (argName === 'references') (await docsCandidates(currentCmd.name(), partialWord, { projectRoot, configRoot })).forEach(c => candidates.add(c))
+    else if (argName === 'rune') loadRuneKeys(configRoot).forEach(k => candidates.add(k))
+    else if (positionalArgs.length === 0 && argName === 'args' && ['run', 'repl'].includes(currentCmd.name())) {
       (await allRuneKeys(configRoot)).forEach(k => candidates.add(k))
     } else if (argName === 'plugin') loadPackageNames('plugins').forEach(p => candidates.add(p))
     else if (argName === 'library') loadPackageNames('libraries').forEach(p => candidates.add(p))

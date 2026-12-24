@@ -1,5 +1,6 @@
 import { listJobs, deleteJob, isRunning, resolveJobId } from '../registry.js'
 import { killWindowsShellJob } from '../kill-tree.js'
+import { fail } from '../../shared/output.js'
 
 export async function handler({ id, projectDir }) {
   const jobs = await listJobs(projectDir)
@@ -8,8 +9,7 @@ export async function handler({ id, projectDir }) {
   try {
     resolvedId = resolveJobId(id, jobs)
   } catch (err) {
-    console.error(`Error: ${err.message}`)
-    process.exit(1)
+    fail(err.message)
   }
 
   const record = jobs.find(j => j.id === resolvedId)

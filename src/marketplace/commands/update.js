@@ -1,4 +1,5 @@
 import { updateMarketplace, listMarketplaces } from '../marketplace.js'
+import { fail, output } from '../../shared/output.js'
 
 export async function handler({ url }) {
   try {
@@ -16,12 +17,11 @@ export async function handler({ url }) {
           await updateMarketplace(name)
           console.log(`Updated: ${name}`)
         } catch (err) {
-          console.error(`Warning: could not update "${name}": ${err.message}`)
+          output.warn(`Could not update "${name}": ${err.message}`)
         }
       }
     }
   } catch (err) {
-    console.error(`Error: ${err.message}`)
-    process.exit(1)
+    fail(err.message)
   }
 }

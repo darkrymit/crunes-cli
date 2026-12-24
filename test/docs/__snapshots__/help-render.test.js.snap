@@ -31,7 +31,7 @@ ctx:kb — Knowledge base entries                   plugin: ctx
 
 ⚠ broken — could not build args schema: boom
 
-Drill down: crunes docs rune <key> [command path...]"
+Drill down: crunes docs rune <key>, or <key>.<command>, several at once"
 `;
 
 exports[`formatRuneIndex > matches the rune index snapshot 1`] = `
@@ -52,5 +52,5 @@ Commands:
 REPL commands:
   /reload                  Reload the rune
 
-Drill down: crunes docs rune release <command>"
+Drill down: crunes docs rune release.<command>"
 `;

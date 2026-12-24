@@ -45,7 +45,7 @@ describe('docs rune global index', () => {
   const out = () => written.join('')
 
   it('lists every rune with its command tree', async () => {
-    await handler({ key: undefined, path: [], projectRoot: tmp, configRoot: tmp })
+    await handler({ projectRoot: tmp, configRoot: tmp })
     expect(out()).toContain('release — Release automation')
     expect(out()).toContain('  info')
     expect(out()).toContain('  git')
@@ -53,8 +53,8 @@ describe('docs rune global index', () => {
   })
 
   it('renders the drill-down footer', async () => {
-    await handler({ key: undefined, path: [], projectRoot: tmp, configRoot: tmp })
-    expect(out()).toContain('Drill down: crunes docs rune <key> [command path...]')
+    await handler({ projectRoot: tmp, configRoot: tmp })
+    expect(out()).toContain('Drill down: crunes docs rune <key>, or <key>.<command>')
   })
 
   it('lists healthy runes and exits 1 when one rune schema fails to build', async () => {
@@ -67,14 +67,14 @@ describe('docs rune global index', () => {
     }))
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await handler({ key: undefined, path: [], projectRoot: tmp, configRoot: tmp })
+    await handler({ projectRoot: tmp, configRoot: tmp })
     expect(out()).toContain('release — Release automation')
     expect(out()).toContain('⚠ broken — could not build args schema')
     expect(exitSpy).toHaveBeenCalledWith(1)
   })
 
   it('json global index is an array of per-rune entries with command paths', async () => {
-    await handler({ key: undefined, path: [], format: 'json', projectRoot: tmp, configRoot: tmp })
+    await handler({ format: 'json', projectRoot: tmp, configRoot: tmp })
     const parsed = JSON.parse(out())
     const release = parsed.find(e => e.key === 'release')
     expect(release.commands.map(c => c.path)).toEqual(['info', 'git'])
@@ -82,7 +82,7 @@ describe('docs rune global index', () => {
 
   it('renders the empty state when no runes are configured', async () => {
     await writeFile(join(tmp, '.crunes', 'config.json'), JSON.stringify({ runes: {} }))
-    await handler({ key: undefined, path: [], projectRoot: tmp, configRoot: tmp })
+    await handler({ projectRoot: tmp, configRoot: tmp })
     expect(out()).toContain('No runes configured.')
   })
 })
@@ -118,14 +118,14 @@ describe('docs rune with an explicit path entry', () => {
   // root again produced a doubled path and every schema load warned ENOENT.
   it('loads the schema without doubling the absolutized path', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await handler({ key: 'nested', path: [], projectRoot: tmp, configRoot: tmp })
+    await handler({ references: ['nested'], projectRoot: tmp, configRoot: tmp })
     expect(warnSpy).not.toHaveBeenCalled()
     expect(out()).toContain('--flag')
   })
 
   it('reports the file as a path relative to the project root', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await handler({ key: 'nested', path: [], projectRoot: tmp, configRoot: tmp })
+    await handler({ references: ['nested'], projectRoot: tmp, configRoot: tmp })
     expect(out()).toContain('.crunes/runes/nested/index.rune.js')
     expect(out()).not.toMatch(/[A-Za-z]:.*[A-Za-z]:/)
   })

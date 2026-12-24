@@ -1,49 +1,29 @@
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
-import { output } from '../../shared/output.js'
-import { enabledKeys, loadConfig } from '../../core/config.js'
-import { shortName } from '../../package/kinds.js'
-import { loadManifest } from '../../package/manifest.js'
 import { loadRegistry } from '../../package/registry.js'
+import { show } from '../show.js'
 
-/** The installed libraries, each with its type file, which is its documentation. */
-async function readLibraries(configRoot) {
-  const { libraries } = await loadRegistry()
-  const enabled = new Set(enabledKeys(loadConfig(configRoot), 'libraries'))
-  return Promise.all(Object.entries(libraries).map(async ([key, entry]) => {
-    const library = { name: shortName(key), key, description: entry.description ?? '', enabled: enabled.has(key), types: null }
-    try {
-      const { types } = await loadManifest(entry.path, 'library')
-      if (types) library.types = await readFile(path.join(entry.path, types), 'utf8')
-    } catch (err) {
-      output.warn(`${key} cannot be read: ${err.message}`)
-    }
-    return library
-  }))
+/** `db`, `@lib/db`, `crunes@db`, each with `.connect` or `#connect` behind it. */
+const full = reference => {
+  const name = reference.replace(/^@?lib\//, '').replace(/^[\w-]+@/, '')
+  return `@lib/${/^[\w-]+\./.test(name) ? name.replace('.', '#') : name}`
 }
 
-const state = ({ key, enabled }) => enabled ? key : `${key}, not turned on here: crunes library enable ${key}`
-
-function format({ name, description, types, ...library }) {
-  return [
-    `@lib/${name}  (${state({ name, ...library })})`,
-    ...(description ? [description] : []),
-    '',
-    types?.trim() ?? 'This library has no type file. See its README.',
-  ].join('\n')
+function toData(item) {
+  if (item.kind === 'folder') return item.items.filter(i => i.page?.data).map(({ reference, page }) => {
+    const { name, key, enabled, description } = page.data
+    return { reference, name, key, enabled, description }
+  })
+  if (item.kind === 'outline') return item.items.map(({ reference, title, description }) => ({ reference, name: title, description }))
+  const { members } = item.page.data ?? {}
+  if (item.kind === 'page' && item.page.data) return [{ reference: item.reference, ...item.page.data }]
+  const found = (members ?? []).filter(m => m.name === item.name).map(m => ({ reference: item.reference, ...m }))
+  return found.length ? found : [{ reference: item.reference, title: item.title, description: item.description, text: item.text }]
 }
 
-export async function handler({ names = [], format: outputFormat = 'text', configRoot = process.cwd() } = {}) {
-  const all = await readLibraries(configRoot)
-  const wanted = names.map(name => name.replace(/^@lib\//, ''))
-  const unknown = wanted.filter(name => !all.some(library => library.name === name || library.key === name))
-  for (const name of unknown) output.warn(`No library "${name}" is installed. See: crunes marketplace search ${name}`)
-  const shown = wanted.length ? all.filter(library => wanted.includes(library.name) || wanted.includes(library.key)) : all
-
-  if (outputFormat === 'json') process.stdout.write(JSON.stringify(shown, null, 2) + '\n')
-  else if (wanted.length) shown.forEach(library => process.stdout.write(format(library) + '\n\n'))
-  else if (!all.length) console.log('No libraries installed. See: crunes marketplace browse')
-  else for (const library of all) console.log(`@lib/${library.name}  ${library.description}  (${state(library)})`)
-
-  if (unknown.length) process.exit(1)
+export async function handler({ references = [], format = 'text', ...options }) {
+  if (!references.length && !Object.keys((await loadRegistry()).libraries).length) {
+    if (format === 'json') process.stdout.write('[]\n')
+    else console.log('No libraries installed. See: crunes marketplace browse')
+    return
+  }
+  await show(references.length ? references.map(full) : ['@lib/'], { ...options, format, toData })
 }

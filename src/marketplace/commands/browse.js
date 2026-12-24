@@ -3,13 +3,13 @@ import { searchMarketplaces } from '../marketplace.js'
 export async function handler({ format = 'md' }) {
   const results = await searchMarketplaces('')
 
-  if (results.length === 0) {
-    console.log('No packages found in configured marketplaces.')
+  if (format === 'json') {
+    console.log(JSON.stringify(results, null, 2))
     return
   }
 
-  if (format === 'json') {
-    console.log(JSON.stringify(results, null, 2))
+  if (results.length === 0) {
+    console.log('No packages found in configured marketplaces.')
     return
   }
 

@@ -1,5 +1,5 @@
 import * as p from '@clack/prompts'
-import { output } from '../../shared/output.js'
+import { fail, output } from '../../shared/output.js'
 import { resolveFromMarketplace } from '../../marketplace/marketplace.js'
 import { installPackage } from '../install.js'
 
@@ -22,8 +22,7 @@ export function reportInstalled(kind, { name, version, needsTrust, libraries = [
 export async function handler({ kind = 'plugin', source, projectRoot, configRoot, yes, global = false }) {
   const parts = parseInstallArg(source)
   if (!parts) {
-    output.cancel('Use <marketplace>@<name> format (e.g. crunes@db)')
-    process.exit(1)
+    fail('Use <marketplace>@<name> format (e.g. crunes@db)', { status: 2 })
   }
 
   output.intro(`Installing ${kind}…`)
@@ -33,8 +32,7 @@ export async function handler({ kind = 'plugin', source, projectRoot, configRoot
     const { resolvedSource, ...offered } = await resolveFromMarketplace(...parts, kind)
     result = await installPackage(resolvedSource, configRoot ?? projectRoot, offered, { yes, global })
   } catch (err) {
-    output.cancel(`Installation failed: ${err.message}`)
-    process.exit(1)
+    fail(`Installation failed: ${err.message}`)
   }
 
   if (!result.installed) {

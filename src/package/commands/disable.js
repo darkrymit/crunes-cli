@@ -1,6 +1,7 @@
 import { loadConfig, enabledKeys } from '../../core/config.js'
 import { getConfigPath, setEnabled } from '../../core/config-writer.js'
 import { listOf, shortName } from '../kinds.js'
+import { fail } from '../../shared/output.js'
 
 function resolveEnabledKey(kind, nameOrKey, enabled) {
   if (nameOrKey.includes('@')) return nameOrKey
@@ -21,7 +22,6 @@ export async function handler({ kind = 'plugin', name, projectRoot, configRoot, 
     await setEnabled(getConfigPath({ configRoot: root, global }), listOf(kind), key, false)
     console.log(`${kind === 'library' ? 'Library' : 'Plugin'} "${key}" disabled${global ? ' globally' : ' for this project'}.`)
   } catch (err) {
-    console.error(`Error: ${err.message}`)
-    process.exit(1)
+    fail(err.message)
   }
 }

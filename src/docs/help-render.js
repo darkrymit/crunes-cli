@@ -227,7 +227,7 @@ export function formatRuneIndex(schema, meta) {
 
   if (commands.length > 0) {
     lines.push('')
-    lines.push(`Drill down: crunes docs rune ${key} <command>`)
+    lines.push(`Drill down: crunes docs rune ${key}.<command>`)
   }
 
   return lines.join('\n')
@@ -264,6 +264,6 @@ export function formatGlobalIndex(entries) {
     lines.push('')
   }
 
-  lines.push('Drill down: crunes docs rune <key> [command path...]')
+  lines.push('Drill down: crunes docs rune <key>, or <key>.<command>, several at once')
   return lines.join('\n')
 }

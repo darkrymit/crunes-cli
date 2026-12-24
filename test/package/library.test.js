@@ -342,12 +342,15 @@ describe('crunes docs library', () => {
   beforeEach(() => register({ 'mkt@notes': entryOf(libraryDir, { description: 'Notebooks kept elsewhere' }) }))
 
   it('lists the libraries, and shows the type file of one', async () => {
-    expect(await docs({})).toBe('@lib/notes  Notebooks kept elsewhere  (mkt@notes)\n')
-    for (const name of ['notes', '@lib/notes', 'mkt@notes']) expect(await docs({ names: [name] })).toContain('open(title: string): Promise<Note>')
-    expect(await docs({ configRoot: without })).toContain('not turned on here: crunes library enable mkt@notes')
+    expect(await docs({})).toContain('  @lib/notes  Notebooks kept elsewhere (mkt@notes)\n')
+    for (const name of ['notes', '@lib/notes', 'mkt@notes']) expect(await docs({ references: [name] })).toContain('open(title: string): Promise<Note>')
+    expect(await docs({ configRoot: without })).toContain('(mkt@notes, not turned on here)')
+    expect(await docs({ references: ['notes'], configRoot: without })).toContain('not turned on here: `crunes library enable mkt@notes`')
   })
 
   it('gives programs the same', async () => {
-    expect(JSON.parse(await docs({ format: 'json' }))).toMatchObject([{ name: 'notes', key: 'mkt@notes', enabled: true, types: expect.stringContaining('Notebooks') }])
+    expect(JSON.parse(await docs({ format: 'json' }))).toEqual([{ reference: '@lib/notes', name: 'notes', key: 'mkt@notes', enabled: true, description: 'Notebooks kept elsewhere' }])
+    const [open] = JSON.parse(await docs({ references: ['notes.open'], format: 'json' }))
+    expect(open).toMatchObject({ reference: '@lib/notes#open', name: 'open', kind: 'function', signature: 'notes.open(title: string): Promise<Note>' })
   })
 })

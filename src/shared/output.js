@@ -2,6 +2,7 @@ import chalk from 'chalk';
 import * as clack from '@clack/prompts';
 
 let _plain = false;
+let _json = false;
 export let isVerbose = false;
 
 export function isPlain() { return _plain; }
@@ -13,8 +14,9 @@ export function useColor() {
   return !!process.stdout.isTTY;
 }
 
-export function configure({ plain = false, verbose = false } = {}) {
+export function configure({ plain = false, verbose = false, json = false } = {}) {
   _plain = plain;
+  _json = json;
   isVerbose = verbose;
   if (!useColor()) chalk.level = 0;
 }
@@ -84,3 +86,16 @@ export const output = {
     },
   },
 };
+
+/** What a caller that asked for JSON gets when a command fails. `crunes run` gives the same object. */
+export function writeError(message, { code = 'FAILED', hint } = {}) {
+  if (_json) process.stdout.write(JSON.stringify({ type: 'error', code, message, ...(hint && { hint }) }) + '\n');
+}
+
+/** End a command that failed: every one says so in this way. Status 2 is for a wrong call. */
+export function fail(message, { status = 1, code = status === 2 ? 'USAGE_ERROR' : 'FAILED', hint } = {}) {
+  output.error(message);
+  if (hint) console.error(`hint: ${hint}`);
+  writeError(message, { code, hint });
+  process.exit(status);
+}

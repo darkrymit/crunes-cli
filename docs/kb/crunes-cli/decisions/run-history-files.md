@@ -34,4 +34,4 @@ A file per run. No process ever writes another's file, so there is nothing to lo
 
 ## What it costs
 
-Questions across all entries, such as the slowest of every folder, open every file: about a second for 15,000. If that becomes common, only this module changes. Programs read `crunes history --format json`, never the files.
+Questions across all entries, such as the slowest of every folder, open every file: about a second for 15,000. If that becomes common, only this module changes. Programs read `crunes history list --format json`, never the files.

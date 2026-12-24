@@ -3,6 +3,7 @@ import { loadRegistry, resolvePackageKey } from '../registry.js'
 import { loadManifest } from '../manifest.js'
 import { describeNativeCode, recordTrust, trustOf } from '../trust.js'
 import { listOf } from '../kinds.js'
+import { fail } from '../../shared/output.js'
 
 export async function handler({ kind = 'plugin', name, yes = false }) {
   try {
@@ -38,7 +39,6 @@ export async function handler({ kind = 'plugin', name, yes = false }) {
     await recordTrust(kind, key, manifest)
     console.log(`Trusted ${key}. When any of these files changes, it needs trusting again.`)
   } catch (err) {
-    console.error(`Error: ${err.message}`)
-    process.exit(1)
+    fail(err.message)
   }
 }

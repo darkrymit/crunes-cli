@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { Command, InvalidArgumentError, Option } from 'commander'
-import { configure as configureOutput } from '../shared/output.js'
+import { configure as configureOutput, output, writeError } from '../shared/output.js'
 import { getHistoryPath } from '../store/index.js'
 import { KEEP_DAYS } from '../history/index.js'
 
@@ -15,8 +15,21 @@ const PACKAGE_HANDLERS = {
   disable:   () => import('../package/commands/disable.js'),
 }
 
+/** A group called without a command shows its help, which is an answer and not an error. */
+class CrunesCommand extends Command {
+  createCommand(name) { return new CrunesCommand(name) }
+  help() { super.help() }
+}
+
+function positiveNumber(value) {
+  if (!/^[1-9]\d*$/.test(value)) throw new InvalidArgumentError('It must be a whole number above 0.')
+  return Number(value)
+}
+
+const plainMessage = text => text.replace(/^error: /, '').trimEnd()
+
 export function buildProgram() {
-  const program = new Command()
+  const program = new CrunesCommand()
 
   program
     .name('crunes')
@@ -24,6 +37,7 @@ export function buildProgram() {
     .version('0.14.10', '-v, --version')
     .enablePositionalOptions()
     .showSuggestionAfterError(true)
+    .configureOutput({ outputError: text => output.error(plainMessage(text)) })
     .exitOverride((err) => {
       if (err.code === 'commander.helpDisplayed' || err.code === 'commander.version') {
         process.exit(0)
@@ -34,6 +48,7 @@ export function buildProgram() {
         err.code === 'commander.excessArguments' ||
         err.code === 'commander.invalidArgument'
       ) {
+        writeError(plainMessage(err.message), { code: 'USAGE_ERROR' })
         process.exit(2)
       }
       process.exit(err.exitCode ?? 1)
@@ -46,7 +61,7 @@ export function buildProgram() {
 
   program.hook('preAction', (_thisCommand, actionCommand) => {
     const opts = { ...program.opts(), ...actionCommand.opts() }
-    configureOutput({ plain: !!opts.plain, verbose: !!opts.verbose })
+    configureOutput({ plain: !!opts.plain, verbose: !!opts.verbose, json: opts.format === 'json' })
     if (opts.verbose) {
       console.error(`[crunes:debug] Executing command: ${actionCommand.name()}`)
     }
@@ -108,121 +123,90 @@ export function buildProgram() {
       await handler({ key, runeArgs, sections, format, projectRoot: projectRoot(), configRoot: configRoot() })
     })
 
-  const helpGroup = program.command('docs').description('Show documentation for runes and other resources')
+  const REFERENCES = `
+A reference names a piece of the documentation, and its end says how much of it:
+  utils/            what is in a folder
+  utils/fs#         the outline of a page
+  utils/fs          the whole page
+  utils/fs#stat     one section; for functions fs.stat is enough
+  'utils/fs#read*'  every section that matches
+Mix them freely in one call. Each answer starts with its reference.`
 
-  helpGroup
-    .command('rune [key] [path...]')
-    .description('Show a rune command index, or drill into one command')
-    .addHelpText('after',
-      '\n  crunes docs rune                    index of every rune and its commands\n' +
-      '  crunes docs rune <key>              command index for one rune\n' +
-      '  crunes docs rune <key> <cmd>...     detail for one command path\n'
-    )
-    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
-    .action(async (key, path, opts) => {
-      const { handler } = await import('../docs/commands/rune.js')
-      await handler({ key, path, format: opts.format, projectRoot: projectRoot(), configRoot: configRoot() })
+  const docs = program.command('docs').description('Read what comes with crunes, its plugins and its libraries')
+    .addHelpText('after', `${REFERENCES}
+
+Start with:
+  crunes docs list
+  crunes docs search read a file line by line
+  crunes docs read recipes/first-rune utils/fs# fs.stat`)
+  const roots = () => ({ projectRoot: projectRoot(), configRoot: configRoot() })
+  const jsonOption = () => new Option('--format <format>', 'output format').choices(['text', 'json']).default('text')
+
+  docs
+    .command('list [references...]')
+    .description('Show the index, or one level below what is named')
+    .addOption(jsonOption())
+    .action(async (references, opts) => {
+      const { handler } = await import('../docs/commands/list.js')
+      await handler({ references, format: opts.format, ...roots() })
     })
 
-  helpGroup
-    .command('utils [namespaces...]')
-    .description('Show function signatures and parameter docs for utils.* namespaces')
-    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
-    .action(async (namespaces, opts) => {
+  docs
+    .command('read <references...>')
+    .description('Print pages, outlines and sections, several at once')
+    .addOption(jsonOption())
+    .addHelpText('after', REFERENCES)
+    .action(async (references, opts) => {
+      const { handler } = await import('../docs/commands/read.js')
+      await handler({ references, format: opts.format, ...roots() })
+    })
+
+  docs
+    .command('search <words...>')
+    .description('Find functions and pages by what they do, best first')
+    .option('-n, --limit <n>', 'how many to show', positiveNumber, 10)
+    .addOption(jsonOption())
+    .action(async (words, opts) => {
+      const { handler } = await import('../docs/commands/search.js')
+      await handler({ words, limit: opts.limit, format: opts.format, ...roots() })
+    })
+
+  docs
+    .command('utils [references...]')
+    .description('What runes import from @utils: fs, fs.stat, \'fs.read*\'')
+    .addOption(jsonOption())
+    .addHelpText('after', '\nText is what "docs read" prints. --format json gives the same as data: parameters, types, results and permissions.\nEverything at once: crunes docs utils \'*\' --format json')
+    .action(async (references, opts) => {
       const { handler } = await import('../docs/commands/utils.js')
-      await handler({ namespaces, format: opts.format })
+      await handler({ references, format: opts.format, ...roots() })
     })
 
-  helpGroup
-    .command('library [libraries...]')
+  docs
+    .command('library [references...]')
     .alias('lib')
-    .description('Show what the installed libraries offer to runes')
-    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
-    .action(async (libraries, opts) => {
+    .description('What the installed libraries offer to runes: db, db.connect')
+    .addOption(jsonOption())
+    .action(async (references, opts) => {
       const { handler } = await import('../docs/commands/library.js')
-      await handler({ names: libraries, format: opts.format, configRoot: configRoot() })
+      await handler({ references, format: opts.format, ...roots() })
     })
 
-  helpGroup
-    .command('globals')
-    .description('Show injected sandbox globals and ES2020 builtins available in rune scripts')
-    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
-    .action(async (opts) => {
+  docs
+    .command('globals [references...]')
+    .description('What runes have without importing it: web, fetch, URL')
+    .addOption(jsonOption())
+    .action(async (references, opts) => {
       const { handler } = await import('../docs/commands/globals.js')
-      await handler({ format: opts.format })
+      await handler({ references, format: opts.format, ...roots() })
     })
 
-  helpGroup
-    .command('intro')
-    .description('Generate a comprehensive introduction to Crunes: rune anatomy, calling conventions, config, permissions and the full @utils API. Generic — for this project\'s own runes use `crunes list` and `crunes docs rune`')
-    .option('--out <path>', 'output file path (defaults to stdout)')
-    .action(async (opts) => {
-      const { handler } = await import('../docs/commands/intro.js')
-      await handler({ out: opts.out })
-    })
-
-  helpGroup
-    .command('args')
-    .description('Show detailed documentation, conventions, and examples for the args(builder) export')
-    .action(async () => {
-      const { handler } = await import('../docs/commands/args.js')
-      await handler()
-    })
-
-  helpGroup
-    .command('run')
-    .description('Show detailed documentation, conventions, and examples for the run(args) export')
-    .action(async () => {
-      const { handler } = await import('../docs/commands/run.js')
-      await handler()
-    })
-
-  helpGroup
-    .command('repl')
-    .description('Show detailed documentation, conventions, and examples for the repl(args) export')
-    .action(async () => {
-      const { handler } = await import('../docs/commands/repl.js')
-      await handler()
-    })
-
-  helpGroup
-    .command('args-repl')
-    .description('Show detailed documentation, conventions, and examples for the argsRepl(builder) export')
-    .action(async () => {
-      const { handler } = await import('../docs/commands/args-repl.js')
-      await handler()
-    })
-
-  helpGroup
-    .command('banner-repl')
-    .description('Show detailed documentation and examples for the bannerRepl(args) export')
-    .action(async () => {
-      const { handler } = await import('../docs/commands/banner-repl.js')
-      await handler()
-    })
-
-  helpGroup
-    .command('commands-repl')
-    .description('Show detailed documentation and examples for the commandsRepl(builder) export')
-    .action(async () => {
-      const { handler } = await import('../docs/commands/commands-repl.js')
-      await handler()
-    })
-
-  helpGroup
-    .command('input-repl')
-    .description('Show detailed documentation and examples for the inputRepl(input) export')
-    .action(async () => {
-      const { handler } = await import('../docs/commands/input-repl.js')
-      await handler()
-    })
-
-  helpGroup
-    .command('complete-input-repl')
-    .description('Show detailed documentation and examples for the completeInputRepl(tokens) export')
-    .action(async () => {
-      const { handler } = await import('../docs/commands/complete-input-repl.js')
-      await handler()
+  docs
+    .command('rune [references...]')
+    .description('How a rune is called: kb, kb.read, \'kb.*\'; without one, every rune of this project')
+    .addOption(jsonOption())
+    .action(async (references, opts) => {
+      const { handler } = await import('../docs/commands/rune.js')
+      await handler({ references, format: opts.format, ...roots() })
     })
 
   program
@@ -257,18 +241,19 @@ export function buildProgram() {
 
   const history = program
     .command('history')
+    .description('Look back at earlier runs')
+    .addHelpText('after', () => `\nEntries stay on this computer for about ${KEEP_DAYS} days, in ${getHistoryPath()}\n` +
+      'They name the commands and options a rune declares, never their values, file names or output.\nTurn it off with: crunes config set --layer global settings.history false')
+
+  history
+    .command('list')
     .description('Show the latest runs: when, how long and how they ended')
     .argument('[rune]', 'only runs of this rune')
     .option('-a, --all', 'runs of every folder, not only this one')
     .option('--failed', 'only runs that failed or never finished')
     .option('--slow', 'the slowest first')
-    .option('-n, --limit <n>', 'how many to show', value => {
-      if (!/^[1-9]\d*$/.test(value)) throw new InvalidArgumentError('It must be a whole number above 0.')
-      return Number(value)
-    }, 20)
+    .option('-n, --limit <n>', 'how many to show', positiveNumber, 20)
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
-    .addHelpText('after', () => `\nEntries stay on this computer for about ${KEEP_DAYS} days, in ${getHistoryPath()}\n` +
-      'They name the commands and options a rune declares, never their values, file names or output.\nTurn it off with: crunes config set --layer global settings.history false')
     .action(async (rune, opts) => {
       const { handler } = await import('../history/commands/list.js')
       await handler({ rune, projectRoot: projectRoot(), ...opts })
@@ -406,17 +391,6 @@ export function buildProgram() {
       await handler({ id, sql, projectDir: projectRoot(), plugin: opts.plugin })
     })
 
-  // What can go wrong here is a value or a file the user gave, not crunes, so no stack trace.
-  const plainly = action => async (...args) => {
-    try {
-      await action(...args)
-    } catch (err) {
-      const { output, isVerbose } = await import('../shared/output.js')
-      output.error(isVerbose ? err.stack : err.message)
-      process.exit(1)
-    }
-  }
-
   const configCmd = program.command('config').description('Read and update crunes configuration')
 
   configCmd
@@ -425,28 +399,28 @@ export function buildProgram() {
     .option('--layer <layer>', 'config layer: global, project, or local')
     .option('--show-origin', 'show the layer and file each value came from')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
-    .action(plainly(async (dotPath, opts) => {
+    .action(async (dotPath, opts) => {
       const { getHandler } = await import('../core/commands/config.js')
       await getHandler({ path: dotPath, layer: opts.layer, showOrigin: !!opts.showOrigin, format: opts.format, configRoot: configRoot() })
-    }))
+    })
 
   configCmd
     .command('set <path> <value>')
     .description('Set a config value (JSON or string) at a dotted path')
     .option('--layer <layer>', 'config layer: global, project, or local', 'project')
-    .action(plainly(async (dotPath, value, opts) => {
+    .action(async (dotPath, value, opts) => {
       const { setHandler } = await import('../core/commands/config.js')
       await setHandler({ path: dotPath, value, layer: opts.layer, configRoot: configRoot() })
-    }))
+    })
 
   configCmd
     .command('unset <path>')
     .description('Remove a config key by dotted path')
     .option('--layer <layer>', 'config layer: global, project, or local', 'project')
-    .action(plainly(async (dotPath, opts) => {
+    .action(async (dotPath, opts) => {
       const { unsetHandler } = await import('../core/commands/config.js')
       await unsetHandler({ path: dotPath, layer: opts.layer, configRoot: configRoot() })
-    }))
+    })
 
   configCmd
     .command('list')
@@ -454,30 +428,30 @@ export function buildProgram() {
     .option('--layer <layer>', 'config layer: global, project, or local')
     .option('--show-origin', 'show layer file paths')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
-    .action(plainly(async (opts) => {
+    .action(async (opts) => {
       const { listHandler } = await import('../core/commands/config.js')
       await listHandler({ layer: opts.layer, showOrigin: !!opts.showOrigin, format: opts.format, configRoot: configRoot() })
-    }))
+    })
 
   configCmd
     .command('allow <rune> <grant>')
     .description('Append a permission grant to a rune')
     .option('--repl', 'target the repl block instead of run')
     .option('--layer <layer>', 'config layer: global, project, or local', 'project')
-    .action(plainly(async (rune, grant, opts) => {
+    .action(async (rune, grant, opts) => {
       const { grantHandler } = await import('../core/commands/config.js')
       await grantHandler({ rune, grant, kind: 'allow', repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
-    }))
+    })
 
   configCmd
     .command('deny <rune> <grant>')
     .description('Append a permission deny rule to a rune')
     .option('--repl', 'target the repl block instead of run')
     .option('--layer <layer>', 'config layer: global, project, or local', 'project')
-    .action(plainly(async (rune, grant, opts) => {
+    .action(async (rune, grant, opts) => {
       const { grantHandler } = await import('../core/commands/config.js')
       await grantHandler({ rune, grant, kind: 'deny', repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
-    }))
+    })
 
   program
     .command('init')

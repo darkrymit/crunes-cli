@@ -12,7 +12,7 @@ resource: build.mjs
 
 It is CommonJS although the source is ES modules, because esbuild then runs each module, and loads each Node module, on first use. Built as ES modules split into chunks, a small rune spent a third of its time finding some 40 files and preparing Node's `http` module, which loads its whole web client as soon as an ES module imports it. The compile cache also only pays off with one file: with chunks it made `run` no faster. It lives in crunes' own folder, because a cache in a shared temporary folder could be filled by someone else.
 
-Some parts sit beside it. The data behind `crunes docs` is in `dist/docs-data/`. The large libraries that few runes use (archives, YAML, CSV, XML, WebSocket, file watching, database drivers) are each built into a file under `dist/vendor/`, read on first use: with all of them in the sandbox's own file, every run paid for reading them. `package.json` finds those files through its `#vendor/*` import.
+Some parts sit beside it. The pages and data behind `crunes docs` are in `dist/knowledge/`. The large libraries that few runes use (archives, YAML, CSV, XML, WebSocket, file watching, database drivers) are each built into a file under `dist/vendor/`, read on first use: with all of them in the sandbox's own file, every run paid for reading them. `package.json` finds those files through its `#vendor/*` import.
 
 The only dynamic `import()` left at runtime is in the Commander action handlers, which are lazy so that startup does not pay for every command's module graph — see [lazy command handlers](/modules/cli.md).
 
@@ -34,4 +34,4 @@ Startup time is the constraint. A CLI an agent calls repeatedly in a loop pays i
 
 **`dist/` is a build artifact that looks like source.** It sits in the working tree, it is valid JavaScript, and it is tempting to edit when a fix is needed quickly. Every such edit is destroyed by the next build, silently, and the fix appears to regress for no reason.
 
-**The generated API JSON is a build output too.** `src/docs/generated/*.json` is produced by the same build from the TypeScript declarations, so a new method on a `.d.ts` is undocumented until the next build — a one-cycle lag accepted in exchange for documentation lookups that are a file read rather than a TypeScript compilation.
+**The generated API JSON is a build output too.** `src/docs/generated/` is produced by the same build from the TypeScript declarations, so a new method on a `.d.ts` is undocumented until the next build — a one-cycle lag accepted in exchange for documentation lookups that are a file read rather than a TypeScript compilation.

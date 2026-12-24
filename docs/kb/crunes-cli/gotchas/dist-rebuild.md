@@ -20,6 +20,6 @@ The asymmetry is what makes this confusing. A session that alternates between ed
 
 `dist/cli.js` is a valid, readable JavaScript file sitting in the working tree, and patching it directly does work — until the next build overwrites it. The fix then appears to regress for no reason, and the real edit is gone. It is gitignored precisely because it is an output.
 
-## The generated API JSON has the same lag
+## The documentation has the same lag
 
-`src/docs/generated/*.json` is produced by the build from the `.d.ts` files. A capability whose types were just added is absent from `crunes docs utils` until the next build. See [the docs module](/modules/docs.md).
+`src/docs/generated/` is produced by the build from the `.d.ts` files and the pages in `src/docs/knowledge/`. A capability whose types were just added is absent from `crunes docs utils` until the next build. See [the docs module](/modules/docs.md).

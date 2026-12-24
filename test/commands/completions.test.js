@@ -100,11 +100,9 @@ describe('resolveCompletions — other subcommands', () => {
 })
 
 describe('resolveCompletions — docs subcommands', () => {
-  it('completes docs subcommands including new repl lifecycle commands', async () => {
+  it('completes docs subcommands ', async () => {
     expect(await resolveCompletions(['crunes', 'docs', ''], program)).toEqual([
-      'rune', 'utils', 'library', 'globals', 'intro', 'args', 'run',
-      'repl', 'args-repl',
-      'banner-repl', 'commands-repl', 'input-repl', 'complete-input-repl',
+      'list', 'read', 'search', 'utils', 'library', 'globals', 'rune',
     ])
   })
 })

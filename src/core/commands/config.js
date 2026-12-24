@@ -1,6 +1,6 @@
 import { getConfigPath, readRawConfig, writeRawConfig } from '../config-writer.js'
 import { validateConfig, mergeConfigs, loadConfig } from '../config.js'
-import { output } from '../../shared/output.js'
+import { fail, output } from '../../shared/output.js'
 import { grantWarnings } from '../../rune/permissions/grant-advice.js'
 import { closestMatch } from '../../shared/closest-match.js'
 
@@ -8,8 +8,7 @@ const VALID_LAYERS = new Set(['global', 'project', 'local'])
 
 function assertLayer(layer) {
   if (layer && !VALID_LAYERS.has(layer)) {
-    output.error(`Invalid layer "${layer}". Expected: global, project, local.`)
-    process.exit(2)
+    fail(`Invalid layer "${layer}". Expected: global, project, local.`, { status: 2 })
   }
 }
 
@@ -106,8 +105,7 @@ function readLayerForWrite(configRoot, layer) {
   if (raw === null) {
     // Only a project has to be made on purpose.
     if (layer !== 'project') return { filePath, raw: {} }
-    output.error(`No config found at ${filePath}. Run: crunes init`)
-    process.exit(1)
+    fail(`No config found at ${filePath}. Run: crunes init`)
   }
   return { filePath, raw }
 }
@@ -141,8 +139,7 @@ export async function getHandler({ path: dotPath, layer, showOrigin = false, for
   const { loaded, merged } = loadLayers({ configRoot, layer })
   const res = getByPath(merged, dotPath)
   if (!res.found) {
-    output.error(`Config key not found: "${dotPath}"`)
-    process.exit(1)
+    fail(`Config key not found: "${dotPath}"`, { code: 'NOT_FOUND' })
   }
   const origin = showOrigin ? findOrigin(loaded, dotPath) : null
   if (format === 'json') {
@@ -168,8 +165,7 @@ export async function unsetHandler({ path: dotPath, layer = 'project', configRoo
   const { filePath, raw } = readLayerForWrite(configRoot, layer)
   const removed = unsetByPath(raw, dotPath)
   if (!removed) {
-    output.error(`Config key not found in ${layer}: "${dotPath}"`)
-    process.exit(1)
+    fail(`Config key not found in ${layer}: "${dotPath}"`)
   }
   await save({ filePath, raw, configRoot })
   output.success(`Unset ${dotPath} in ${layer} (${filePath})`)

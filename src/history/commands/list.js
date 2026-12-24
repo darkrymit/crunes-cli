@@ -4,7 +4,7 @@ import { readHistory } from '../index.js'
 
 const two = n => String(n).padStart(2, '0')
 
-function when(at) {
+export function when(at) {
   const date = new Date(at)
   const day = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
   const yesterday = new Date()
@@ -47,7 +47,7 @@ export async function handler({ rune = null, projectRoot, all = false, failed = 
   }
   if (runs.length === 0) {
     const filtered = rune || failed
-    console.log(`No ${filtered ? 'such ' : ''}runs recorded${all ? '' : ' in this folder. See every folder with: crunes history --all'}`)
+    console.log(`No ${filtered ? 'such ' : ''}runs recorded${all ? '' : ' in this folder. See every folder with: crunes history list --all'}`)
     return
   }
   console.log(render({
