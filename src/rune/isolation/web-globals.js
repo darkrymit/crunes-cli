@@ -2,17 +2,17 @@
 // bundled into utils-bootstrap.js. What Node already does right is asked of the host (web-host.js);
 // a call there costs far more than a small job, so short text and query strings are handled here.
 
-const named = (error, name) => Object.assign(error, { name })
+import { DOMException } from './web-events.js'
 
-function bytesOf(data, what) {
+export function bytesOf(data, what = 'A body') {
   if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
   if (data instanceof ArrayBuffer || data instanceof SharedArrayBuffer) return new Uint8Array(data)
   throw new TypeError(`${what} needs an ArrayBuffer, a typed array or a DataView`)
 }
 
 /** Exactly the bytes of `data`: a view may cover only a part of its buffer. */
-export function exactBuffer(data) {
-  const bytes = bytesOf(data, 'crypto.subtle')
+export function exactBuffer(data, what = 'crypto.subtle') {
+  const bytes = bytesOf(data, what)
   return bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer
 }
 
@@ -121,7 +121,7 @@ export class TextDecoder {
 }
 
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-const invalidCharacter = message => named(new Error(message), 'InvalidCharacterError')
+const invalidCharacter = message => new DOMException(message, 'InvalidCharacterError')
 
 export function btoa(value) {
   const text = String(value)
@@ -157,14 +157,14 @@ export function atob(value) {
 export function structuredClone(value, { transfer = [] } = {}) {
   const handedOver = [...transfer]
   if (handedOver.some(item => !(item instanceof ArrayBuffer))) {
-    throw named(new Error('structuredClone: only an ArrayBuffer can be transferred.'), 'DataCloneError')
+    throw new DOMException('structuredClone: only an ArrayBuffer can be transferred.', 'DataCloneError')
   }
   let copy
   try {
     // In a list, so that a promise-like object is not awaited and an error keeps all its parts.
     copy = $__web_clone.applySync(undefined, [[value]], COPY)[0]
   } catch (err) {
-    throw named(new Error(err.message), 'DataCloneError')
+    throw new DOMException(err.message, 'DataCloneError')
   }
   for (const buffer of handedOver) buffer.transfer()
   return copy

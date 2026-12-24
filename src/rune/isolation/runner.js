@@ -978,40 +978,18 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
     await signalListenerRef.apply(undefined, [new ivm.Reference(() => ctrl.abort())])
     return ctrl.signal
   }
+  const responseMeta = res => ({
+    status: res.status, statusText: res.statusText, url: res.url, redirected: res.redirected,
+    headers: [...res.headers], hasBody: Boolean(res.body),
+  })
   setGlobal('$__utils_http_fetch', new ivm.Reference(async (urlRef, optsRef, onChunk, onEnd, onError, signalListenerRef) => {
     const url  = urlRef.copySync()
     const opts = optsRef.copySync()
-    let body = opts?.body
-    let headers = opts?.headers ? { ...opts.headers } : {}
-    if (body && typeof body === 'object' && body.type === 'FormData') {
-      const fd = new FormData()
-      for (const part of body.parts) {
-        const value = part.value && typeof part.value === 'object' && part.value.type === 'Buffer'
-          ? new Blob([new Uint8Array(part.value.data)], { type: part.value.contentType ?? 'application/octet-stream' })
-          : part.value
-        if (part.filename) fd.append(part.name, value, part.filename)
-        else fd.append(part.name, value)
-      }
-      body = fd
-      delete headers['content-type']
-    } else if (Array.isArray(body)) {
-      body = body.map(entry => {
-        if (entry.value && typeof entry.value === 'object' && entry.value.type === 'Buffer') {
-          return { ...entry, value: new Uint8Array(entry.value.data) }
-        }
-        return entry
-      })
-    } else if (body && typeof body === 'object' && body.type === 'Buffer') {
-      body = new Uint8Array(body.data)
-    }
     const signal = await signalFrom(signalListenerRef)
     const ended = recordRequest(url, call)
     try {
-      const res = await utils.http.fetch(url, { ...opts, headers, body, signal })
-      const headerPairs = typeof res.headers?.entries === 'function'
-        ? [...res.headers.entries()]
-        : Object.entries(res.headers ?? {})
-      await onChunk.apply(undefined, [null, { ok: res.ok, status: res.status, statusText: res.statusText, headers: headerPairs }], {
+      const res = await utils.http.fetch(url, { ...opts, signal })
+      await onChunk.apply(undefined, [null, responseMeta(res)], {
         arguments: { copy: true }, result: { promise: true }
       })
       // A 204, 205 or 304 response, or a HEAD request, has a null body.
@@ -1053,13 +1031,10 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
     try {
       const signal = await signalFrom(signalListenerRef)
       const res = await utils.http.fetch(url, { ...opts, duplex: 'half', body: nodeReadable, signal })
-      const headerPairs = typeof res.headers?.entries === 'function'
-        ? [...res.headers.entries()]
-        : Object.entries(res.headers ?? {})
-      await onChunk.apply(undefined, [null, { ok: res.ok, status: res.status, statusText: res.statusText, headers: headerPairs }], {
+      await onChunk.apply(undefined, [null, responseMeta(res)], {
         arguments: { copy: true }, result: { promise: true }
       })
-      for await (const chunk of res.body) {
+      for await (const chunk of res.body ?? []) {
         await onChunk.apply(undefined, [chunk, null], { arguments: { copy: true }, result: { promise: true } })
       }
       ended(res)

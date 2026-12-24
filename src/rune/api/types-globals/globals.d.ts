@@ -98,17 +98,60 @@ declare namespace globals {
    */
   function structuredClone<T>(value: T, options?: { transfer?: ArrayBuffer[] }): T
 
+  /** Something that happened, given to the listeners of an EventTarget. */
+  class Event {
+    constructor(type: string, init?: { bubbles?: boolean; cancelable?: boolean; composed?: boolean })
+    readonly type: string
+    readonly target: EventTarget | null
+    readonly currentTarget: EventTarget | null
+    readonly cancelable: boolean
+    readonly defaultPrevented: boolean
+    /** Marks a cancelable event as cancelled; dispatchEvent() then returns false. */
+    preventDefault(): void
+    stopPropagation(): void
+    /** Keeps the remaining listeners from being called. */
+    stopImmediatePropagation(): void
+  }
+
+  /** An event that carries a value of your own. */
+  class CustomEvent extends Event {
+    constructor(type: string, init?: { detail?: any; bubbles?: boolean; cancelable?: boolean; composed?: boolean })
+    readonly detail: any
+  }
+
+  /** An object that events can be sent to. */
+  class EventTarget {
+    /** An error a listener throws ends the rune, after the other listeners were called. */
+    addEventListener(type: string, listener: ((event: Event) => void) | { handleEvent(event: Event): void } | null, options?: boolean | { capture?: boolean; once?: boolean; passive?: boolean; signal?: AbortSignal }): void
+    removeEventListener(type: string, listener: ((event: Event) => void) | { handleEvent(event: Event): void } | null, options?: boolean | { capture?: boolean }): void
+    /** Calls the listeners. Returns false when one of them called preventDefault() on a cancelable event. */
+    dispatchEvent(event: Event): boolean
+  }
+
+  /** An error of the web standards, such as "AbortError" or "DataCloneError": tell them apart by `name`. */
+  class DOMException extends Error {
+    constructor(message?: string, name?: string | { name?: string; cause?: any })
+    readonly name: string
+    readonly code: number
+  }
+
   /**
    * Represents the signal object of an AbortController.
    */
-  class AbortSignal {
+  class AbortSignal extends EventTarget {
     /** Whether the signal has been aborted. */
     readonly aborted: boolean
-    addEventListener(type: 'abort', listener: () => void): void
-    removeEventListener(type: 'abort', listener: () => void): void
-    dispatchEvent(event: { type: string }): void
+    /** Why it was aborted: what was given to abort(), or a DOMException named "AbortError" or "TimeoutError". */
+    readonly reason: any
+    onabort: ((event: Event) => void) | null
+    /** Throws the reason when the signal has been aborted. */
+    throwIfAborted(): void
+    /** Creates a signal that is aborted already. */
+    static abort(reason?: any): AbortSignal
     /** Creates a signal that aborts after the given number of milliseconds. */
     static timeout(ms: number): AbortSignal
+    /** Creates a signal that aborts as soon as one of the given ones does. */
+    static any(signals: Iterable<AbortSignal>): AbortSignal
   }
 
   /**
@@ -117,7 +160,7 @@ declare namespace globals {
   class AbortController {
     /** The associated AbortSignal. */
     readonly signal: AbortSignal
-    abort(): void
+    abort(reason?: any): void
   }
 
   /** A reader returned by ReadableStream.getReader(). */
@@ -218,8 +261,11 @@ declare namespace globals {
   }
 
   class Headers {
-    constructor(init?: Record<string, string> | [string, string][] | Headers)
+    constructor(init?: Record<string, string> | Iterable<[string, string]> | Headers)
+    /** The value, or null. Several values of one name are joined with ", ". */
     get(name: string): string | null
+    /** The cookies a server sets, one by one. */
+    getSetCookie(): string[]
     set(name: string, value: string): void
     has(name: string): boolean
     append(name: string, value: string): void
@@ -240,6 +286,10 @@ declare namespace globals {
     set(name: string, value: string | Uint8Array | Blob, filename?: string): void
     delete(name: string): void
     entries(): IterableIterator<[string, string | Blob]>
+    keys(): IterableIterator<string>
+    values(): IterableIterator<string | Blob>
+    forEach(fn: (value: string | Blob, name: string, form: FormData) => void): void
+    [Symbol.iterator](): IterableIterator<[string, string | Blob]>
   }
 
   class URLSearchParams {
@@ -290,14 +340,14 @@ declare namespace globals {
   interface RequestInit {
     method?: string
     headers?: Record<string, string> | Headers
-    body?: string | Uint8Array | ReadableStream<Uint8Array> | FormData | URLSearchParams | Blob
+    body?: string | ArrayBuffer | ArrayBufferView | ReadableStream<Uint8Array> | FormData | URLSearchParams | Blob | null
     signal?: AbortSignal
   }
 
   /** HTTP response — returned by http.fetch() and constructed by http.server() request handlers. */
   class Response {
     constructor(
-      body?: string | Uint8Array | ReadableStream<Uint8Array> | Blob | null,
+      body?: string | ArrayBuffer | ArrayBufferView | ReadableStream<Uint8Array> | FormData | URLSearchParams | Blob | null,
       init?: { status?: number; statusText?: string; headers?: Record<string, string> | Headers }
     )
     readonly ok: boolean
@@ -307,22 +357,42 @@ declare namespace globals {
     readonly bodyUsed: boolean
     /** The response body as a ReadableStream, or null if there is no body. */
     readonly body: ReadableStream<Uint8Array> | null
+    /** The address the answer came from, after redirects. */
+    readonly url: string
+    readonly redirected: boolean
+    /** Each body can be read once, in one of these ways; clone() before to read it again. */
     text(): Promise<string>
     json(): Promise<unknown>
     blob(): Promise<Blob>
+    bytes(): Promise<Uint8Array>
+    arrayBuffer(): Promise<ArrayBuffer>
+    /** Files are Blobs with a `name`. */
+    formData(): Promise<FormData>
+    clone(): Response
+    /** A response with JSON as its body, and the content type for it. */
+    static json(data: any, init?: { status?: number; statusText?: string; headers?: Record<string, string> | Headers }): Response
+    /** A response that sends the client to another address (status 302 unless given). */
+    static redirect(url: string | URL, status?: number): Response
   }
 
   class Request {
-    constructor(input: string | Request, init?: RequestInit)
+    constructor(input: string | URL | Request, init?: RequestInit)
     readonly url: string
     readonly method: string
     readonly headers: Headers
+    readonly signal: AbortSignal
     /** The request body as a ReadableStream, or null if there is no body. */
     readonly body: ReadableStream<Uint8Array> | null
     readonly bodyUsed: boolean
+    /** Each body can be read once, in one of these ways; clone() before to read it again. */
     text(): Promise<string>
     json(): Promise<unknown>
     blob(): Promise<Blob>
+    bytes(): Promise<Uint8Array>
+    arrayBuffer(): Promise<ArrayBuffer>
+    /** Files are Blobs with a `name`. */
+    formData(): Promise<FormData>
+    clone(): Request
   }
 
   /**
@@ -332,7 +402,7 @@ declare namespace globals {
    * @param input Request URL string or Request object.
    * @param init Request options.
    */
-  function fetch(input: string | Request, init?: RequestInit): Promise<Response>
+  function fetch(input: string | URL | Request, init?: RequestInit): Promise<Response>
 
   /** Minimal section shape created by section.create() and returned or accepted by rune APIs. */
   interface RuneSection {

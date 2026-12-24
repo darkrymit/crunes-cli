@@ -1,32 +1,7 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { join } from 'node:path'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { runRuneInIsolate } from '../../../src/rune/isolation/runner.js'
+import { describe, it, expect } from 'vitest'
+import { sandboxTools } from './same-as-node.js'
 
-let tmp
-let count = 0
-beforeAll(async () => { tmp = await mkdtemp(join(tmpdir(), 'crunes-web-')) })
-afterAll(async () => { await rm(tmp, { recursive: true, force: true }) })
-
-async function inSandbox(body, opts) {
-  const file = join(tmp, `rune-${count++}.js`)
-  await writeFile(file, `export async function run() { ${body} }`)
-  return runRuneInIsolate(file, { allow: [], deny: [] }, [], tmp, opts)
-}
-
-const AsyncFunction = (async () => {}).constructor
-
-/** Runs the same code in the sandbox and in plain Node: Node is the measure of what is right. */
-async function sameAsNode(body) {
-  const code = `
-    const attempt = f => { try { return f() } catch (e) { return 'throws ' + e.name } }
-    const show = v => JSON.stringify(v)
-    return show(await (async () => { ${body} })())`
-  const expected = await new AsyncFunction(code)()
-  expect(await inSandbox(code)).toBe(expected)
-  return JSON.parse(expected)
-}
+const { inSandbox, sameAsNode } = sandboxTools()
 
 describe('crypto.subtle uses exactly the bytes it is given', () => {
   const hex = 'const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, "0")).join("");'
@@ -55,6 +30,12 @@ describe('crypto.subtle uses exactly the bytes it is given', () => {
     expect(result[1]).toBe(true)
     expect(result[3]).toBe('010203')
   })
+})
+
+it('crypto.getRandomValues fills exactly the part of the array it is given', async () => {
+  expect(await inSandbox(`
+    const whole = new Uint32Array(40), part = whole.subarray(8, 32)
+    return [crypto.getRandomValues(part) === part, whole.subarray(0, 8).every(n => n === 0), whole.subarray(32).every(n => n === 0), part.some(n => n > 0xffff)].join()`)).toBe('true,true,true,true')
 })
 
 describe('TextDecoder and TextEncoder', () => {

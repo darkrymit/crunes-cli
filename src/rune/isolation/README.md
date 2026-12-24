@@ -8,7 +8,9 @@ Sandboxed VM lifecycle via `isolated-vm`. Manages isolate creation, script compi
 - **resolver.js** — `createModuleResolver(isolate, pluginDir, pluginNodeModules, pluginDeps, effectiveAllow, effectiveDeny, projectDir, pluginRootDir, virtualModules)` — creates an ESM module resolver for `isolated-vm` contexts with permission checking and virtual module support.
 - **utils-bootstrap.js** — In-isolate stub that proxies all `utils.*` and section calls back to the host over the `isolated-vm` reference channel. Embedded at build time as a source string; runs entirely inside the isolate.
 - **web-globals.js** — `TextEncoder`, `TextDecoder`, `URL`, `URLSearchParams`, `atob`, `btoa` and `structuredClone` as runes see them. Bundled into `utils-bootstrap.js`; runs inside the isolate. Compared with Node in `test/rune/isolation/web-globals.test.js`.
-- **web-host.js** — `injectWebHost(setGlobal)` — the host half: Node's own decoders, URL parser and cloning. `explainMissingBuffer(err)` — names the replacements when a rune uses `Buffer`.
+- **web-events.js** — `Event`, `CustomEvent`, `EventTarget`, `AbortSignal`, `AbortController` and `DOMException`, bundled the same way.
+- **web-fetch.js** — `Headers`, `FormData`, `Blob`, `Request` and `Response`, bundled the same way. `http.fetch` and `http.server` in `utils-bootstrap.js` are built on them.
+- **web-host.js** — `injectWebHost(setGlobal)` — the host half: Node's own decoders, URL parser, form parser and cloning. `explainMissingBuffer(err)` — names the replacements when a rune uses `Buffer`.
 - **console-bootstrap.js** — In-isolate console shim that forwards `console.log` / `error` from inside the isolate to the host process. Embedded at build time as a source string.
 - **builtins.js** — `DENY_BUILTINS` — map of blocked Node.js modules with actionable error messages shown when a rune attempts to `import` them.
 - **embedded.js** — Dev/test stub that exports empty strings for `md`, `tree`, `utils`, and `console` source strings. At build time the esbuild plugin replaces this with the real embedded sources; this file is never present in `dist/cli.js`.

@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING — a mapped rune with commands needs one**: `crunes run lab` shows the commands instead of starting the bare program, and a misspelled one gets a suggestion
 - **BREAKING — `Buffer` is gone from sandboxed runes**: It is Node's own and not a web standard. Use `TextEncoder`, `TextDecoder` and `Uint8Array`, and `codec` from `@utils` for hex and base64; a rune that still uses it is told so. Scripts are not affected
 - **BREAKING — `URL`, `URLSearchParams`, `TextDecoder`, `structuredClone`, `atob` and `btoa` follow the web standard** in sandboxed runes: a space in a query is written `+`, `TextDecoder` drops a byte order mark, `atob` and `btoa` refuse what they cannot convert, and `structuredClone` refuses functions instead of leaving them out
+- **BREAKING — requests and events follow the web standard** in sandboxed runes: A body can be read once, also that of a request `http.server` gets; `new Request` needs a full address, and its `headers` replace those of the request it is made from; invalid header names and values are refused; a text `Response` has a content type; an error a listener throws ends the rune after the other listeners ran
 - **Exit status 2 for wrong usage**: Unknown flags and commands suggest the closest name. Wrong arguments for a script rune end with it too; it was 1
 - **Global flags** such as `--cwd` and `-p` may stand anywhere before the rune key
 - **`rune.exec` runs sandboxed runes inside the same crunes**, several times faster; scripts, `repl` and `stdin` still start another one
@@ -49,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **REPL**: A terminal interface with saved history, search, completion with descriptions and cancelling; `repl.timeout`; one `done` or `error` event for every JSONL input
 - **Errors for programs**: `PERMISSION_DENIED` in JSON output, with the granting command as `hint`, and `USAGE_ERROR` for wrong flags
 - **More of the web standard in sandboxed runes**: `TextDecoder` reads encodings such as latin1 and UTF-16, and works in pieces; `TextEncoder.encodeInto`; `structuredClone` keeps dates, maps, sets, bytes and references to itself; `URL` knows every kind of address and names like `münchen.de`, its parts can be set, and `URL.canParse` and `URL.parse` exist; `URLSearchParams` has `size`, `sort` and `forEach`
+- **Requests and events as in Node**: `fetch` gives a real `Response`, with `url`, `redirected`, `arrayBuffer`, `bytes`, `formData` and `clone`; `Response.json` and `Response.redirect`; `Headers.getSetCookie`; `AbortSignal.any`, `onabort`; listeners with `once`, `signal` and `handleEvent`; `DOMException`
 - **`rune.context()`**: The lifecycle, output format, plain mode and terminal a rune runs in
 
 ### Fixed
@@ -58,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Piped REPL input is worked through to its end**: crunes left with status 0 as soon as a rune waited on a timer, dropping the rest
 - **`fetch` stops when its `signal` is cancelled**: Inside a sandboxed rune the signal was ignored, so `AbortSignal.timeout()` never ended a request
 - **`crypto.subtle` with a part of an array**: Given a `subarray`, it hashed, signed or encrypted the whole array behind it, without an error
+- **Cookies**: Of several `Set-Cookie` headers a rune saw only the last, and `http.server` sent only the last
+- **The signal of a `Request`** was ignored, so a cancelled request was sent anyway
+- **Parts of an array** are sent as they are: `shell.spawn` input and streamed uploads sent the whole array, and `crypto.getRandomValues` failed
 - **`fs.readStream`** no longer breaks a character that falls between two pieces of a file
 - **Error codes reach runes**: `err.code`, such as `ENOENT` for a missing file or `ECONNREFUSED` for a failed `fetch`, was always undefined inside a sandboxed rune
 - **A mistake in a rune's code names its file and line**, as in `at runes/x.js:2:11`; before, only `--verbose` did. An error the rune throws itself stays its message alone

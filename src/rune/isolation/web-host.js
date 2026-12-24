@@ -23,6 +23,13 @@ export function injectWebHost(setGlobal) {
   // The copy is made on the way in and out.
   setGlobal('$__web_clone', new ivm.Reference(list => list))
 
+  setGlobal('$__web_form_parse', new ivm.Reference(async (bytes, type) => {
+    const form = await new Response(bytes, { headers: { 'content-type': type } }).formData()
+    return Promise.all(Array.from(form, async ([name, value]) => typeof value === 'string'
+      ? { name, value }
+      : { name, file: { name: value.name, type: value.type, bytes: new Uint8Array(await value.arrayBuffer()) } }))
+  }))
+
   setGlobal('$__web_url_parse', new ivm.Reference((input, base) => {
     const url = URL.parse(input, base)
     return url ? partsOf(url) : 'null'

@@ -42,6 +42,8 @@ const __os = Object.freeze(JSON.parse($__os))
 const __stdinIsTTY = Boolean($__stdin_is_tty)
 
 import { TextEncoder, TextDecoder, URL, URLSearchParams, atob, btoa, structuredClone, exactBuffer } from './web-globals.js'
+import { AbortController, AbortSignal, CustomEvent, DOMException, Event, EventTarget } from './web-events.js'
+import { Blob, FormData, Headers, Request, Response, incomingStream, requestDetails, responseFrom, takeSource } from './web-fetch.js'
 import { ReadableStream, WritableStream, TransformStream, ByteLengthQueuingStrategy, CountQueuingStrategy } from 'web-streams-polyfill'
 
 globalThis.ReadableStream = ReadableStream
@@ -50,167 +52,20 @@ globalThis.TransformStream = TransformStream
 globalThis.ByteLengthQueuingStrategy = ByteLengthQueuingStrategy
 globalThis.CountQueuingStrategy = CountQueuingStrategy
 
-class EventTarget {
-  constructor() { this._listeners = {} }
-  addEventListener(type, fn) { (this._listeners[type] ??= []).push(fn) }
-  removeEventListener(type, fn) {
-    this._listeners[type] = (this._listeners[type] ?? []).filter(f => f !== fn)
-  }
-  dispatchEvent(event) {
-    for (const fn of (this._listeners[event.type] ?? [])) fn.call(this, event)
-    return true
-  }
-}
-class Event {
-  constructor(type, init = {}) {
-    this.type = type
-    this.bubbles = !!init.bubbles
-    this.cancelable = !!init.cancelable
-    this.defaultPrevented = false
-  }
-  preventDefault() { if (this.cancelable) this.defaultPrevented = true }
-}
-class CustomEvent extends Event {
-  constructor(type, init = {}) { super(type, init); this.detail = init.detail ?? null }
-}
 globalThis.EventTarget = EventTarget
 globalThis.Event = Event
 globalThis.CustomEvent = CustomEvent
-
-class AbortSignal extends EventTarget {
-  constructor() {
-    super()
-    this.aborted = false
-    this.reason = undefined
-  }
-  _abort(reason) {
-    if (this.aborted) return
-    this.aborted = true
-    this.reason = reason ?? Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })
-    this.dispatchEvent(new Event('abort'))
-  }
-  throwIfAborted() {
-    if (this.aborted) throw this.reason
-  }
-}
-
-class AbortController {
-  constructor() {
-    this.signal = new AbortSignal()
-  }
-  abort(reason) {
-    this.signal._abort(reason)
-  }
-}
-AbortSignal.abort = (reason) => {
-  const s = new AbortSignal()
-  s._abort(reason)
-  return s
-}
-AbortSignal.timeout = (ms) => {
-  const ctrl = new AbortController()
-  setTimeout(() => ctrl.abort(Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' })), ms)
-  return ctrl.signal
-}
+globalThis.DOMException = DOMException
 
 globalThis.TextEncoder = TextEncoder
 globalThis.TextDecoder = TextDecoder
 globalThis.AbortController = AbortController
 globalThis.AbortSignal = AbortSignal
 
-class Blob {
-  constructor(parts = [], { type = '' } = {}) {
-    this.type = type
-    const chunks = []
-    for (const part of parts) {
-      if (typeof part === 'string') {
-        chunks.push(new TextEncoder().encode(part))
-      } else if (part instanceof Uint8Array) {
-        chunks.push(part)
-      } else if (part instanceof Blob) {
-        chunks.push(part._bytes)
-      } else if (part instanceof ArrayBuffer) {
-        chunks.push(new Uint8Array(part))
-      } else {
-        chunks.push(new TextEncoder().encode(String(part)))
-      }
-    }
-    let totalLen = 0
-    for (const c of chunks) totalLen += c.length
-    const combined = new Uint8Array(totalLen)
-    let offset = 0
-    for (const c of chunks) { combined.set(c, offset); offset += c.length }
-    this._bytes = combined
-  }
-  get size() { return this._bytes.length }
-  async text() { return new TextDecoder().decode(this._bytes) }
-  async arrayBuffer() { return this._bytes.buffer.slice(this._bytes.byteOffset, this._bytes.byteOffset + this._bytes.byteLength) }
-  slice(start = 0, end = this._bytes.length, contentType = '') {
-    return new Blob([this._bytes.slice(start, end)], { type: contentType })
-  }
-}
 globalThis.Blob = Blob
 
-class Headers {
-  constructor(init) {
-    this._map = new Map()
-    if (init instanceof Headers) {
-      for (const [k, v] of init._map) this._map.set(k, v)
-    } else if (Array.isArray(init)) {
-      for (const [k, v] of init) this._map.set(k.toLowerCase(), v)
-    } else if (init && typeof init === 'object') {
-      for (const [k, v] of Object.entries(init)) this._map.set(k.toLowerCase(), String(v))
-    }
-  }
-  get(name) { return this._map.get(name.toLowerCase()) ?? null }
-  set(name, value) { this._map.set(name.toLowerCase(), String(value)) }
-  has(name) { return this._map.has(name.toLowerCase()) }
-  append(name, value) {
-    const key = name.toLowerCase()
-    const existing = this._map.get(key)
-    this._map.set(key, existing != null ? `${existing}, ${value}` : String(value))
-  }
-  delete(name) { this._map.delete(name.toLowerCase()) }
-  entries() { return this._map.entries() }
-  keys() { return this._map.keys() }
-  values() { return this._map.values() }
-  forEach(fn) { this._map.forEach((v, k) => fn(v, k)) }
-  [Symbol.iterator]() { return this._map.entries() }
-}
 globalThis.Headers = Headers
 
-class FormData {
-  constructor() { this._entries = [] }
-  append(name, value, filename) {
-    this._entries.push({ name, value, filename })
-  }
-  get(name) {
-    const entry = this._entries.find(e => e.name === name)
-    return entry ? entry.value : null
-  }
-  getAll(name) { return this._entries.filter(e => e.name === name).map(e => e.value) }
-  has(name) { return this._entries.some(e => e.name === name) }
-  set(name, value, filename) {
-    const idx = this._entries.findIndex(e => e.name === name)
-    if (idx !== -1) { this._entries.splice(idx, 1, { name, value, filename }) }
-    else { this._entries.push({ name, value, filename }) }
-  }
-  delete(name) { this._entries = this._entries.filter(e => e.name !== name) }
-  entries() { return this._entries.map(e => [e.name, e.value])[Symbol.iterator]() }
-  _toWire() {
-    const boundary = '----CrunesFormBoundary' + Math.random().toString(36).slice(2)
-    const parts = this._entries.map(e => ({
-      name: e.name,
-      filename: e.filename ?? null,
-      value: e.value instanceof Blob
-        ? { type: 'Buffer', data: Array.from(e.value._bytes), contentType: e.value.type || 'application/octet-stream' }
-        : e.value instanceof Uint8Array
-          ? { type: 'Buffer', data: Array.from(e.value), contentType: 'application/octet-stream' }
-          : e.value,
-    }))
-    return { type: 'FormData', boundary, parts }
-  }
-}
 globalThis.FormData = FormData
 
 globalThis.URLSearchParams = URLSearchParams
@@ -257,142 +112,9 @@ globalThis.btoa = btoa
 globalThis.atob = atob
 globalThis.performance = { now: () => $__performance_now.applySync(undefined, []) }
 
-class Request {
-  constructor(input, init = {}) {
-    if (input instanceof Request) {
-      this.url = input.url
-      this.method = input.method
-      this.headers = new Headers(input.headers)
-      this._body = input._body
-      this._bodyUsed = false
-    } else {
-      this.url = String(input)
-      this.method = (init.method ?? 'GET').toUpperCase()
-      this.headers = new Headers(init.headers)
-      this._body = init.body ?? null
-      this._bodyUsed = false
-    }
-    if (init.method) this.method = init.method.toUpperCase()
-    if (init.headers) { for (const [k, v] of new Headers(init.headers)) this.headers.set(k, v) }
-    if (init.body !== undefined) { this._body = init.body; this._bodyUsed = false }
-  }
-  get body() {
-    if (this._body instanceof ReadableStream) return this._body
-    if (this._body == null) return null
-    const bytes = this._body instanceof Blob
-      ? this._body._bytes
-      : this._body instanceof Uint8Array
-        ? this._body
-        : new TextEncoder().encode(String(this._body))
-    return new ReadableStream({ start(c) { c.enqueue(bytes); c.close() } })
-  }
-  get bodyUsed() { return this._bodyUsed }
-  _consume() {
-    if (this._body != null && this._bodyUsed) throw new TypeError('body already used')
-    if (this._body != null) this._bodyUsed = true
-  }
-  async text() {
-    this._consume()
-    if (this._body == null) return ''
-    if (this._body instanceof Blob) return this._body.text()
-    if (this._body instanceof Uint8Array) return new TextDecoder().decode(this._body)
-    return String(this._body)
-  }
-  async json() { return JSON.parse(await this.text()) }
-  async blob() {
-    this._consume()
-    if (this._body == null) return new Blob([], { type: '' })
-    if (this._body instanceof Blob) return this._body
-    if (this._body instanceof Uint8Array) return new Blob([this._body])
-    return new Blob([new TextEncoder().encode(String(this._body))])
-  }
-}
 globalThis.Request = Request
 
-class Response {
-  constructor(body = null, init = {}) {
-    this.status = init.status ?? 200
-    this.statusText = init.statusText ?? ''
-    this.headers = new Headers(init.headers)
-    this.ok = this.status >= 200 && this.status < 300
-    this._body = body ?? null
-    this._bodyUsed = false
-  }
-  get bodyUsed() { return this._bodyUsed }
-  get body() {
-    if (this._body == null) return null
-    if (this._body instanceof ReadableStream) return this._body
-    const bytes = this._body instanceof Blob
-      ? this._body._bytes
-      : this._body instanceof Uint8Array
-        ? this._body
-        : new TextEncoder().encode(String(this._body))
-    return new ReadableStream({ start(c) { c.enqueue(bytes); c.close() } })
-  }
-  _consume() {
-    if (this._bodyUsed) throw new TypeError('body already used')
-    this._bodyUsed = true
-  }
-  async text() {
-    this._consume()
-    if (this._body == null) return ''
-    if (this._body instanceof Blob) return this._body.text()
-    if (this._body instanceof Uint8Array) return new TextDecoder().decode(this._body)
-    if (this._body instanceof ReadableStream) {
-      const reader = this._body.getReader()
-      const chunks = []
-      while (true) {
-        const { value, done } = await reader.read()
-        if (done) break
-        chunks.push(value)
-      }
-      const total = new Uint8Array(chunks.reduce((n, c) => n + c.byteLength, 0))
-      let offset = 0
-      for (const c of chunks) { total.set(c, offset); offset += c.byteLength }
-      return new TextDecoder().decode(total)
-    }
-    return String(this._body)
-  }
-  async json() { return JSON.parse(await this.text()) }
-  async blob() {
-    this._consume()
-    if (this._body == null) return new Blob([], { type: '' })
-    if (this._body instanceof Blob) return this._body
-    if (this._body instanceof Uint8Array) return new Blob([this._body])
-    return new Blob([new TextEncoder().encode(String(this._body))])
-  }
-}
 globalThis.Response = Response
-
-function _makeResponse(meta, responseHeaders, bytesPromise, bodyStream, consumeGuard) {
-  return {
-    get ok()         { return meta.ok },
-    get status()     { return meta.status },
-    get statusText() { return meta.statusText },
-    get headers()    { return responseHeaders },
-    get bodyUsed()   { return false },
-    async text() {
-      consumeGuard()
-      const bytes = await bytesPromise
-      return new TextDecoder().decode(bytes)
-    },
-    async json() {
-      consumeGuard()
-      const bytes = await bytesPromise
-      return JSON.parse(new TextDecoder().decode(bytes))
-    },
-    async blob() {
-      consumeGuard()
-      const bytes = await bytesPromise
-      const contentType = responseHeaders.get('content-type') ?? ''
-      return new Blob([bytes], { type: contentType })
-    },
-    get body() {
-      consumeGuard()
-      return bodyStream
-    },
-  }
-}
 
 function _makeShellSession(cmd, o, binaryMode) {
   const id = $__utils_shell_spawn_open.applySync(undefined, [cmd, o], { arguments: { copy: true } })
@@ -432,7 +154,7 @@ function _makeShellSession(cmd, o, binaryMode) {
   const stdinStream = new WritableStream({
     async write(chunk) {
       let rawChunk = chunk
-      if (rawChunk instanceof Uint8Array) rawChunk = rawChunk.buffer
+      if (ArrayBuffer.isView(rawChunk)) rawChunk = exactBuffer(rawChunk)
       await $__utils_shell_spawn_write.apply(undefined, [id, rawChunk], { arguments: { copy: true }, result: { promise: true } })
     },
     async close() {
@@ -442,7 +164,7 @@ function _makeShellSession(cmd, o, binaryMode) {
 
   stdinStream.write = (text) => {
     let rawChunk = text
-    if (rawChunk instanceof Uint8Array) rawChunk = rawChunk.buffer
+    if (ArrayBuffer.isView(rawChunk)) rawChunk = exactBuffer(rawChunk)
     $__utils_shell_spawn_write.applySync(undefined, [id, rawChunk], { arguments: { copy: true } })
   }
   stdinStream.end = () => {
@@ -466,11 +188,42 @@ function _makeShellSession(cmd, o, binaryMode) {
   return session
 }
 
+/** The parts of a form as a list: { name, value, filename, contentType }. */
+function formOf(parts) {
+  const form = new FormData()
+  for (const { name, value, filename, contentType } of parts) {
+    const file = value instanceof Blob || value instanceof Uint8Array
+    form.append(name, file && contentType ? new Blob([value], { type: contentType }) : value, file ? filename : undefined)
+  }
+  return form
+}
+
+/** What a handler of http.server gets: a Request, and what only a server knows. */
+class IncomingRequest extends Request {
+  #closed
+
+  constructor(meta, signal, closed) {
+    super(meta.url, { method: meta.body ? 'POST' : 'GET', headers: meta.headers, body: meta.body, signal })
+    this.#closed = closed
+    Object.defineProperties(this, {
+      method: { value: meta.method, enumerable: true },
+      pathname: { value: meta.pathname, enumerable: true },
+      searchParams: { value: new URLSearchParams(meta.searchParams), enumerable: true },
+    })
+  }
+
+  closed() { return this.#closed }
+  on(event, fn) {
+    if (event !== 'close') throw new Error(`Unknown IncomingRequest event: ${event}`)
+    this.#closed.then(fn)
+  }
+}
+
 globalThis.crypto = {
   randomUUID: () => $__webcrypto_random_uuid.applySync(undefined, []),
   getRandomValues(array) {
-    const buf = $__webcrypto_get_random_values.applySync(undefined, [array.buffer], { arguments: { copy: true }, result: { copy: true } })
-    array.set(new array.constructor(buf))
+    const buf = $__webcrypto_get_random_values.applySync(undefined, [exactBuffer(array, 'crypto.getRandomValues')], { arguments: { copy: true }, result: { copy: true } })
+    new Uint8Array(array.buffer, array.byteOffset, array.byteLength).set(new Uint8Array(buf))
     return array
   },
   subtle: {
@@ -970,48 +723,12 @@ globalThis.utils = {
   },
   http: {
     fetch: async (input, init = {}) => {
-      let url, method, reqHeaders, reqBody
-      if (input instanceof Request) {
-        url        = input.url
-        method     = init.method ?? input.method
-        reqHeaders = new Headers(input.headers)
-        reqBody    = input._body
-        if (input._body != null) {
-          if (input._bodyUsed) throw new TypeError('body already used')
-          input._bodyUsed = true
-        }
-      } else {
-        url        = String(input)
-        method     = init.method ?? 'GET'
-        reqHeaders = new Headers(init.headers)
-        reqBody    = init.body ?? null
-      }
-      if (init.headers) { for (const [k, v] of new Headers(init.headers)) reqHeaders.set(k, v) }
-      if (init.body !== undefined) reqBody = init.body
-
-      let serializedBody = reqBody
-      let isStream = false
-      if (reqBody instanceof FormData) {
-        serializedBody = reqBody._toWire()
-      } else if (reqBody instanceof URLSearchParams) {
-        serializedBody = reqBody.toString()
-        if (!reqHeaders.has('content-type')) {
-          reqHeaders.set('content-type', 'application/x-www-form-urlencoded')
-        }
-      } else if (reqBody instanceof Blob) {
-        serializedBody = { type: 'Buffer', data: Array.from(reqBody._bytes) }
-        if (!reqHeaders.has('content-type') && reqBody.type) {
-          reqHeaders.set('content-type', reqBody.type)
-        }
-      } else if (reqBody instanceof Uint8Array) {
-        serializedBody = { type: 'Buffer', data: Array.from(reqBody) }
-      } else if (reqBody instanceof ReadableStream) {
-        isStream = true
-      }
-
-      const opts = { method, headers: Object.fromEntries(reqHeaders.entries()) }
-      const signal = init.signal ?? null
+      if (Array.isArray(init?.body)) init = { ...init, body: formOf(init.body) }
+      const request = new Request(input, init)
+      const { address, signal } = requestDetails(request)
       signal?.throwIfAborted()
+      const body = takeSource(request)
+      const opts = { method: request.method, headers: Object.fromEntries(request.headers) }
       const failure = (msg, code) => signal?.aborted ? signal.reason : __failure(msg, code)
       const signalArgs = signal
         ? [(abortCb) => {
@@ -1021,117 +738,32 @@ globalThis.utils = {
           }]
         : []
 
-      let _bodyUsed = false
-      function consumeGuard() {
-        if (_bodyUsed) throw new TypeError('body already used')
-        _bodyUsed = true
-      }
-
-      if (isStream) {
-        const reader = reqBody.getReader()
-        const streamResponseHeaders = new Headers()
-        let streamStreamController = null
-        const streamChunks = []
-        let streamResolveMeta, streamRejectMeta
-        const streamMetaPromise = new Promise((res, rej) => { streamResolveMeta = res; streamRejectMeta = rej })
-        const streamBytesPromise = new Promise((resolve, reject) => {
-          let metaReceived = false
-          const onChunk = async (chunk, chunkMeta) => {
-            if (!metaReceived) {
-              metaReceived = true
-              for (const [k, v] of chunkMeta.headers) streamResponseHeaders.set(k, v)
-              streamResolveMeta(chunkMeta)
-              return
-            }
-            if (chunk != null) {
-              const bytes = new Uint8Array(chunk)
-              streamChunks.push(bytes)
-              if (streamStreamController) streamStreamController.enqueue(bytes)
-            }
-          }
-          const onEnd = async () => {
-            if (streamStreamController) streamStreamController.close()
-            const total = streamChunks.reduce((n, c) => n + c.byteLength, 0)
-            const merged = new Uint8Array(total)
-            let offset = 0
-            for (const c of streamChunks) { merged.set(c, offset); offset += c.byteLength }
-            resolve(merged)
-          }
-          const onError = async (msg, code) => {
-            if (streamStreamController) streamStreamController.error(failure(msg, code))
-            streamRejectMeta(failure(msg, code))
-            reject(failure(msg, code))
-          }
-          $__utils_http_body_reader.apply(
-            undefined,
-            [url, { ...opts }, async () => {
-              const { done, value } = await reader.read()
-              if (done) return null
-              return value.buffer
-            }, onChunk, onEnd, onError, ...signalArgs],
-            { arguments: { reference: true }, result: { promise: true } }
-          )
-        })
-        streamBytesPromise.catch(() => {}) // see bytesPromise below
-        const streamMeta = await streamMetaPromise
-        const streamBodyStream = new ReadableStream({
-          start(c) { streamStreamController = c },
-        })
-        return _makeResponse(streamMeta, streamResponseHeaders, streamBytesPromise, streamBodyStream, consumeGuard)
-      }
-
-      const responseHeaders = new Headers()
-      let streamController = null
-      const chunks = []
-      let resolveMeta, rejectMeta
-      const metaPromise = new Promise((res, rej) => { resolveMeta = res; rejectMeta = rej })
-
-      const bytesPromise = new Promise((resolve, reject) => {
-        let metaReceived = false
-        const onChunk = async (chunk, chunkMeta) => {
-          if (!metaReceived) {
-            metaReceived = true
-            for (const [k, v] of chunkMeta.headers) responseHeaders.set(k, v)
-            resolveMeta(chunkMeta)
-            return
-          }
-          if (chunk != null) {
-            const bytes = new Uint8Array(chunk)
-            chunks.push(bytes)
-            if (streamController) streamController.enqueue(bytes)
+      const incoming = incomingStream()
+      return new Promise((resolve, reject) => {
+        const onChunk = async (chunk, meta) => {
+          if (chunk != null) incoming.push(new Uint8Array(chunk))
+          else {
+            const { headers, hasBody, ...rest } = meta
+            resolve(responseFrom({ ...rest, type: 'basic' }, headers, hasBody ? incoming.stream : null))
           }
         }
-        const onEnd = async () => {
-          if (streamController) streamController.close()
-          const total = chunks.reduce((n, c) => n + c.byteLength, 0)
-          const merged = new Uint8Array(total)
-          let offset = 0
-          for (const c of chunks) { merged.set(c, offset); offset += c.byteLength }
-          resolve(merged)
-        }
+        const onEnd = async () => incoming.end()
         const onError = async (msg, code) => {
-          if (streamController) streamController.error(failure(msg, code))
-          rejectMeta(failure(msg, code))
+          incoming.fail(failure(msg, code))
           reject(failure(msg, code))
         }
-        const fetchArgs = [url, { ...opts, body: serializedBody }, onChunk, onEnd, onError, ...signalArgs]
-        $__utils_http_fetch.apply(
-          undefined,
-          fetchArgs,
-          { arguments: { reference: true }, result: { promise: true } }
-        )
+        const options = { arguments: { reference: true }, result: { promise: true } }
+        if (!(body instanceof ReadableStream)) {
+          $__utils_http_fetch.apply(undefined, [address, { ...opts, body }, onChunk, onEnd, onError, ...signalArgs], options)
+          return
+        }
+        const reader = body.getReader()
+        const pullChunk = async () => {
+          const { done, value } = await reader.read()
+          return done ? null : exactBuffer(value, 'A body stream')
+        }
+        $__utils_http_body_reader.apply(undefined, [address, opts, pullChunk, onChunk, onEnd, onError, ...signalArgs], options)
       })
-
-      // A request that fails rejects this too. Unhandled, that would surface as an error of whatever
-      // the isolate does next, such as the next input of a REPL.
-      bytesPromise.catch(() => {})
-      const meta = await metaPromise
-
-      const bodyStream = new ReadableStream({
-        start(c) { streamController = c },
-      })
-
-      return _makeResponse(meta, responseHeaders, bytesPromise, bodyStream, consumeGuard)
     },
     server(port, opts = {}) {
       const id = $__utils_http_server_create.applySync(undefined, [port, opts], { arguments: { copy: true } })
@@ -1142,67 +774,18 @@ globalThis.utils = {
         on(event, handler) {
           if (event !== 'request') throw new Error(`Unknown http.server event: ${event}`)
           $__utils_http_server_set_handler.applySync(undefined, [id, async (meta) => {
-            const reqHeaders = new Headers(meta.headers)
-            const bodyStream = meta.body
-              ? new ReadableStream({ start(c) { c.enqueue(new Uint8Array(meta.body)); c.close() } })
-              : null
-
             const abortCtrl = new AbortController()
             const closedPromise = $__utils_http_server_request_closed
               .apply(undefined, [id, meta.reqId], { result: { promise: true } })
             closedPromise.then(() => abortCtrl.abort())
 
-            const req = Object.assign(Object.create(null), {
-              method: meta.method,
-              url: meta.url,
-              pathname: meta.pathname,
-              searchParams: new URLSearchParams(meta.searchParams),
-              headers: reqHeaders,
-              body: bodyStream,
-              bodyUsed: false,
-              signal: abortCtrl.signal,
-              closed() { return closedPromise },
-              on(event, fn) {
-                if (event !== 'close') throw new Error(`Unknown IncomingRequest event: ${event}`)
-                closedPromise.then(fn)
-              },
-              async text() {
-                if (!meta.body) return ''
-                return new TextDecoder().decode(new Uint8Array(meta.body))
-              },
-              async json() { return JSON.parse(await this.text()) },
-              async blob() {
-                if (!meta.body) return new Blob([], { type: '' })
-                return new Blob([new Uint8Array(meta.body)], { type: meta.headers['content-type'] ?? '' })
-              },
-            })
-
+            const req = new IncomingRequest(meta, abortCtrl.signal, closedPromise)
             const response = await handler(req)
             const resHeaders = {}
-            if (response.headers) response.headers.forEach((v, k) => { resHeaders[k] = v })
-            let bodyData = null
-            if (response._body != null) {
-              if (response._body instanceof ReadableStream) {
-                const reader = response._body.getReader()
-                const chunks = []
-                while (true) {
-                  const { value, done } = await reader.read()
-                  if (done) break
-                  chunks.push(value)
-                }
-                const total = new Uint8Array(chunks.reduce((n, c) => n + c.byteLength, 0))
-                let offset = 0
-                for (const c of chunks) { total.set(c, offset); offset += c.byteLength }
-                bodyData = total.buffer.slice(total.byteOffset, total.byteOffset + total.byteLength)
-              } else if (response._body instanceof Uint8Array) {
-                bodyData = response._body.buffer.slice(response._body.byteOffset, response._body.byteOffset + response._body.byteLength)
-              } else if (response._body instanceof Blob) {
-                const ab = await response._body.arrayBuffer()
-                bodyData = ab
-              } else {
-                bodyData = new TextEncoder().encode(String(response._body)).buffer
-              }
-            }
+            if (response.headers) response.headers.forEach((v, k) => { if (k !== 'set-cookie') resHeaders[k] = v })
+            const cookies = response.headers?.getSetCookie?.() ?? []
+            if (cookies.length) resHeaders['set-cookie'] = cookies
+            const bodyData = response instanceof Response && response.body ? await response.arrayBuffer() : null
             return {
               status: response.status,
               statusText: response.statusText,
@@ -1875,35 +1458,10 @@ const __runeRuntimeContext = typeof $__rune_runtime_context !== 'undefined'
   : { lifecycle: __runeLifecycle, format: 'text', plain: false, isTTY: false }
 
 globalThis.__crunes_createStepSignal = () => {
-  const listeners = new Set()
-  const signal = {
-    aborted: false,
-    reason: undefined,
-    onabort: null,
-    addEventListener(type, fn) {
-      if (type === 'abort' && typeof fn === 'function') listeners.add(fn)
-    },
-    removeEventListener(type, fn) {
-      if (type === 'abort') listeners.delete(fn)
-    },
-    throwIfAborted() {
-      if (signal.aborted) throw signal.reason ?? new Error('Aborted')
-    },
-  }
-  const abort = (reason) => {
-    if (signal.aborted) return
-    signal.aborted = true
-    signal.reason = reason ?? new Error('Aborted')
-    if (typeof signal.onabort === 'function') {
-      try { signal.onabort({ type: 'abort', target: signal }) } catch {}
-    }
-    for (const fn of listeners) {
-      try { fn({ type: 'abort', target: signal }) } catch {}
-    }
-  }
-  globalThis.__crunes_stepSignal = signal
-  globalThis.__crunes_abortStep = abort
-  return signal
+  const controller = new AbortController()
+  globalThis.__crunes_stepSignal = controller.signal
+  globalThis.__crunes_abortStep = (reason) => controller.abort(reason ?? new Error('Aborted'))
+  return controller.signal
 }
 
 function __renderRuneHelp(path) {
