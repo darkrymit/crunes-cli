@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises'
+import { registerHooks } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import ivm from 'isolated-vm'
 import { closestMatch } from '../../cli/argv.js'
@@ -19,10 +20,44 @@ function extraNames(source) {
   return [...new Set(names)].filter(name => name && !UTILS_NAMES.has(name)).sort()
 }
 
+const PACKAGE_OF_PLUGIN = '/plugin.js?crunes-package='
+let hooked = false
+
+/**
+ * An npm package of a plugin, from the folder crunes installed it in. That is not always the folder of
+ * the plugin, where a plain `import` in the host half would look.
+ */
+async function importPackage(name, { pluginKey, entry }) {
+  if (!hooked) {
+    hooked = true
+    registerHooks({
+      resolve(specifier, context, next) {
+        const [folder, wanted] = specifier.split(PACKAGE_OF_PLUGIN)
+        return wanted ? next(decodeURIComponent(wanted), { ...context, parentURL: `${folder}/plugin.js` }) : next(specifier, context)
+      },
+    })
+  }
+  const folder = pathToFileURL(entry.cacheDir ?? entry.path).href
+  try {
+    return await import(/* @vite-ignore */ folder + PACKAGE_OF_PLUGIN + encodeURIComponent(name))
+  } catch (err) {
+    if (err.code !== 'ERR_MODULE_NOT_FOUND' || !err.message.includes(`'${name}'`)) throw err
+    throw new Error(`The plugin "${pluginKey}" needs the npm package "${name}", which is not installed. List it under "dependencies" in plugin.json, then run: crunes plugin update ${pluginKey}`)
+  }
+}
+
 /** V8 says which export is missing, in words that do not help the author of a rune. */
 export function explainMissingUtil(err) {
   const name = /^The requested module '@utils' does not provide an export named '(.+)'$/.exec(err?.message)?.[1]
   if (!name) return err
+  if (name === 'db') {
+    return new Error([
+      'db is a plugin of its own since crunes 0.15. Add it with:', '',
+      '  crunes marketplace add darkrymit/crunes-plugins',
+      '  crunes plugin install crunes-plugins@db',
+      '  crunes plugin trust db',
+    ].join('\n'))
+  }
   const meant = closestMatch(name, [...UTILS_NAMES])
   return new Error(`@utils has no "${name}".${meant ? ` Did you mean "${meant}"?` : ''} If it comes from an extension, install the plugin that has it. \`crunes docs utils\` lists what is there.`)
 }
@@ -112,12 +147,14 @@ function createHost({ pull, checkPermission, find }) {
     constructor(methods) { this.methods = methods }
   }
   const ending = new AbortController()
-  const tools = {
+  const toolsFor = found => ({
     /** An open connection: the rune gets its functions, and crunes calls `close` when the rune forgets. */
     handle: methods => new Handle(methods),
     /** Aborted when the rune ends. */
     signal: ending.signal,
-  }
+    /** Import an npm package the plugin lists under `dependencies`. */
+    import: name => importPackage(name, found),
+  })
   const open = new Map()
   const tables = new Map()
   let lastId = 0
@@ -131,7 +168,7 @@ function createHost({ pull, checkPermission, find }) {
     if (state !== 'trusted') throw untrustedExtensionError(found, state)
     const { default: hostHalf } = await import(/* @vite-ignore */ pathToFileURL(extensionFile(entry.path, extension, 'host')).href)
     if (typeof hostHalf !== 'function') throw new Error(`The host half of the extension "${name}" must export a function as default.`)
-    const table = await hostHalf(tools)
+    const table = await hostHalf(toolsFor(found))
     for (const [fn, { permission, run } = {}] of Object.entries(table)) {
       if (typeof run !== 'function' || !['string', 'function'].includes(typeof permission)) {
         throw new Error(`"${fn}" of the extension "${name}" needs a permission and a run function.`)

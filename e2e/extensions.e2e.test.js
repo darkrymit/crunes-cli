@@ -117,6 +117,37 @@ describe('an extension of a plugin', () => {
     expect(result.code, result.report).toBe(0)
   })
 
+  it('imports its npm packages from where crunes installed them', () => {
+    // A plugin in a folder of its own has its packages elsewhere, in crunes's own folder.
+    const plugin = path.join(project.dir, '..', 'packages')
+    const cache = path.join(project.dir, '..', 'cache')
+    const write = (file, body) => {
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, typeof body === 'string' ? body : JSON.stringify(body))
+    }
+    write(path.join(plugin, '.crunes-plugin', 'plugin.json'), {
+      format: '1', runes: {}, extension: { name: 'pack', host: 'host.js', functions: { load: 'load(name): what the package exports' } },
+    })
+    write(path.join(plugin, 'host.js'), `export default $ => ({ load: { permission: name => 'pack.load:' + name, run: async name => (await $.import(name)).default } })`)
+    write(path.join(cache, 'node_modules', 'esm-only', 'package.json'), { name: 'esm-only', type: 'module', exports: { import: './main.js' } })
+    write(path.join(cache, 'node_modules', 'esm-only', 'main.js'), `import dep from 'dep'\nexport default 'esm with ' + dep`)
+    write(path.join(cache, 'node_modules', 'dep', 'index.js'), `module.exports = 'dep'`)
+    const other = makeProject({
+      '.crunes/config.json': { plugins: { 'mkt@packages': true }, runes: { load: runeEntry('load', ['pack.load:*']) } },
+      [runePath('load')]: `import { pack } from '@utils'
+export async function run() {
+  let missing
+  try { await pack.load('absent') } catch (err) { missing = err.message }
+  return [await pack.load('esm-only'), await pack.load('dep'), missing].join('\\n')
+}`,
+    })
+    other.writeStore({ 'plugins.json': { format: '1', plugins: { 'mkt@packages': { version: '1.0.0', path: plugin, cacheDir: cache, local: true, consentedPermissions: {} } } } })
+    other.run(['-y', 'plugin', 'trust', 'packages'])
+    const result = other.run(['run', 'load'])
+    other.cleanup()
+    expect(result.stdout, result.report).toContain('esm with dep\ndep\nThe plugin "mkt@packages" needs the npm package "absent", which is not installed.')
+  })
+
   it('is shown by docs, plugin list and doctor', () => {
     expect(project.run(['docs', 'utils']).stdout).toContain('notes  Notebooks (mkt@notebook)')
     expect(project.run(['docs', 'utils', 'notes']).stdout).toContain('open(title): a notebook with add(line)')

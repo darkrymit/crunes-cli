@@ -385,6 +385,13 @@ describe('guidance', () => {
     expect(await docs({ configRoot: without, namespaces: ['notes'] })).toContain('Not turned on here: crunes plugin enable mkt@notebook')
   })
 
+  it('says where db went', async () => {
+    const { explainMissingUtil } = await import('../../src/rune/isolation/extensions.js')
+    const { message } = explainMissingUtil(new Error("The requested module '@utils' does not provide an export named 'db'"))
+    expect(message).toContain('crunes plugin install crunes-plugins@db')
+    expect(message).toContain('crunes plugin trust db')
+  })
+
   it('says what does not fit when host and plugin.json differ', async () => {
     write(join(pluginDir, '.crunes-plugin', 'plugin.json'), plugin({ ...EXTENSION, functions: { ...EXTENSION.functions, extra: 'extra()' } }))
     await expect(rune(`return 'ran'`)).rejects.toThrow('The extension "notes" and its plugin.json do not name the same functions: extra')

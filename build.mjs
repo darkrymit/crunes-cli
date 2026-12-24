@@ -76,11 +76,7 @@ for (const file of await readdir(API_DIR)) {
   if (CREATE_REQUIRE_LINE.test(source)) for (const [, spec] of source.matchAll(LAZY_REQUIRE)) lazyLibraries.add(spec)
 }
 
-// Database drivers load through `import()`, for the same reason.
-const DRIVERS = ['pg', 'mysql2/promise']
-for (const spec of DRIVERS) lazyLibraries.add(spec)
-
-// The same for the data behind `crunes docs`, and the drivers, in the one-file program.
+// The same for the data behind `crunes docs`, in the one-file program.
 const loadApartPlugin = {
   name: 'load-apart',
   setup(build) {
@@ -90,7 +86,6 @@ const loadApartPlugin = {
       copyFileSync(`src/docs/generated/${file}`, `dist/docs-data/${file}`)
       return { path: `./docs-data/${file}`, external: true }
     })
-    build.onResolve({ filter: new RegExp(`^(${DRIVERS.join('|')})$`) }, args => ({ path: `#vendor/${vendorName(args.path)}`, external: true }))
   },
 }
 

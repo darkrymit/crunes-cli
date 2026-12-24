@@ -14,7 +14,6 @@ import { createArchiveUtils } from './archive.js'
 import { createCacheUtils } from './cache.js'
 import { createSqliteUtils } from './sqlite.js'
 import { createWsUtils } from './ws.js'
-import { createDbUtils } from './db.js'
 import { createNotifyUtils } from './notify.js'
 import { createStdinUtils } from './stdin.js'
 import { isGlobMatch } from '../../shared/match.js'
@@ -49,7 +48,6 @@ export function createUtils(dir, checkPermission = null, pluginDir = null, permi
   /** What to close once the rune has ended, beside what the namespaces below keep themselves. */
   const closers = []
   let _ws
-  let _db
   let _archive
   let _yaml
   let _xml
@@ -83,9 +81,6 @@ export function createUtils(dir, checkPermission = null, pluginDir = null, permi
     get ws() {
       return _ws ??= createWsUtils(checkPermission)
     },
-    get db() {
-      return _db ??= createDbUtils(dir, checkPermission)
-    },
     notify:  createNotifyUtils(checkPermission),
     stdin:   createStdinUtils({ allowStdin, stream: stdin }),
     trackChild,
@@ -100,7 +95,6 @@ export function createUtils(dir, checkPermission = null, pluginDir = null, permi
       if (_ws) _ws.dispose()
       utils.http.disposeServers()
       utils.http.disposeRequests()
-      if (_db) await _db.dispose()
       for (const close of closers) await close()
       utils.shell.dispose()
       await Promise.all(stopped)

@@ -1236,38 +1236,6 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
     return utils.ws._getWsServerConn(connId).closed()
   }))
 
-  const dbHandles = new Map()
-  let nextDbHandle = 0
-
-  setGlobal('$__utils_db_connect', new ivm.Reference(async (connectionString) => {
-    const handle = await utils.db.connect(connectionString)
-    const id = String(nextDbHandle++)
-    dbHandles.set(id, handle)
-    return id
-  }))
-  setGlobal('$__utils_db_query', new ivm.Reference(async (id, sql, params) => {
-    const handle = dbHandles.get(id)
-    if (!handle) throw new Error(`Invalid db handle: ${id}`)
-    return handle.query(sql, params || [])
-  }))
-  setGlobal('$__utils_db_get', new ivm.Reference(async (id, sql, params) => {
-    const handle = dbHandles.get(id)
-    if (!handle) throw new Error(`Invalid db handle: ${id}`)
-    const row = await handle.get(sql, params || [])
-    return row !== null ? row : null
-  }))
-  setGlobal('$__utils_db_exec', new ivm.Reference(async (id, sql, params) => {
-    const handle = dbHandles.get(id)
-    if (!handle) throw new Error(`Invalid db handle: ${id}`)
-    return handle.exec(sql, params || [])
-  }))
-  setGlobal('$__utils_db_close', new ivm.Reference(async (id) => {
-    const handle = dbHandles.get(id)
-    if (!handle) return
-    await handle.close()
-    dbHandles.delete(id)
-  }))
-
   setGlobal('$__utils_crypt_hash', new ivm.Reference((algorithm, data) => {
     return hash(algorithm, data)
   }))
