@@ -76,6 +76,25 @@ describe('messages, patterns and names', () => {
       return [log.map(x => x instanceof ArrayBuffer ? x.byteLength : x), attempt(() => new MessagePort()), new MessageEvent('m', { data: 1, origin: 'o' }).origin, new MessageEvent('m').data]`)
   })
 
+  // Timers in the sandbox now and then fire in another order than they were set. Here they always do.
+  it('MessageChannel keeps the order when timers do not, and closes after the last message', async () => {
+    expect(await inSandbox(`const out = []
+      for (const listenAfter of [0, 2, 5]) {
+        const held = []
+        globalThis.setTimeout = callback => { held.push(callback) }
+        const { port1, port2 } = new MessageChannel(), got = []
+        port1.addEventListener('close', () => got.push('closed'))
+        for (let n = 0; n <= 5; n++) {
+          if (n === listenAfter) port1.onmessage = e => got.push(e.data)
+          if (n < 5) port2.postMessage(n)
+        }
+        port2.close()
+        while (held.length) held.pop()()
+        out.push(got.join())
+      }
+      return out.join(' ')`)).toBe(Array(3).fill('0,1,2,3,4,closed').join(' '))
+  })
+
   it('URLPattern matches like Node', async () => {
     await sameAsNode(`
       const make = (...a) => attempt(() => { const p = new URLPattern(...a); return [p.protocol, p.hostname, p.port, p.pathname, p.search, p.hash, p.hasRegExpGroups] })

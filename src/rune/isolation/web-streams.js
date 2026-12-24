@@ -111,8 +111,10 @@ let connect
 
 export class MessagePort extends EventTarget {
   #other = null
-  // Messages that came before start(); null from then on.
-  #waiting = []
+  // What is still to be delivered. Timers may fire in another order than they were set, so each one
+  // delivers the oldest event here and not one of its own.
+  #events = []
+  #started = false
   #onmessage = null
 
   static {
@@ -133,32 +135,33 @@ export class MessagePort extends EventTarget {
     const data = structuredClone(message, Array.isArray(options) ? { transfer: options } : options)
     const { transfer = [] } = Array.isArray(options) ? {} : options ?? {}
     if ([...transfer].includes(this)) throw new DOMException('A port cannot be sent through itself', 'DataCloneError')
-    const other = this.#other
-    if (!other) return
-    setTimeout(() => {
-      if (other.#waiting) other.#waiting.push(data)
-      else other.#deliver(data)
-    })
+    this.#other?.#queue(new MessageEvent('message', { data }))
   }
 
   start() {
-    const waiting = this.#waiting ?? []
-    this.#waiting = null
-    if (waiting.length) setTimeout(() => { for (const data of waiting) this.#deliver(data) })
+    if (this.#started) return
+    this.#started = true
+    for (let i = this.#events.length; i > 0; i--) setTimeout(() => this.#deliverNext())
   }
 
   close() {
     const other = this.#other
     if (!other) return
-    this.#other = null
-    // What was posted before is still delivered.
-    setTimeout(() => {
-      other.#other = null
-      for (const port of [this, other]) port.dispatchEvent(new Event('close'))
-    })
+    this.#other = other.#other = null
+    for (const port of [this, other]) {
+      const event = new Event('close')
+      // What was posted before is still delivered; a port that never started has nobody waiting for that.
+      if (port.#started) port.#queue(event)
+      else setTimeout(() => port.dispatchEvent(event))
+    }
   }
 
-  #deliver(data) { this.dispatchEvent(new MessageEvent('message', { data })) }
+  #queue(event) {
+    this.#events.push(event)
+    if (this.#started) setTimeout(() => this.#deliverNext())
+  }
+
+  #deliverNext() { this.dispatchEvent(this.#events.shift()) }
 
   get onmessage() { return this.#onmessage }
   set onmessage(listener) {
