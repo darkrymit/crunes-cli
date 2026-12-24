@@ -43,14 +43,16 @@ const __stdinIsTTY = Boolean($__stdin_is_tty)
 
 import { TextEncoder, TextDecoder, URL, URLSearchParams, atob, btoa, structuredClone, exactBuffer } from './web-globals.js'
 import { AbortController, AbortSignal, CustomEvent, DOMException, Event, EventTarget } from './web-events.js'
-import { Blob, FormData, Headers, Request, Response, incomingStream, requestDetails, responseFrom, takeSource } from './web-fetch.js'
-import { ReadableStream, WritableStream, TransformStream, ByteLengthQueuingStrategy, CountQueuingStrategy } from 'web-streams-polyfill'
+import { Blob, File, FormData, Headers, Request, Response, requestDetails, responseFrom, takeSource } from './web-fetch.js'
+import {
+  CompressionStream, Crypto, CryptoKey, DecompressionStream, MessageChannel, MessageEvent, MessagePort, Performance, SubtleCrypto,
+  TextDecoderStream, TextEncoderStream, URLPattern, asKey, compileStreaming, instantiateStreaming, navigator, performance,
+} from './web-streams.js'
+import * as streamClasses from 'web-streams-polyfill'
 
-globalThis.ReadableStream = ReadableStream
-globalThis.WritableStream = WritableStream
-globalThis.TransformStream = TransformStream
-globalThis.ByteLengthQueuingStrategy = ByteLengthQueuingStrategy
-globalThis.CountQueuingStrategy = CountQueuingStrategy
+const { ReadableStream, WritableStream } = streamClasses
+
+for (const [name, streamClass] of Object.entries(streamClasses)) globalThis[name] = streamClass
 
 globalThis.EventTarget = EventTarget
 globalThis.Event = Event
@@ -63,6 +65,7 @@ globalThis.AbortController = AbortController
 globalThis.AbortSignal = AbortSignal
 
 globalThis.Blob = Blob
+globalThis.File = File
 
 globalThis.Headers = Headers
 
@@ -72,45 +75,25 @@ globalThis.URLSearchParams = URLSearchParams
 
 globalThis.URL = URL
 
-class TextEncoderStream {
-  constructor() {
-    const encoder = new TextEncoder()
-    const transform = new TransformStream({
-      transform(chunk, controller) {
-        controller.enqueue(encoder.encode(chunk))
-      }
-    })
-    this.readable = transform.readable
-    this.writable = transform.writable
-  }
-}
-
-class TextDecoderStream {
-  constructor(label = 'utf-8', options = {}) {
-    const decoder = new TextDecoder(label, options)
-    const transform = new TransformStream({
-      transform(chunk, controller) {
-        const text = decoder.decode(chunk, { stream: true })
-        if (text) controller.enqueue(text)
-      },
-      flush(controller) {
-        const remaining = decoder.decode()
-        if (remaining) controller.enqueue(remaining)
-      }
-    })
-    this.readable = transform.readable
-    this.writable = transform.writable
-  }
-}
-
 globalThis.TextEncoderStream = TextEncoderStream
 globalThis.TextDecoderStream = TextDecoderStream
+globalThis.CompressionStream = CompressionStream
+globalThis.DecompressionStream = DecompressionStream
+
+globalThis.MessageChannel = MessageChannel
+globalThis.MessageEvent = MessageEvent
+globalThis.MessagePort = MessagePort
+globalThis.URLPattern = URLPattern
+globalThis.navigator = navigator
+WebAssembly.compileStreaming = compileStreaming
+WebAssembly.instantiateStreaming = instantiateStreaming
 
 globalThis.structuredClone = structuredClone
 globalThis.queueMicrotask = (fn) => Promise.resolve().then(fn)
 globalThis.btoa = btoa
 globalThis.atob = atob
-globalThis.performance = { now: () => $__performance_now.applySync(undefined, []) }
+globalThis.performance = performance
+globalThis.Performance = Performance
 
 globalThis.Request = Request
 
@@ -122,6 +105,7 @@ function _makeShellSession(cmd, o, binaryMode) {
   const createHybridReadable = (streamType, binary) => {
     let controller
     const listeners = []
+    const decoder = binary ? null : new TextDecoder()
 
     const stream = new ReadableStream({
       start(c) { controller = c }
@@ -131,13 +115,17 @@ function _makeShellSession(cmd, o, binaryMode) {
       listeners.push({ event, callback })
     }
 
-    const handleData = (ab) => {
-      const chunk = binary ? new Uint8Array(ab) : new TextDecoder().decode(ab)
+    const handleChunk = (chunk) => {
+      if (!chunk.length) return
       if (controller) { try { controller.enqueue(chunk) } catch (e) {} }
       for (const l of listeners) { if (l.event === 'data') l.callback(chunk) }
     }
 
+    // A character may be cut between two pieces; the decoder keeps its first part.
+    const handleData = (ab) => handleChunk(binary ? new Uint8Array(ab) : decoder.decode(ab, { stream: true }))
+
     const handleEnd = () => {
+      if (decoder) handleChunk(decoder.decode())
       if (controller) { try { controller.close() } catch (e) {} }
       for (const l of listeners) { if (l.event === 'end') l.callback() }
     }
@@ -219,14 +207,14 @@ class IncomingRequest extends Request {
   }
 }
 
-globalThis.crypto = {
+globalThis.crypto = Object.setPrototypeOf({
   randomUUID: () => $__webcrypto_random_uuid.applySync(undefined, []),
   getRandomValues(array) {
     const buf = $__webcrypto_get_random_values.applySync(undefined, [exactBuffer(array, 'crypto.getRandomValues')], { arguments: { copy: true }, result: { copy: true } })
     new Uint8Array(array.buffer, array.byteOffset, array.byteLength).set(new Uint8Array(buf))
     return array
   },
-  subtle: {
+  subtle: Object.setPrototypeOf({
     digest: (alg, data) => {
       const buf = exactBuffer(data)
       return $__webcrypto_subtle_digest.apply(undefined, [alg, buf], { arguments: { copy: true }, result: { promise: true, copy: true } })
@@ -249,25 +237,28 @@ globalThis.crypto = {
       return $__webcrypto_subtle_decrypt.apply(undefined, [alg, key, buf], { arguments: { copy: true }, result: { promise: true, copy: true } })
     },
     generateKey: (alg, extractable, usages) =>
-      $__webcrypto_subtle_generate_key.apply(undefined, [alg, extractable, usages], { arguments: { copy: true }, result: { promise: true, copy: true } }),
+      $__webcrypto_subtle_generate_key.apply(undefined, [alg, extractable, usages], { arguments: { copy: true }, result: { promise: true, copy: true } }).then(asKey),
     importKey: (format, keyData, alg, extractable, usages) => {
       const data = ArrayBuffer.isView(keyData) ? exactBuffer(keyData) : keyData
-      return $__webcrypto_subtle_import_key.apply(undefined, [format, data, alg, extractable, usages], { arguments: { copy: true }, result: { promise: true, copy: true } })
+      return $__webcrypto_subtle_import_key.apply(undefined, [format, data, alg, extractable, usages], { arguments: { copy: true }, result: { promise: true, copy: true } }).then(asKey)
     },
     exportKey: (format, key) =>
       $__webcrypto_subtle_export_key.apply(undefined, [format, key], { arguments: { copy: true }, result: { promise: true, copy: true } }),
     deriveKey: (alg, baseKey, derivedAlg, extractable, usages) =>
-      $__webcrypto_subtle_derive_key.apply(undefined, [alg, baseKey, derivedAlg, extractable, usages], { arguments: { copy: true }, result: { promise: true, copy: true } }),
+      $__webcrypto_subtle_derive_key.apply(undefined, [alg, baseKey, derivedAlg, extractable, usages], { arguments: { copy: true }, result: { promise: true, copy: true } }).then(asKey),
     deriveBits: (alg, baseKey, length) =>
       $__webcrypto_subtle_derive_bits.apply(undefined, [alg, baseKey, length], { arguments: { copy: true }, result: { promise: true, copy: true } }),
     wrapKey: (format, key, wrappingKey, wrapAlg) =>
       $__webcrypto_subtle_wrap_key.apply(undefined, [format, key, wrappingKey, wrapAlg], { arguments: { copy: true }, result: { promise: true, copy: true } }),
     unwrapKey: (format, wrappedData, unwrappingKey, unwrapAlg, unwrappedAlg, extractable, usages) => {
       const buf = exactBuffer(wrappedData)
-      return $__webcrypto_subtle_unwrap_key.apply(undefined, [format, buf, unwrappingKey, unwrapAlg, unwrappedAlg, extractable, usages], { arguments: { copy: true }, result: { promise: true, copy: true } })
+      return $__webcrypto_subtle_unwrap_key.apply(undefined, [format, buf, unwrappingKey, unwrapAlg, unwrappedAlg, extractable, usages], { arguments: { copy: true }, result: { promise: true, copy: true } }).then(asKey)
     },
-  },
-}
+  }, SubtleCrypto.prototype),
+}, Crypto.prototype)
+globalThis.Crypto = Crypto
+globalThis.SubtleCrypto = SubtleCrypto
+globalThis.CryptoKey = CryptoKey
 
 globalThis.utils = {
   fs: {
@@ -410,10 +401,8 @@ globalThis.utils = {
       if (hasStdinStream) {
         stdinStreamId = 'shell_stdin_' + Math.random().toString(36).slice(2)
         delete opts.stdin
-      } else if (o && o.stdin instanceof Uint8Array) {
-        opts.stdin = { type: 'Buffer', data: Array.from(o.stdin) }
-      } else if (o && o.stdin && typeof o.stdin === 'object' && o.stdin.buffer) {
-        opts.stdin = { type: 'Buffer', data: Array.from(new Uint8Array(o.stdin.buffer)) }
+      } else if (ArrayBuffer.isView(o?.stdin)) {
+        opts.stdin = { type: 'Buffer', data: Array.from(new Uint8Array(exactBuffer(o.stdin))) }
       }
       
       const promise = $__utils_shell_exec.apply(
@@ -465,10 +454,8 @@ globalThis.utils = {
       if (hasStdinStream) {
         stdinStreamId = 'shell_stdin_' + Math.random().toString(36).slice(2)
         delete opts.stdin
-      } else if (o && o.stdin instanceof Uint8Array) {
-        opts.stdin = { type: 'Buffer', data: Array.from(o.stdin) }
-      } else if (o && o.stdin && typeof o.stdin === 'object' && o.stdin.buffer) {
-        opts.stdin = { type: 'Buffer', data: Array.from(new Uint8Array(o.stdin.buffer)) }
+      } else if (ArrayBuffer.isView(o?.stdin)) {
+        opts.stdin = { type: 'Buffer', data: Array.from(new Uint8Array(exactBuffer(o.stdin))) }
       }
 
       const promise = $__utils_shell_exec.apply(
@@ -738,32 +725,28 @@ globalThis.utils = {
           }]
         : []
 
-      const incoming = incomingStream()
-      return new Promise((resolve, reject) => {
-        const onChunk = async (chunk, meta) => {
-          if (chunk != null) incoming.push(new Uint8Array(chunk))
-          else {
-            const { headers, hasBody, ...rest } = meta
-            resolve(responseFrom({ ...rest, type: 'basic' }, headers, hasBody ? incoming.stream : null))
-          }
-        }
-        const onEnd = async () => incoming.end()
-        const onError = async (msg, code) => {
-          incoming.fail(failure(msg, code))
-          reject(failure(msg, code))
-        }
-        const options = { arguments: { reference: true }, result: { promise: true } }
-        if (!(body instanceof ReadableStream)) {
-          $__utils_http_fetch.apply(undefined, [address, { ...opts, body }, onChunk, onEnd, onError, ...signalArgs], options)
-          return
-        }
+      const options = { arguments: { reference: true }, result: { promise: true, copy: true } }
+      const send = () => {
+        if (!(body instanceof ReadableStream)) return $__utils_http_fetch.apply(undefined, [address, { ...opts, body }, ...signalArgs], options)
         const reader = body.getReader()
         const pullChunk = async () => {
           const { done, value } = await reader.read()
           return done ? null : exactBuffer(value, 'A body stream')
         }
-        $__utils_http_body_reader.apply(undefined, [address, opts, pullChunk, onChunk, onEnd, onError, ...signalArgs], options)
-      })
+        return $__utils_http_body_reader.apply(undefined, [address, opts, pullChunk, ...signalArgs], options)
+      }
+      const orFail = promise => promise.catch(err => { throw failure(err.message, err.code) })
+
+      const { bodyId, headers, ...meta } = await orFail(send())
+      const stream = bodyId === null ? null : new ReadableStream({
+        async pull(controller) {
+          const piece = await orFail($__utils_http_body_next.apply(undefined, [bodyId], { result: { promise: true, copy: true } }))
+          if (piece === null) controller.close()
+          else controller.enqueue(new Uint8Array(piece))
+        },
+        cancel() { $__utils_http_body_cancel.applySync(undefined, [bodyId]) },
+      }, { highWaterMark: 0 })
+      return responseFrom({ ...meta, type: 'basic' }, headers, stream)
     },
     server(port, opts = {}) {
       const id = $__utils_http_server_create.applySync(undefined, [port, opts], { arguments: { copy: true } })

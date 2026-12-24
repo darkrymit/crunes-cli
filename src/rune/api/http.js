@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { openDownload } from './download.js'
 
 export class FetchError extends Error {
   constructor(message, { cause } = {}) {
@@ -230,6 +231,8 @@ export function createHttpUtils(checkPermission, { answerLimitMs = ANSWER_LIMIT_
 
   const serverSessions = new Map()
   let nextServerId = 0
+  const downloads = new Map()
+  let nextDownloadId = 1
 
   return {
     fetch,
@@ -244,6 +247,29 @@ export function createHttpUtils(checkPermission, { answerLimitMs = ANSWER_LIMIT_
       const s = serverSessions.get(id)
       if (!s) throw new Error(`Invalid http server session: ${id}`)
       return s
+    },
+    /** Starts to read a response's body and returns the number to ask for it with. */
+    _openDownload(body, onEnd) {
+      const id = nextDownloadId++
+      downloads.set(id, openDownload(body, onEnd))
+      return id
+    },
+    async _nextOfDownload(id) {
+      try {
+        const piece = await downloads.get(id).next()
+        if (piece === null) downloads.delete(id)
+        return piece
+      } catch (err) {
+        downloads.delete(id)
+        throw err
+      }
+    },
+    _cancelDownload(id) {
+      downloads.get(id)?.cancel()
+      downloads.delete(id)
+    },
+    disposeDownloads() {
+      for (const id of [...downloads.keys()]) this._cancelDownload(id)
     },
     disposeServers() {
       for (const s of serverSessions.values()) s.close().catch(() => {})

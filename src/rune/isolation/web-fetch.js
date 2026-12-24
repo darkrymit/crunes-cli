@@ -7,32 +7,64 @@ import { AbortController, AbortSignal } from './web-events.js'
 
 const encode = text => new TextEncoder().encode(text)
 
+// Set by the class: a rune must not be able to reach it.
+let blobBytes
+
 export class Blob {
-  constructor(parts = [], { type = '' } = {}) {
-    this.type = type
-    const chunks = []
-    for (const part of parts) {
-      if (typeof part === 'string') {
-        chunks.push(new TextEncoder().encode(part))
-      } else if (part instanceof Uint8Array) {
-        chunks.push(part)
-      } else if (part instanceof Blob) {
-        chunks.push(part._bytes)
-      } else if (part instanceof ArrayBuffer) {
-        chunks.push(new Uint8Array(part))
-      } else {
-        chunks.push(new TextEncoder().encode(String(part)))
-      }
-    }
-    this._bytes = joined(chunks)
+  #bytes
+  #type
+
+  static {
+    blobBytes = blob => blob.#bytes
   }
-  get size() { return this._bytes.length }
-  async text() { return new TextDecoder().decode(this._bytes) }
-  async arrayBuffer() { return this._bytes.buffer.slice(this._bytes.byteOffset, this._bytes.byteOffset + this._bytes.byteLength) }
-  slice(start = 0, end = this._bytes.length, contentType = '') {
-    return new Blob([this._bytes.slice(start, end)], { type: contentType })
+
+  constructor(parts = [], options) {
+    if (typeof parts !== 'object' || parts === null || typeof parts[Symbol.iterator] !== 'function') throw new TypeError('Blob: a list of parts is needed')
+    this.#bytes = joined(Array.from(parts, part => {
+      if (part instanceof Blob) return part.#bytes
+      return part instanceof ArrayBuffer || ArrayBuffer.isView(part) ? bytesOf(part) : encode(part)
+    }))
+    const type = String(options?.type ?? '')
+    this.#type = /[^\x20-\x7e]/.test(type) ? '' : type.toLowerCase()
   }
+
+  get size() { return this.#bytes.length }
+  get type() { return this.#type }
+  async bytes() { return this.#bytes.slice() }
+  async arrayBuffer() { return this.#bytes.slice().buffer }
+  async text() { return new TextDecoder().decode(this.#bytes) }
+  slice(start, end, type) { return new Blob([this.#bytes.subarray(start, end)], { type }) }
+  stream() { return bytesStream(this.#bytes) }
+  get [Symbol.toStringTag]() { return 'Blob' }
 }
+
+export class File extends Blob {
+  #name
+  #lastModified
+
+  constructor(parts, name, options) {
+    if (arguments.length < 2) throw new TypeError('File: a list of parts and a name are needed')
+    super(parts, options)
+    this.#name = String(name).toWellFormed()
+    this.#lastModified = Math.trunc(Number(options?.lastModified ?? Date.now())) || 0
+  }
+
+  get name() { return this.#name }
+  get lastModified() { return this.#lastModified }
+  get [Symbol.toStringTag]() { return 'File' }
+}
+
+/** Asks for nothing until it is read, so that merely looking at a `body` does not count as reading. */
+function bytesStream(bytes) {
+  let at = 0
+  return new ReadableStream({
+    pull(controller) {
+      if (at < bytes.length) controller.enqueue(bytes.slice(at, at += PIECE_BYTES))
+      if (at >= bytes.length) controller.close()
+    },
+  }, { highWaterMark: 0 })
+}
+const PIECE_BYTES = 1 << 16
 
 function joined(chunks) {
   const all = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0))
@@ -123,7 +155,10 @@ export class FormData {
 
   #entry(method, name, value, filename) {
     if (value instanceof Uint8Array) value = new Blob([value], { type: 'application/octet-stream' })
-    if (value instanceof Blob) return { name: String(name).toWellFormed(), value, filename: String(filename ?? value.name ?? 'blob') }
+    if (value instanceof Blob) {
+      const same = value instanceof File && filename === undefined
+      return { name: String(name).toWellFormed(), value: same ? value : new File([value], filename ?? 'blob', { type: value.type, lastModified: value.lastModified }) }
+    }
     if (filename !== undefined) throw new TypeError(`FormData.${method}: only a Blob or a Uint8Array can have a file name`)
     return { name: String(name).toWellFormed(), value: String(value).toWellFormed() }
   }
@@ -153,11 +188,11 @@ export class FormData {
       const boundary = '----crunes-form-' + crypto.randomUUID().replaceAll('-', '')
       const lines = text => text.replace(/\r\n|\r|\n/g, '\r\n')
       const quoted = text => text.replace(/\n/g, '%0A').replace(/\r/g, '%0D').replace(/"/g, '%22')
-      const parts = form.#entries.flatMap(({ name, value, filename }) => {
+      const parts = form.#entries.flatMap(({ name, value }) => {
         const head = `--${boundary}\r\nContent-Disposition: form-data; name="${quoted(lines(name))}"`
-        return filename === undefined
+        return typeof value === 'string'
           ? [encode(`${head}\r\n\r\n${lines(value)}\r\n`)]
-          : [encode(`${head}; filename="${quoted(filename)}"\r\nContent-Type: ${value.type || 'application/octet-stream'}\r\n\r\n`), value._bytes, encode('\r\n')]
+          : [encode(`${head}; filename="${quoted(value.name)}"\r\nContent-Type: ${value.type || 'application/octet-stream'}\r\n\r\n`), blobBytes(value), encode('\r\n')]
       })
       return { bytes: joined([...parts, encode(`--${boundary}--\r\n`)]), type: `multipart/form-data; boundary=${boundary}` }
     }
@@ -171,7 +206,7 @@ function extractBody(body) {
     if (body.locked || body._disturbed) throw new TypeError('The body is a stream that is already being read')
     return { source: body }
   }
-  if (body instanceof Blob) return { source: body._bytes, type: body.type }
+  if (body instanceof Blob) return { source: blobBytes(body), type: body.type }
   if (body instanceof FormData) {
     const { bytes, type } = encodeForm(body)
     return { source: bytes, type }
@@ -216,14 +251,7 @@ class Body {
 
   get body() {
     if (this.#source instanceof Uint8Array) {
-      const bytes = this.#source
-      // Asks for nothing until it is read, so that merely looking at `body` does not count as reading.
-      this.#source = new ReadableStream({
-        pull(controller) {
-          if (bytes.length) controller.enqueue(bytes.slice())
-          controller.close()
-        },
-      }, { highWaterMark: 0 })
+      this.#source = bytesStream(this.#source)
     }
     return this.#source
   }
@@ -252,7 +280,7 @@ class Body {
     const entries = await $__web_form_parse.apply(undefined, [await this.bytes(), type], { arguments: { copy: true }, result: { promise: true, copy: true } })
     const form = new FormData()
     for (const { name, value, file } of entries) {
-      if (file) form.append(name, Object.assign(new Blob([file.bytes], { type: file.type }), { name: file.name }))
+      if (file) form.append(name, new File([file.bytes], file.name, { type: file.type }))
       else form.append(name, value)
     }
     return form
@@ -378,24 +406,4 @@ export class Response extends Body {
   }
 
   get [Symbol.toStringTag]() { return 'Response' }
-}
-
-/** A stream that is filled from outside, and asks for nothing by itself. */
-export function incomingStream() {
-  const waiting = []
-  let finish = null
-  let wake = () => {}
-  const stream = new ReadableStream({
-    async pull(controller) {
-      while (!waiting.length && !finish) await new Promise(resolve => { wake = resolve })
-      if (waiting.length) controller.enqueue(waiting.shift())
-      else finish(controller)
-    },
-  }, { highWaterMark: 0 })
-  return {
-    stream,
-    push(bytes) { waiting.push(bytes); wake() },
-    end() { finish = controller => controller.close(); wake() },
-    fail(reason) { finish = controller => controller.error(reason); wake() },
-  }
 }

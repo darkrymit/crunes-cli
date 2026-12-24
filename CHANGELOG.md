@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Errors for programs**: `PERMISSION_DENIED` in JSON output, with the granting command as `hint`, and `USAGE_ERROR` for wrong flags
 - **More of the web standard in sandboxed runes**: `TextDecoder` reads encodings such as latin1 and UTF-16, and works in pieces; `TextEncoder.encodeInto`; `structuredClone` keeps dates, maps, sets, bytes and references to itself; `URL` knows every kind of address and names like `münchen.de`, its parts can be set, and `URL.canParse` and `URL.parse` exist; `URLSearchParams` has `size`, `sort` and `forEach`
 - **Requests and events as in Node**: `fetch` gives a real `Response`, with `url`, `redirected`, `arrayBuffer`, `bytes`, `formData` and `clone`; `Response.json` and `Response.redirect`; `Headers.getSetCookie`; `AbortSignal.any`, `onabort`; listeners with `once`, `signal` and `handleEvent`; `DOMException`
+- **Files, compression and the rest of what Node has** in sandboxed runes: `File`, `Blob.stream` and `bytes`, `CompressionStream` and `DecompressionStream`, `URLPattern`, `MessageChannel`, `navigator.userAgent`, `performance.timeOrigin`, `WebAssembly.compileStreaming`, and the classes behind streams and `crypto`
 - **`rune.context()`**: The lifecycle, output format, plain mode and terminal a rune runs in
 
 ### Fixed
@@ -62,7 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`crypto.subtle` with a part of an array**: Given a `subarray`, it hashed, signed or encrypted the whole array behind it, without an error
 - **Cookies**: Of several `Set-Cookie` headers a rune saw only the last, and `http.server` sent only the last
 - **The signal of a `Request`** was ignored, so a cancelled request was sent anyway
-- **Parts of an array** are sent as they are: `shell.spawn` input and streamed uploads sent the whole array, and `crypto.getRandomValues` failed
+- **Parts of an array** are sent as they are: `shell.spawn` input, streamed uploads and a `DataView` as input of `shell.exec` sent the whole array, and `crypto.getRandomValues` failed
+- **`shell.spawn` output** in other alphabets no longer breaks when a character arrives in two pieces
+- **Downloads**: One that is cancelled ends, and one that is read slowly makes the server wait; both used to go on in the background and fill the memory
 - **`fs.readStream`** no longer breaks a character that falls between two pieces of a file
 - **Error codes reach runes**: `err.code`, such as `ENOENT` for a missing file or `ECONNREFUSED` for a failed `fetch`, was always undefined inside a sandboxed rune
 - **A mistake in a rune's code names its file and line**, as in `at runes/x.js:2:11`; before, only `--verbose` did. An error the rune throws itself stays its message alone

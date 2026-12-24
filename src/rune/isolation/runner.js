@@ -980,32 +980,37 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
   }
   const responseMeta = res => ({
     status: res.status, statusText: res.statusText, url: res.url, redirected: res.redirected,
-    headers: [...res.headers], hasBody: Boolean(res.body),
+    headers: [...res.headers],
   })
-  setGlobal('$__utils_http_fetch', new ivm.Reference(async (urlRef, optsRef, onChunk, onEnd, onError, signalListenerRef) => {
+  const withSystemCode = err => Object.assign(new Error(err.message), { code: systemCode(err) })
+  // A 204, 205 or 304 response, or a HEAD request, has a null body.
+  const answer = (res, ended) => {
+    const bodyId = res.body ? utils.http._openDownload(res.body, err => err ? ended(null, err) : ended(res)) : null
+    if (!res.body) ended(res)
+    return { ...responseMeta(res), bodyId }
+  }
+  setGlobal('$__utils_http_body_next', new ivm.Reference(async (id) => {
+    try {
+      return await utils.http._nextOfDownload(id)
+    } catch (err) {
+      throw withSystemCode(err)
+    }
+  }))
+  setGlobal('$__utils_http_body_cancel', new ivm.Reference((id) => { utils.http._cancelDownload(id) }))
+  setGlobal('$__utils_http_fetch', new ivm.Reference(async (urlRef, optsRef, signalListenerRef) => {
     const url  = urlRef.copySync()
     const opts = optsRef.copySync()
     const signal = await signalFrom(signalListenerRef)
     const ended = recordRequest(url, call)
     try {
       const res = await utils.http.fetch(url, { ...opts, signal })
-      await onChunk.apply(undefined, [null, responseMeta(res)], {
-        arguments: { copy: true }, result: { promise: true }
-      })
-      // A 204, 205 or 304 response, or a HEAD request, has a null body.
-      if (res.body) {
-        for await (const chunk of res.body) {
-          await onChunk.apply(undefined, [chunk, null], { arguments: { copy: true }, result: { promise: true } })
-        }
-      }
-      ended(res)
-      await onEnd.apply(undefined, [], { result: { promise: true } })
+      return answer(res, ended)
     } catch (err) {
       ended(null, err)
-      await onError.apply(undefined, [err.message, systemCode(err)], { arguments: { copy: true }, result: { promise: true } })
+      throw withSystemCode(err)
     }
   }))
-  setGlobal('$__utils_http_body_reader', new ivm.Reference(async (urlRef, optsRef, pullChunk, onChunk, onEnd, onError, signalListenerRef) => {
+  setGlobal('$__utils_http_body_reader', new ivm.Reference(async (urlRef, optsRef, pullChunk, signalListenerRef) => {
     const url = typeof urlRef === 'object' && urlRef.copySync ? urlRef.copySync() : urlRef
     const opts = typeof optsRef === 'object' && optsRef.copySync ? optsRef.copySync() : optsRef
     const { Readable } = await import('node:stream')
@@ -1031,17 +1036,10 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
     try {
       const signal = await signalFrom(signalListenerRef)
       const res = await utils.http.fetch(url, { ...opts, duplex: 'half', body: nodeReadable, signal })
-      await onChunk.apply(undefined, [null, responseMeta(res)], {
-        arguments: { copy: true }, result: { promise: true }
-      })
-      for await (const chunk of res.body ?? []) {
-        await onChunk.apply(undefined, [chunk, null], { arguments: { copy: true }, result: { promise: true } })
-      }
-      ended(res)
-      await onEnd.apply(undefined, [], { result: { promise: true } })
+      return answer(res, ended)
     } catch (err) {
       ended(null, err)
-      await onError.apply(undefined, [err.message, systemCode(err)], { arguments: { copy: true }, result: { promise: true } })
+      throw withSystemCode(err)
     }
   }))
   setGlobal('$__utils_env_read', new ivm.Reference(async (key, fallback) => {

@@ -15,6 +15,7 @@ The `utils` object injected into every rune at runtime. `index.js` assembles the
 - **yaml.js** — YAML file access with comment-preserving round-trips: `read`, `write`, `modify`.
 - **xml.js** — XML file access (`@_` attribute prefix, `#comment` comments): `read`, `write`, `modify`.
 - **http.js** — Permission-gated HTTP client and server. `fetch(url, opts?)` mirrors the Web Fetch API (also available as global `fetch()` inside runes). `server(port, opts?)` creates an `HttpServerSession` with `open`, `close`, `setHandler`, `_registerWsSession`, `_handleUpgrade`. `compilePath(path)` compiles a path pattern to a named-group regex.
+- **download.js** — `openDownload(body, onEnd)` — reads a response body for a rune, at most 1 MB ahead of it. Used by `http.js`.
 - **ws.js** — Permission-gated WebSocket client and server. `client(url, options)` creates a `WsSession` (open, sendText, sendBinary, close, terminate). `server(portOrHttpSession, opts)` creates a `WsServerSession` with `open`, `getConn`, `close`, `terminate`; each connection is a `WsServerConnSession`. `dispose()` closes all sessions.
 - **env.js** — Permission-gated env var access from `process.env` or `.env` files: `read(key, fallback)`, `has(key)`.
 - **vars.js** — Static key/value vars injected per-rune from project config: `read(key, fallback)`, `has(key)`.
@@ -26,7 +27,7 @@ The `utils` object injected into every rune at runtime. `index.js` assembles the
 - **crypto.js** — Cryptographic utilities: `hash`, `hashAsHex`, `hashAsBase64`, `hmac`, `hmacAsHex`, `hmacAsBase64`, `encrypt`, `decrypt`, `uuid`, `randomHex`, `randomBase64`, `randomBytesFn`.
 - **args-parser.js** — `parseArgs(rawArgs, schema)`, `buildYargsConfig(schema)`, `mapPositionals(parsed, positionals, offset)`, `parseFlags(flagStr)` — converts a rune's `args()` schema into a yargs-parser config and runs the parser. Called by `isolation/runner.js` before invoking `run(parsedArgs)`.
 
-**Sandbox globals:** `setTimeout`, `clearTimeout`, `setInterval`, `clearInterval`, `TextEncoder`, `TextDecoder`, `TextEncoderStream`, `TextDecoderStream`, `atob`, `btoa`, `structuredClone`, `Event`, `CustomEvent`, `EventTarget`, `DOMException`, `AbortController`, `AbortSignal`, `Blob`, `Headers`, `FormData`, `URL`, `URLSearchParams`, `Request`, `Response`, `ReadableStream`, `WritableStream`, `TransformStream`, and `fetch` are available on `globalThis` inside every rune without any import. All other utilities — including `help` — must be imported from `@utils`.
+**Sandbox globals:** `setTimeout`, `clearTimeout`, `setInterval`, `clearInterval`, `TextEncoder`, `TextDecoder`, `TextEncoderStream`, `TextDecoderStream`, `CompressionStream`, `DecompressionStream`, `atob`, `btoa`, `structuredClone`, `Event`, `CustomEvent`, `EventTarget`, `DOMException`, `AbortController`, `AbortSignal`, `Blob`, `File`, `Headers`, `FormData`, `URL`, `URLSearchParams`, `URLPattern`, `MessageChannel`, `Request`, `Response`, `ReadableStream`, `WritableStream`, `TransformStream`, and `fetch` are available on `globalThis` inside every rune without any import. All other utilities — including `help` — must be imported from `@utils`.
 
 ## Related Modules
 

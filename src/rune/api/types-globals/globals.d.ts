@@ -236,28 +236,54 @@ declare namespace globals {
    * Transforms a string ReadableStream to a UTF-8 byte ReadableStream.
    */
   class TextEncoderStream {
+    readonly encoding: string
     readonly readable: ReadableStream<Uint8Array>
     readonly writable: WritableStream<string>
   }
 
   /**
-   * Transforms a UTF-8 byte ReadableStream to a string ReadableStream.
+   * Transforms a ReadableStream of bytes, UTF-8 unless a label says otherwise, to a string ReadableStream.
    */
   class TextDecoderStream {
-    constructor(label?: string, options?: { fatal?: boolean })
+    constructor(label?: string, options?: { fatal?: boolean; ignoreBOM?: boolean })
+    readonly encoding: string
     readonly readable: ReadableStream<string>
     readonly writable: WritableStream<Uint8Array>
   }
 
+  /** Compresses the bytes that go through it, for `stream.pipeThrough()`. */
+  class CompressionStream {
+    constructor(format: 'gzip' | 'deflate' | 'deflate-raw')
+    readonly readable: ReadableStream<Uint8Array>
+    readonly writable: WritableStream<ArrayBuffer | ArrayBufferView>
+  }
+
+  /** Decompresses the bytes that go through it. Fails when they are damaged or end too early. */
+  class DecompressionStream {
+    constructor(format: 'gzip' | 'deflate' | 'deflate-raw')
+    readonly readable: ReadableStream<Uint8Array>
+    readonly writable: WritableStream<ArrayBuffer | ArrayBufferView>
+  }
+
   class Blob {
-    constructor(parts?: (string | Uint8Array | Blob | ArrayBuffer)[], options?: { type?: string })
+    constructor(parts?: Iterable<string | ArrayBuffer | ArrayBufferView | Blob>, options?: { type?: string })
     /** Total byte length of the blob. */
     readonly size: number
     /** MIME type of the blob. */
     readonly type: string
     text(): Promise<string>
     arrayBuffer(): Promise<ArrayBuffer>
+    bytes(): Promise<Uint8Array>
+    stream(): ReadableStream<Uint8Array>
     slice(start?: number, end?: number, contentType?: string): Blob
+  }
+
+  /** A Blob with a name, as in a form. It has nothing to do with the files on disk: use `fs` for those. */
+  class File extends Blob {
+    constructor(parts: Iterable<string | ArrayBuffer | ArrayBufferView | Blob>, name: string, options?: { type?: string; lastModified?: number })
+    readonly name: string
+    /** Milliseconds since 1970. */
+    readonly lastModified: number
   }
 
   class Headers {
@@ -336,6 +362,41 @@ declare namespace globals {
     toJSON(): string
   }
 
+  /** A pattern for web addresses, such as `new URLPattern({ pathname: '/users/:id' })`. */
+  class URLPattern {
+    constructor(input?: string | object, base?: string, options?: { ignoreCase?: boolean })
+    test(input: string | URL | object, base?: string): boolean
+    /** What matched, with the named parts in `groups` (for example `result.pathname.groups.id`), or null. */
+    exec(input: string | URL | object, base?: string): any | null
+  }
+
+  /** Two connected ports; what is posted to one arrives at the other as a copy. */
+  class MessageChannel {
+    constructor()
+    readonly port1: MessagePort
+    readonly port2: MessagePort
+  }
+
+  class MessagePort extends EventTarget {
+    /** Setting it starts the port; with addEventListener('message') call start(). */
+    onmessage: ((event: MessageEvent) => void) | null
+    postMessage(message: any, transfer?: ArrayBuffer[] | { transfer?: ArrayBuffer[] }): void
+    start(): void
+    close(): void
+  }
+
+  class MessageEvent extends Event {
+    constructor(type: string, init?: { data?: any; origin?: string })
+    readonly data: any
+    readonly origin: string
+  }
+
+  /** The clock: now() counts milliseconds from timeOrigin, which is a point in time like Date.now(). */
+  const performance: { now(): number; readonly timeOrigin: number }
+
+  /** `userAgent` is "crunes/<version>". */
+  const navigator: { readonly userAgent: string }
+
   /** Options accepted by http.fetch() and global fetch(). */
   interface RequestInit {
     method?: string
@@ -366,7 +427,7 @@ declare namespace globals {
     blob(): Promise<Blob>
     bytes(): Promise<Uint8Array>
     arrayBuffer(): Promise<ArrayBuffer>
-    /** Files are Blobs with a `name`. */
+    /** Its files are File objects. */
     formData(): Promise<FormData>
     clone(): Response
     /** A response with JSON as its body, and the content type for it. */
@@ -390,7 +451,7 @@ declare namespace globals {
     blob(): Promise<Blob>
     bytes(): Promise<Uint8Array>
     arrayBuffer(): Promise<ArrayBuffer>
-    /** Files are Blobs with a `name`. */
+    /** Its files are File objects. */
     formData(): Promise<FormData>
     clone(): Request
   }

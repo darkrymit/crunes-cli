@@ -1,5 +1,9 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { createServer } from 'node:http'
+import { join } from 'node:path'
+import { rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { runRuneInRepl } from '../../../src/rune/isolation/runner.js'
 import { sandboxTools } from './same-as-node.js'
 
 const { inSandbox, sameAsNode } = sandboxTools(['http.fetch:*::**', 'shell.run:**'])
@@ -7,10 +11,22 @@ const { inSandbox, sameAsNode } = sandboxTools(['http.fetch:*::**', 'shell.run:*
 let server
 let url
 let requests = 0
+let open = 0
+let sentMb = 0
 beforeAll(async () => {
   server = createServer((req, res) => {
     requests++
     if (req.url === '/moved') return res.writeHead(302, { location: '/echo' }).end()
+    if (req.url === '/endless') {
+      open++
+      const timer = setInterval(() => res.write('x'), 5)
+      return res.on('close', () => { open--; clearInterval(timer) })
+    }
+    if (req.url === '/big') {
+      const more = () => { while (sentMb < 60) { sentMb++; if (!res.write(Buffer.alloc(1 << 20))) return res.once('drain', more) } res.end() }
+      sentMb = 0
+      return more()
+    }
     if (req.url === '/empty') return res.writeHead(204).end()
     if (req.url === '/broken') { res.write('part'); return setTimeout(() => res.destroy(), 20) }
     res.setHeader('set-cookie', ['a=1; Expires=Wed, 01 Jan 2031 00:00:00 GMT', 'b=2'])
@@ -78,6 +94,50 @@ describe('fetch', () => {
   it('fails when the server hangs up in the middle, and only where the body is read', async () => {
     await expect(inSandbox(`const r = await fetch('${url}/broken'); if (r.status !== 200) return 'no'; await new Promise(d => setTimeout(d, 80)); return r.text()`)).rejects.toThrow()
     expect(await inSandbox(`const r = await fetch('${url}/broken'); await new Promise(d => setTimeout(d, 80)); return String(r.status)`)).toBe('200')
+  })
+
+  describe('the server is not kept busy', () => {
+    const closed = () => vi.waitFor(() => expect(open).toBe(0), { timeout: 3000 })
+
+    it('when a download is cancelled', async () => {
+      expect(await inSandbox(`const r = (await fetch('${url}/endless')).body.getReader(); await r.read(); await r.cancel(); await new Promise(d => setTimeout(d, 100)); return 'done'`)).toBe('done')
+      await closed()
+    })
+
+    it('when the rune ends without reading the answer', async () => {
+      expect(await inSandbox(`return String((await fetch('${url}/endless')).status)`)).toBe('200')
+      await closed()
+    })
+
+    it('when the signal is aborted while nobody reads', async () => {
+      expect(await inSandbox(`const c = new AbortController(), r = await fetch('${url}/endless', { signal: c.signal }); c.abort(); try { await r.text(); return 'read' } catch (e) { return e.name }`)).toBe('AbortError')
+      await closed()
+    })
+
+    it('when a REPL session ends, and a session goes on after an answer nobody read', async () => {
+      const file = join(tmpdir(), `crunes-repl-${process.pid}.js`)
+      await writeFile(file, `export async function repl() {}\nexport async function inputRepl() { return String((await fetch('${url}/endless')).status) }`)
+      const session = await runRuneInRepl(file, { allow: ['http.fetch:*::**'], deny: [] }, [], tmpdir())
+      try {
+        expect(await session.step({ type: 'line', text: 'a' })).toBe('200')
+        expect(await session.step({ type: 'line', text: 'b' })).toBe('200')
+        expect(open).toBe(2)
+      } finally {
+        await session.dispose()
+        await rm(file)
+      }
+      await closed()
+    })
+
+    it('and has to wait for a slow reader', async () => {
+      expect(await inSandbox(`const r = (await fetch('${url}/big')).body.getReader(); let n = (await r.read()).value.length; await new Promise(d => setTimeout(d, 400)); const early = \`\${n > 0}\`; for (let p; !(p = await r.read()).done;) n += p.value.length; return early + n`)).toBe('true' + 60 * (1 << 20))
+      expect(await inSandbox(`const r = (await fetch('${url}/big')).body.getReader(); await r.read(); await new Promise(d => setTimeout(d, 400)); return 'left'`)).toBe('left')
+      expect(sentMb).toBeLessThan(30)
+    })
+  })
+
+  it('many small answers that nobody reads are no trouble', async () => {
+    expect(await inSandbox(`for (let i = 0; i < 300; i++) await fetch('${url}/x'); return 'done'`)).toBe('done')
   })
 
   it('still sends a list of form parts', async () => {
