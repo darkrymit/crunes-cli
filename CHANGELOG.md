@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **More of the web standard in sandboxed runes**: `TextDecoder` reads encodings such as latin1 and UTF-16, and works in pieces; `TextEncoder.encodeInto`; `structuredClone` keeps dates, maps, sets, bytes and references to itself; `URL` knows every kind of address and names like `münchen.de`, its parts can be set, and `URL.canParse` and `URL.parse` exist; `URLSearchParams` has `size`, `sort` and `forEach`
 - **Requests and events as in Node**: `fetch` gives a real `Response`, with `url`, `redirected`, `arrayBuffer`, `bytes`, `formData` and `clone`; `Response.json` and `Response.redirect`; `Headers.getSetCookie`; `AbortSignal.any`, `onabort`; listeners with `once`, `signal` and `handleEvent`; `DOMException`
 - **Files, compression and the rest of what Node has** in sandboxed runes: `File`, `Blob.stream` and `bytes`, `CompressionStream` and `DecompressionStream`, `URLPattern`, `MessageChannel`, `navigator.userAgent`, `performance.timeOrigin`, `WebAssembly.compileStreaming`, and the classes behind streams and `crypto`
+- **More npm packages in sandboxed runes**: The version for browsers is used when a package has one, which makes `yaml`, `uuid`, `cheerio` and many others work; parts such as `date-fns/format` can be imported, and `module:date-fns` allows them
 - **`rune.context()`**: The lifecycle, output format, plain mode and terminal a rune runs in
 
 ### Fixed
@@ -69,6 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A rune that fails after several requests at once** ended with a crash of Node and a wrong status on Windows
 - **`WebAssembly.compile` and `instantiate`** in sandboxed runes sometimes never finished
 - **Downloads**: One that is cancelled ends, and one that is read slowly makes the server wait; both used to go on in the background and fill the memory
+- **A package that cannot be used** says why in one line, such as what it needs of Node or where it was looked for, instead of a build error
+- **Older packages** with an export named like something of JavaScript, such as `lodash` and `ajv`, could not be imported
 - **`fs.readStream`** no longer breaks a character that falls between two pieces of a file
 - **Error codes reach runes**: `err.code`, such as `ENOENT` for a missing file or `ECONNREFUSED` for a failed `fetch`, was always undefined inside a sandboxed rune
 - **A mistake in a rune's code names its file and line**, as in `at runes/x.js:2:11`; before, only `--verbose` did. An error the rune throws itself stays its message alone

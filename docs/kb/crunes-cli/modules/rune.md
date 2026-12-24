@@ -38,6 +38,16 @@ The expansion has one deliberate exception: a `./**` pattern does not emit its b
 
 **Plugin runes get `fs.read:@plugin/**` automatically** and nothing else. A plugin rune reading a project path without declaring it does not error usefully — the read simply returns nothing, which is the subtlest failure in this module.
 
+## Web standards inside the isolate
+
+A V8 isolate has the JavaScript language and nothing else; `URL`, `fetch` and the rest are crunes's own, in `isolation/web-*.js`. What they must do is a [shared concept](kb:crunes/concepts/sandbox.md).
+
+**The hard parts are borrowed from Node across the boundary**: parsing addresses, decoding text, cloning, compression, cryptography. Rewriting them would add code to every sandbox and mistakes to every rune. A call across costs some 60 µs, so what is short and frequent, such as ordinary UTF-8 text and query strings, is done inside.
+
+**The tests run the same code in the isolate and in Node** (`sameAsNode`) and expect the same result, rather than one written down by hand.
+
+**The body of a response is pulled, not pushed.** The host reads at most 1 MB ahead of the rune. A small answer nobody reads is thereby done with, and a large one makes the server wait instead of filling the memory.
+
 ## Child processes, not in-process calls
 
 A called rune always has its own isolate and its own permission context. `rune.exec` of a sandboxed rune runs it inside the same crunes, because starting another one took about ten times as long as a small rune itself; its result is exactly what `crunes run --format jsonl` would have given. Everything that needs standard streams of its own starts a child crunes: a script rune, `repl`, `stdin`, `rune.spawn` and `rune.job.start`. What is given up is the process boundary: a called rune that crashes Node itself takes its caller with it.
