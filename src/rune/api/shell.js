@@ -216,6 +216,8 @@ export function createShellUtils(dir, checkPermission, { trackChild = () => {}, 
         proc.stdin.end()
       }
 
+      if (!binary) proc.stdout.setEncoding('utf8')
+      proc.stderr.setEncoding('utf8')
       proc.stdout.on('data', chunk => {
         if (binary) {
           stdoutParts.push(chunk)

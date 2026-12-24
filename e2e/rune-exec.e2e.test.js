@@ -34,6 +34,26 @@ function callable(runes, entries = {}, files = {}) {
 }
 
 describe('rune.exec', () => {
+  // Long enough to arrive in several pieces, which are cut anywhere, also inside a character.
+  it('and rune.spawn keep characters whole, however the output is cut', () => {
+    project = makeProject({
+      '.crunes/config.json': { runes: { long: runeEntry('long'), caller: runeEntry('caller', ['rune.run:*']) } },
+      [runePath('long')]: `export async function run(args) { return args._[0] + 'Привіт, світе! 🙂 '.repeat(20000) }`,
+      [runePath('caller')]: `import { rune } from '@utils'
+export async function run() {
+  const out = []
+  for (const start of ['a', 'ab', 'abc', 'abcd']) {
+  const s = rune.spawn('long', [start]); let heard = ''; const end = new Promise(r => s.stdout.on('end', r)); s.stdout.on('data', c => { heard += c }); s.open(); await end
+  const other = await rune.exec('long', [start], { stdin: ' ' })
+  for (const t of [heard, other.stdout]) out.push(t.length > 300000 && !t.includes('\\ufffd'))
+  }
+  return out.join()
+}`,
+    })
+    const { stdout, report } = project.run(['run', 'caller'])
+    expect(stdout.trim(), report.slice(0, 2000)).toBe(Array(8).fill(true).join())
+  })
+
   it('returns the sections, the output as JSON lines and status 0', () => {
     const call = callable({
       report: `import { section } from '@utils'

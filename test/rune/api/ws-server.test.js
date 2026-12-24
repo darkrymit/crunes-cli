@@ -452,3 +452,28 @@ describe('createWsUtils — session lifecycle fixes', () => {
     await expect(session.closed()).resolves.toBeUndefined()
   })
 })
+
+it('two servers at once each talk to their own clients', async () => {
+  const http = createHttpUtils(null), ws = createWsUtils(null)
+  const web = http._getServerSession(http.server(0))
+  openedServers.push(web)
+  const seen = []
+  for (const path of ['/a', '/b']) {
+    const session = ws._getWsServerSession(ws.server(web, { path }))
+    session.setConnectionHandler(fakeRef(async id => {
+      seen.push(id)
+      await ws._getWsServerConn(id).sendText('from ' + path)
+    }))
+    await session.open()
+  }
+  await web.open()
+  const first = path => new Promise((resolve, reject) => {
+    const client = new WebSocket(`ws://127.0.0.1:${web.port}${path}`)
+    client.on('message', data => { resolve(String(data)); client.close() })
+    client.on('error', reject)
+    setTimeout(() => reject(new Error('no message for ' + path)), 2000).unref()
+  })
+  expect(await Promise.all([first('/a'), first('/b')])).toEqual(['from /a', 'from /b'])
+  expect(new Set(seen).size).toBe(2)
+  ws.dispose()
+})

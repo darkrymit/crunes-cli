@@ -230,7 +230,8 @@ export async function handler({
         ...denial,
       }) + '\n')
     }
-    process.exit(denial ? PERMISSION_STATUS : 1)
+    clearInterval(keepAlive)
+    return exitAfterRune(denial ? PERMISSION_STATUS : 1)
   }
 
   function buildHelpText() {

@@ -46,7 +46,7 @@ import { AbortController, AbortSignal, CustomEvent, DOMException, Event, EventTa
 import { Blob, File, FormData, Headers, Request, Response, requestDetails, responseFrom, takeSource } from './web-fetch.js'
 import {
   CompressionStream, Crypto, CryptoKey, DecompressionStream, MessageChannel, MessageEvent, MessagePort, Performance, SubtleCrypto,
-  TextDecoderStream, TextEncoderStream, URLPattern, asKey, compileStreaming, instantiateStreaming, navigator, performance,
+  TextDecoderStream, TextEncoderStream, URLPattern, asKey, compile, compileStreaming, instantiate, instantiateStreaming, navigator, performance,
 } from './web-streams.js'
 import * as streamClasses from 'web-streams-polyfill'
 
@@ -85,6 +85,8 @@ globalThis.MessageEvent = MessageEvent
 globalThis.MessagePort = MessagePort
 globalThis.URLPattern = URLPattern
 globalThis.navigator = navigator
+WebAssembly.compile = compile
+WebAssembly.instantiate = instantiate
 WebAssembly.compileStreaming = compileStreaming
 WebAssembly.instantiateStreaming = instantiateStreaming
 
@@ -520,14 +522,18 @@ globalThis.utils = {
       const createHybridReadable = (streamType) => {
         let controller
         const listeners = []
+        const decoder = new TextDecoder()
         const stream = new ReadableStream({ start(c) { controller = c } })
         stream.on = (event, callback) => { listeners.push({ event, callback }) }
-        const handleData = (ab) => {
-          const chunk = new TextDecoder().decode(ab)
+        const handleChunk = (chunk) => {
+          if (!chunk) return
           try { if (controller) controller.enqueue(chunk) } catch {}
           for (const l of listeners) { if (l.event === 'data') l.callback(chunk) }
         }
+        // A character may be cut between two pieces; the decoder keeps its first part.
+        const handleData = (ab) => handleChunk(decoder.decode(ab, { stream: true }))
         const handleEnd = () => {
+          handleChunk(decoder.decode())
           try { if (controller) controller.close() } catch {}
           for (const l of listeners) { if (l.event === 'end') l.callback() }
         }

@@ -64,7 +64,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Cookies**: Of several `Set-Cookie` headers a rune saw only the last, and `http.server` sent only the last
 - **The signal of a `Request`** was ignored, so a cancelled request was sent anyway
 - **Parts of an array** are sent as they are: `shell.spawn` input, streamed uploads and a `DataView` as input of `shell.exec` sent the whole array, and `crypto.getRandomValues` failed
-- **`shell.spawn` output** in other alphabets no longer breaks when a character arrives in two pieces
+- **Output of `shell.exec`, `shell.spawn`, `rune.spawn` and `rune.exec`** in other alphabets no longer breaks when a character arrives in two pieces
+- **Several `ws.server` at once**: Messages for the clients of one went to those of another
+- **A rune that fails after several requests at once** ended with a crash of Node and a wrong status on Windows
+- **`WebAssembly.compile` and `instantiate`** in sandboxed runes sometimes never finished
 - **Downloads**: One that is cancelled ends, and one that is read slowly makes the server wait; both used to go on in the background and fill the memory
 - **`fs.readStream`** no longer breaks a character that falls between two pieces of a file
 - **Error codes reach runes**: `err.code`, such as `ENOENT` for a missing file or `ECONNREFUSED` for a failed `fetch`, was always undefined inside a sandboxed rune

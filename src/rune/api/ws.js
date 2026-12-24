@@ -110,6 +110,9 @@ class WsSession {
   }
 }
 
+// One count for all servers: a connection is looked up by its number alone.
+let nextConnId = 0
+
 class WsServerConnSession {
   constructor(socket, id, url, pathname, search, headersJson) {
     this.id = id
@@ -201,7 +204,6 @@ class WsServerSession {
     this._connSessions = new Map()
     this._closedResolve = null
     this._closedPromise = new Promise(r => { this._closedResolve = r })
-    this._connIdCounter = 0
   }
 
   get port() {
@@ -245,7 +247,7 @@ class WsServerSession {
         const search   = parsed.search
         const headersJson    = JSON.stringify(Object.fromEntries(Object.entries(request.headers)))
         const pathParamsJson = JSON.stringify(params ?? {})
-        const connId = String(this._connIdCounter++)
+        const connId = String(nextConnId++)
         const conn   = new WsServerConnSession(socket, connId, url, pathname, search, headersJson)
         this._connSessions.set(connId, conn)
         socket.on('close', () => this._connSessions.delete(connId))

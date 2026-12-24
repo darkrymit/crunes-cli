@@ -248,9 +248,12 @@ async function moduleBytes(source) {
   if (response.headers.get('content-type')?.toLowerCase() !== 'application/wasm') throw new TypeError('WebAssembly: the content type of the answer must be application/wasm')
   return response.arrayBuffer()
 }
-// WebAssembly.compile() and instantiate() at times never finish inside an isolate; the constructors always do.
-export const compileStreaming = async source => new WebAssembly.Module(await moduleBytes(source))
-export const instantiateStreaming = async (source, imports) => {
-  const module = await compileStreaming(source)
+// V8's own compile() and instantiate() at times never finish inside an isolate; the constructors always do.
+export const compile = async bytes => new WebAssembly.Module(bytes)
+export const instantiate = async (source, imports) => {
+  if (source instanceof WebAssembly.Module) return new WebAssembly.Instance(source, imports)
+  const module = new WebAssembly.Module(source)
   return { module, instance: new WebAssembly.Instance(module, imports) }
 }
+export const compileStreaming = async source => compile(await moduleBytes(source))
+export const instantiateStreaming = async (source, imports) => instantiate(await moduleBytes(source), imports)

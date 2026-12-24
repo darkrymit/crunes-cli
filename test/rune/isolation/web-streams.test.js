@@ -105,6 +105,14 @@ describe('programs', () => {
       return heard + ' ' + pulled`, SHELL)).toBe('ж€🙂 ж€🙂')
   })
 
+  // Long enough to arrive in several pieces; the start moves where they are cut.
+  it('shell.exec keeps characters whole in output and errors', async () => {
+    const program = start => `${node} -e "const t='${start}'+'Привіт, світе! 🙂 '.repeat(20000);process.stdout.write(t);process.stderr.write(t)"`
+    expect(await inSandbox(`const out = []
+      for (const cmd of ${JSON.stringify(['', 'a', 'ab', 'abc'].map(program))}) { const r = await shell.exec(cmd); for (const t of [r.stdout, r.stderr]) out.push(t.length > 300000 && !t.includes('\\ufffd')) }
+      return out.join()`, SHELL)).toBe(Array(8).fill(true).join())
+  })
+
   it('shell.exec gets exactly the bytes of a view as input', async () => {
     const program = JSON.stringify(`${node} -e "process.stdin.pipe(process.stdout)"`)
     expect(await inSandbox(`const b = new TextEncoder().encode('XXhelloXX'); const out = []
@@ -112,3 +120,13 @@ describe('programs', () => {
       return out.join()`, SHELL)).toBe('hello,hello')
   })
 })
+
+it('WebAssembly always finishes, also many times in a row', async () => {
+  await sameAsNode(`
+    const empty = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])
+    for (let i = 0; i < 300; i++) { await WebAssembly.compile(empty); await WebAssembly.instantiate(empty) }
+    // One function "f" that calls the imported m.g and adds 1.
+    const adds = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 127, 2, 7, 1, 1, 109, 1, 103, 0, 0, 3, 2, 1, 0, 7, 5, 1, 1, 102, 0, 1, 10, 9, 1, 7, 0, 16, 0, 65, 1, 106, 11])
+    const imports = { m: { g: () => 41 } }, both = await WebAssembly.instantiate(adds, imports), alone = await WebAssembly.instantiate(both.module, imports)
+    return [both.instance.exports.f(), alone instanceof WebAssembly.Instance, alone.exports.f(), await settle(() => WebAssembly.compile(new Uint8Array([1, 2, 3]))), await settle(() => WebAssembly.instantiate(adds)), await settle(() => WebAssembly.compile('text'))]`)
+}, 10_000)

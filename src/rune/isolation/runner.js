@@ -530,6 +530,8 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
     }
     utils.trackChild(child)
     let stdout = '', stderr = ''
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
     child.stdout.on('data', chunk => { stdout += chunk })
     child.stderr.on('data', chunk => { stderr += chunk })
     const exitCode = await new Promise(resolve => child.on('close', resolve))

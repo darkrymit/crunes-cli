@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
 import { openDownload } from './download.js'
+import { noteRequest } from '../../shared/exit.js'
 
 export class FetchError extends Error {
   constructor(message, { cause } = {}) {
@@ -213,6 +214,7 @@ export function createHttpUtils(checkPermission, { answerLimitMs = ANSWER_LIMIT_
     const limit = signal ? null : startAnswerLimit(answerLimitMs)
     // While a streamed body is still being sent, the server has nothing to answer yet.
     if (limit && typeof finalBody?.on === 'function') finalBody.on('progress', limit.restart)
+    noteRequest()
     try {
       return await globalThis.fetch(url, { method, headers, body: finalBody, signal: signal ?? limit.signal, ...rest })
     } catch (err) {
