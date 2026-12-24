@@ -119,7 +119,7 @@ export function buildProgram() {
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (namespaces, opts) => {
       const { handler } = await import('../docs/commands/utils.js')
-      await handler({ namespaces, format: opts.format })
+      await handler({ namespaces, format: opts.format, configRoot: configRoot() })
     })
 
   helpGroup
@@ -555,7 +555,7 @@ export function buildProgram() {
 
   plugin
     .command('trust <plugin> [rune]')
-    .description('Review a plugin\'s native runes — scripts that run outside the sandbox — and trust them to run')
+    .description('Review what a plugin runs outside the sandbox — its native runes and its extension — and trust it to run')
     .action(async (name, rune) => {
       const { handler } = await import('../plugin/commands/trust.js')
       await handler({ name, rune: rune ?? null, yes: !!program.opts().yes })

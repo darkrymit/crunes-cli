@@ -35,6 +35,7 @@ import { notingFiles, recordCall, recordCutOff, recordUse } from '../../history/
 import { keepingErrorCodes, systemCode } from './error-code.js'
 import { extractSchema } from './schema-builder.js'
 import { explainMissingBuffer, injectWebHost } from './web-host.js'
+import { explainMissingUtil, utilsWithExtensions } from './extensions.js'
 import { withTimeLimit, DEFAULT_BUSY_LIMIT_MS } from './time-limit.js'
 import { RuneStoppedError, RuneTimeoutError } from '../../core/errors.js'
 
@@ -54,6 +55,9 @@ async function settledWithin(work, ms) {
   clearTimeout(timer)
   return inTime
 }
+
+/** An error in words that help the author of a rune, where V8's own do not. */
+const explained = err => explainMissingUtil(explainMissingBuffer(err))
 
 const DYNAMIC_IMPORT_RE = /\bimport\s*\(/
 
@@ -1533,6 +1537,8 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
   runtime = null,
   // Set when another rune called this one in the same process: { signal } stops it with its caller.
   nested = null,
+  // Where the config is that says which plugins are on, when it is not the project's.
+  configDir = projectDir,
 } = {}) {
   const wrappedOnEvent = onEvent ? (event) => onEvent({ ...event, instanceId, rune: runeKey }) : null
   const augmented = {
@@ -1600,9 +1606,9 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
       effective.deny,
       projectDir,
       pluginDir ?? null,
-      new Map([['@utils', utilsMod]])
+      new Map([['@utils', utilsWithExtensions({ isolate, context, utilsMod, configDir, checkPermission, onDispose: utils.onDispose })]])
     )
-    register(runeMod, runeFile)
+    register(runeMod, runeFile, runeSrc)
     if (isVerbose) console.error(`[crunes:debug] instantiating Module...`)
     await runeMod.instantiate(context, resolve)
     
@@ -1665,7 +1671,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
     if (timedOut) recordCutOff(nested?.call)
     // Nothing but the memory limit ends an isolate before the cleanup below does.
     if (isolate.isDisposed) throw new Error(`Rune "${runeKey ?? 'rune'}" ran out of memory. A rune may use ${isolateMemoryMb} MB.`)
-    throw explainMissingBuffer(err)
+    throw explained(err)
   } finally {
     try {
       if (isVerbose) console.error(`[crunes:debug] disposing Isolate...`)
@@ -1706,6 +1712,7 @@ export async function runPluginRune(pluginDir, pluginCacheDir, runeKey, pluginJs
     instanceId:       opts.instanceId ?? '1',
     runtime:          opts.runtime ?? null,
     nested:           opts.nested ?? null,
+    configDir:        opts.configDir,
   })
 }
 
@@ -1756,9 +1763,9 @@ export async function getArgsSchema(runeFile, effective, projectDir, {
       effective.deny,
       projectDir,
       pluginDir ?? null,
-      new Map([['@utils', utilsMod]])
+      new Map([['@utils', utilsWithExtensions({ isolate, context, utilsMod, configDir: projectDir, checkPermission, onDispose: utils.onDispose, onlySchema: true })]])
     )
-    register(runeMod, runeFile)
+    register(runeMod, runeFile, runeSrc)
     await runeMod.instantiate(context, resolve)
     await runeMod.evaluate({ timeout: isolateTimeoutMs })
     await context.eval('delete globalThis.$__hostRequire')
@@ -1769,7 +1776,7 @@ export async function getArgsSchema(runeFile, effective, projectDir, {
     }
     return schema
   } catch (err) {
-    throw explainMissingBuffer(err)
+    throw explained(err)
   } finally {
     await dispose()
     isolate.dispose()
@@ -1824,9 +1831,9 @@ export async function getReplSchema(runeFile, effective, args, projectDir, {
       effective.deny,
       projectDir,
       pluginDir ?? null,
-      new Map([['@utils', utilsMod]])
+      new Map([['@utils', utilsWithExtensions({ isolate, context, utilsMod, configDir: projectDir, checkPermission, onDispose: utils.onDispose, onlySchema: true })]])
     )
-    register(runeMod, runeFile)
+    register(runeMod, runeFile, runeSrc)
     await runeMod.instantiate(context, resolve)
     await runeMod.evaluate({ timeout: isolateTimeoutMs })
     await context.eval('delete globalThis.$__hostRequire')
@@ -1889,6 +1896,7 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
   onEvent = null,
   instanceId = '1',
   runtime = null,
+  configDir = projectDir,
 } = {}) {
   const wrappedOnEvent = onEvent ? (event) => onEvent({ ...event, instanceId, rune: runeKey }) : null
   const augmented = {
@@ -1907,18 +1915,18 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
   try {
     return await bootRepl({
       isolate, utils, disposeUtils, checkPermission, wrappedOnEvent,
-      runeFile, effective, args, projectDir, nodeModulesDir, pluginDeps, pluginDir, isolateMemoryMb, vars, runeKey, runtime,
+      runeFile, effective, args, projectDir, nodeModulesDir, pluginDeps, pluginDir, isolateMemoryMb, vars, runeKey, runtime, configDir,
     })
   } catch (err) {
     await disposeUtils({ killChildren: true }).catch(() => {})
     if (!isolate.isDisposed) isolate.dispose()
-    throw explainMissingBuffer(err)
+    throw explained(err)
   }
 }
 
 async function bootRepl({
   isolate, utils, disposeUtils, checkPermission, wrappedOnEvent,
-  runeFile, effective, args, projectDir, nodeModulesDir, pluginDeps, pluginDir, isolateMemoryMb, vars, runeKey, runtime,
+  runeFile, effective, args, projectDir, nodeModulesDir, pluginDeps, pluginDir, isolateMemoryMb, vars, runeKey, runtime, configDir,
 }) {
   const context = await isolate.createContext()
 
@@ -1965,9 +1973,9 @@ async function bootRepl({
     effective.deny,
     projectDir,
     pluginDir ?? null,
-    new Map([['@utils', utilsMod]])
+    new Map([['@utils', utilsWithExtensions({ isolate, context, utilsMod, configDir, checkPermission, onDispose: utils.onDispose })]])
   )
-  register(runeMod, runeFile)
+  register(runeMod, runeFile, runeSrc)
   await runeMod.instantiate(context, resolve)
   await runeMod.evaluate()
   await context.eval('delete globalThis.$__hostRequire')
@@ -2045,7 +2053,7 @@ async function bootRepl({
       })
       return await Promise.race([evalPromise, abortPromise])
     } catch (err) {
-      throw explainMissingBuffer(err)
+      throw explained(err)
     } finally {
       signal?.removeEventListener('abort', onAbort)
     }

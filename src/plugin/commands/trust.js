@@ -3,6 +3,7 @@ import * as p from '@clack/prompts'
 import { loadRegistry, resolvePluginKey } from '../registry.js'
 import { loadPluginJson } from '../manifest.js'
 import { isNativeRune, nativeRuneFile, trustDigest, trustState, recordTrust } from '../native.js'
+import { extensionDigest, extensionFile, extensionTrustState, recordExtensionTrust } from '../extension.js'
 import { blockOf } from '../../core/rune-entry.js'
 
 const SHOWN_LINES = 80
@@ -36,6 +37,17 @@ export function describeForReview(pluginKey, runeKey, rune, pluginDir, state) {
   return lines.join('\n')
 }
 
+/** What the host half of an extension says; the sandbox half can do no more than a rune. */
+function describeExtension(pluginKey, extension, pluginDir, state) {
+  return [
+    `${pluginKey}, extension "${extension.name}" — ${state === 'changed' ? 'CHANGED since it was trusted' : state}`,
+    '  runs outside the sandbox, with your full access, when a rune calls it',
+    ...scriptLines(extensionFile(pluginDir, extension, 'host')),
+    '',
+    '  Trust covers this file. What it imports is not shown and not checked again.',
+  ].join('\n')
+}
+
 export async function handler({ name, rune: onlyRune = null, yes = false }) {
   try {
     const registry = await loadRegistry()
@@ -50,7 +62,8 @@ export async function handler({ name, rune: onlyRune = null, yes = false }) {
       natives = natives.filter(([key]) => key === onlyRune)
       if (!natives.length) throw new Error(`"${pluginKey}:${onlyRune}" runs in the sandbox under its declared permissions — there is nothing to trust`)
     }
-    if (!natives.length) {
+    const extension = onlyRune ? null : pluginJson.extension
+    if (!natives.length && !extension) {
       console.log(`Plugin "${pluginKey}" has no native runes — every rune runs in the sandbox.`)
       return
     }
@@ -62,23 +75,37 @@ export async function handler({ name, rune: onlyRune = null, yes = false }) {
       console.log(describeForReview(pluginKey, runeKey, rune, entry.path, state) + '\n')
       if (state !== 'trusted') pending.push({ runeKey, digest })
     }
-    if (!pending.length) {
-      console.log('Every native rune is already trusted in its current form.')
+    let extensionPending = false
+    if (extension) {
+      const state = extensionTrustState(entry, extension)
+      console.log(describeExtension(pluginKey, extension, entry.path, state) + '\n')
+      extensionPending = state !== 'trusted'
+    }
+    const what = [
+      ...(pending.length ? [pending.length === 1 ? 'this rune' : `these ${pending.length} runes`] : []),
+      ...(extensionPending ? ['this extension'] : []),
+    ].join(' and ')
+    if (!what) {
+      console.log(`${extension ? 'Everything here' : 'Every native rune'} is already trusted in its current form.`)
       return
     }
 
     if (!yes) {
       if (!process.stdout.isTTY) {
-        throw new Error('Trusting a native rune is a decision to make after reading it. Run this in a terminal, or pass -y (crunes -y plugin trust …) once you have reviewed it.')
+        throw new Error('Trusting code with your full access is a decision to make after reading it. Run this in a terminal, or pass -y (crunes -y plugin trust …) once you have reviewed it.')
       }
-      const answer = await p.confirm({ message: `Trust ${pending.length === 1 ? 'this rune' : `these ${pending.length} runes`} to run with your full access?` })
+      const answer = await p.confirm({ message: `Trust ${what} to run with your full access?` })
       if (p.isCancel(answer) || answer !== true) {
         console.log('Not trusted.')
         return
       }
     }
     for (const { runeKey, digest } of pending) await recordTrust(pluginKey, runeKey, digest)
-    console.log(`Trusted ${pending.map(t => `${pluginKey}:${t.runeKey}`).join(', ')}. A change to what ${pending.length === 1 ? 'it runs' : 'they run'} needs trusting again.`)
+    if (extensionPending) {
+      await recordExtensionTrust(pluginKey, extensionDigest(entry.path, extension))
+      console.log(`Trusted the extension "${extension.name}" of ${pluginKey}. A change to ${extension.host} needs trusting again.`)
+    }
+    if (pending.length) console.log(`Trusted ${pending.map(t => `${pluginKey}:${t.runeKey}`).join(', ')}. A change to what ${pending.length === 1 ? 'it runs' : 'they run'} needs trusting again.`)
   } catch (err) {
     console.error(`Error: ${err.message}`)
     process.exit(1)

@@ -116,7 +116,7 @@ async function runPluginMatch({ match, pluginJson, projectPerms, projectVars, ke
   const timeout = blockOf(rune, 'run')?.timeout
   const result = await executePluginRune({
     pluginDir, pluginCacheDir, runeKey, pluginJson, projectPerms, projectVars, args,
-    projectDir: dir, opts: timeout == null ? {} : { isolateTimeoutMs: timeout * 1000 }, callChain,
+    projectDir: dir, opts: { configDir: opts.configDir ?? dir, ...(timeout != null && { isolateTimeoutMs: timeout * 1000 }) }, callChain,
     sections: opts.sections ?? null,
     lifecycle: 'run',
     onEvent: opts.onEvent ?? null,
@@ -248,6 +248,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
           onEvent: opts.onEvent ?? null,
           instanceId: opts.instanceId ?? '1',
           runtime: opts.runtime ?? null,
+          configDir,
         })
       }
     }
@@ -272,6 +273,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
           onEvent: opts.onEvent ?? null,
           instanceId: opts.instanceId ?? '1',
           runtime: opts.runtime ?? null,
+          configDir,
           nodeModulesDir: join(getLocalBase(configDir), 'node_modules'),
           pluginDeps: null,
         })
@@ -308,6 +310,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
           onEvent: opts.onEvent ?? null,
           instanceId: opts.instanceId ?? '1',
           runtime: opts.runtime ?? null,
+          configDir,
         })
       }
     }

@@ -107,6 +107,7 @@ export function createModuleResolver(isolate, pluginDir, pluginNodeModules, plug
   const cache = new Map()
   // isolated-vm Module objects expose no .filename property — track it ourselves
   const moduleFilenames = new Map()
+  const moduleSources = new Map()
 
   // Keyed by resolved path, never by specifier: the same file reached as
   // "@project/src/x.js" and as "./src/x.js" must be one module with one copy
@@ -116,7 +117,7 @@ export function createModuleResolver(isolate, pluginDir, pluginNodeModules, plug
     const source = await fs.readFile(absPath, 'utf8')
     const mod = await isolate.compileModule(source, { filename: absPath })
     cache.set(absPath, mod)
-    moduleFilenames.set(mod, absPath)
+    registerModule(mod, absPath, source)
     return mod
   }
 
@@ -129,13 +130,14 @@ export function createModuleResolver(isolate, pluginDir, pluginNodeModules, plug
     return mod
   }
 
-  function registerModule(mod, filename) {
+  function registerModule(mod, filename, source) {
     moduleFilenames.set(mod, filename)
+    moduleSources.set(mod, source)
   }
 
   async function moduleResolver(specifier, referrer) {
-    // Step 0 — virtual modules: pre-compiled modules registered by the host
-    if (virtualModules.has(specifier)) return virtualModules.get(specifier)
+    // Step 0 — virtual modules: what the host makes for a file, given its source
+    if (virtualModules.has(specifier)) return virtualModules.get(specifier)(moduleSources.get(referrer) ?? '')
 
     // Step 0 — @plugin/ prefix: plugin runes only; resolves to pluginRootDir/<path>
     if (specifier.startsWith('@plugin/')) {

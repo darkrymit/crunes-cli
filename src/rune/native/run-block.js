@@ -141,6 +141,7 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
       nested: opts.nested ?? null,
       nodeModulesDir: join(getLocalBase(configDir), 'node_modules'),
       pluginDeps: null,
+      configDir,
       ...(desc.timeout != null && { isolateTimeoutMs: desc.timeout * 1000 }),
     })
   }

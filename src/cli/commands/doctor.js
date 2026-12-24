@@ -12,13 +12,14 @@ import { findProgram } from '../../rune/native/program.js'
 import { loadRegistry } from '../../plugin/registry.js'
 import { loadPluginJson } from '../../plugin/manifest.js'
 import { isNativeRune, trustDigest, trustState } from '../../plugin/native.js'
+import { extensionTrustState } from '../../plugin/extension.js'
 import { resolvePluginRune } from '../../rune/resolver.js'
 import { blockOf, commandRuns, runBlocks } from '../../core/rune-entry.js'
 import { overlay, settle, unmatchedRemovals } from '../../core/extend.js'
 import { expandRules, expandVars } from '../../core/placeholders.js'
 
 /**
- * Audit installed plugins for native runes and their trust status.
+ * Audit installed plugins for native runes and extensions, and their trust status.
  */
 export async function checkPluginNativeTrust(config) {
   const results = []
@@ -41,6 +42,14 @@ export async function checkPluginNativeTrust(config) {
         } else {
           results.push({ ok: false, message: `plugin ${pluginKey}:${runeKey} runs natively outside sandbox and is not yet trusted (run: crunes plugin trust ${pluginKey} ${runeKey})` })
         }
+      }
+      if (pj.extension) {
+        const state = extensionTrustState(regEntry, pj.extension)
+        const why = { trusted: 'trusted', changed: 'changed since trusted', untrusted: 'runs outside sandbox and is not yet trusted' }[state]
+        results.push({
+          ok: state === 'trusted',
+          message: `plugin ${pluginKey} extension "${pj.extension.name}" ${why}${state === 'trusted' ? '' : ` (run: crunes plugin trust ${pluginKey})`}`,
+        })
       }
     } catch {
       // ignore unreadable plugin manifests

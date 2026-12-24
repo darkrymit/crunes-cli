@@ -46,9 +46,10 @@ function wideMeaning(capability, value) {
 /**
  * What to tell someone adding a permission rule: that it is misspelled and will never match, or
  * that it allows a great deal. Advice only, the rule is added either way.
+ * @param {string[]} extensions names of the installed extensions, whose permissions start with them
  * @returns {string[]}
  */
-export function grantWarnings(grant, kind = 'allow') {
+export function grantWarnings(grant, kind = 'allow', extensions = []) {
   if (grant === '*' || grant === '*:*') {
     return kind === 'allow' ? [`"${grant}" lets this rune do everything: any file, any command, any website.`] : []
   }
@@ -56,11 +57,12 @@ export function grantWarnings(grant, kind = 'allow') {
   const capability = colon === -1 ? grant : grant.slice(0, colon)
   const value = colon === -1 ? '' : grant.slice(colon + 1)
 
-  if (!CAPABILITIES.includes(capability)) {
+  const ofExtension = extensions.some(name => capability.startsWith(`${name}.`))
+  if (!ofExtension && !CAPABILITIES.includes(capability)) {
     const suggestion = closestMatch(capability, CAPABILITIES)
     return [`"${capability}" is not a permission crunes knows, so this rule has no effect.${suggestion ? ` Did you mean "${suggestion}"?` : ` Known: ${CAPABILITIES.join(', ')}.`}`]
   }
-  if (WITH_VALUE.includes(capability) && value === '') {
+  if ((ofExtension || WITH_VALUE.includes(capability)) && value === '') {
     return [`"${capability}" needs a value after a colon, such as "${capability}:…", so this rule has no effect.`]
   }
   if (kind !== 'allow') return []

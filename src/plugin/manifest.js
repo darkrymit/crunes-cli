@@ -3,6 +3,7 @@ import path from 'node:path'
 import { isInlineSchema, normaliseJsonSchema } from '../rune/native/schema.js'
 import { assertPlaceholders, usesEnv } from '../core/placeholders.js'
 import { assertSeconds } from '../core/config.js'
+import { UTILS_NAMES } from '../core/utils-names.js'
 
 const PLUGIN_JSON_RELATIVE = '.crunes-plugin/plugin.json'
 
@@ -21,9 +22,35 @@ const RUNE_BLOCK_KEYS = {
   repl: ['command', 'permissions', 'timeout'],
 }
 
+const EXTENSION_KEYS = ['name', 'description', 'host', 'sandbox', 'functions']
+
+function validateExtension(extension) {
+  const at = 'plugin.json: extension'
+  if (!extension || typeof extension !== 'object' || Array.isArray(extension)) throw new Error(`${at} must be an object`)
+  const unknown = Object.keys(extension).filter(key => !EXTENSION_KEYS.includes(key))
+  if (unknown.length) throw new Error(`${at} has unknown field ${unknown.map(key => `"${key}"`).join(', ')}`)
+  const { name, description, functions } = extension
+  if (typeof name !== 'string' || !/^[a-z][a-zA-Z0-9]*$/.test(name)) {
+    throw new Error(`${at}: name must be what a rune imports from @utils: a small letter, then letters and digits`)
+  }
+  if (UTILS_NAMES.has(name)) throw new Error(`${at}: "${name}" is a name crunes uses itself — choose another`)
+  if (description != null && typeof description !== 'string') throw new Error(`${at}: description must be text`)
+  for (const half of ['host', 'sandbox']) {
+    const file = extension[half]
+    if (half === 'sandbox' && file == null) continue
+    const inside = typeof file === 'string' && !path.isAbsolute(file) && !path.normalize(file).startsWith('..')
+    if (!inside || !/\.m?js$/.test(file)) throw new Error(`${at}: ${half} must be a .js file in the plugin`)
+  }
+  const listed = functions && typeof functions === 'object' && !Array.isArray(functions) ? Object.entries(functions) : []
+  if (!listed.length || !listed.every(([key, text]) => typeof text === 'string' && text.startsWith(`${key}(`))) {
+    throw new Error(`${at}: functions must say how each function is called, such as { "open": "open(title): a notebook" }`)
+  }
+}
+
 export function validatePluginJson(json, pluginDir = null) {
   if (json.format !== '1') throw new Error(`plugin.json: unsupported format "${json.format}" (expected "1")`)
   if (!json.runes || typeof json.runes !== 'object') throw new Error('plugin.json: "runes" must be an object')
+  if (json.extension !== undefined) validateExtension(json.extension)
 
   for (const [key, rune] of Object.entries(json.runes)) {
     const at = `plugin.json: rune "${key}"`

@@ -51,6 +51,12 @@ export function formatConsentScreen(pluginName, pluginJson) {
     lines.push('', `They will not run until you review and trust them: crunes plugin trust ${pluginName}`, '')
   }
 
+  if (pluginJson.extension) {
+    const { name, host } = pluginJson.extension
+    lines.push(`Extension "${name}" — adds functions to runes; ${host} runs outside the sandbox, with your full access.\n`)
+    lines.push(`Runes cannot use it until you review and trust it: crunes plugin trust ${pluginName}`, '')
+  }
+
   return lines.join('\n')
 }
 

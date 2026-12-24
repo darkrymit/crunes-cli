@@ -334,9 +334,9 @@ export function makePermissionChecker(effective, ctx = null) {
         checkBatchAndThrow(capability, value, pvs => matchWsServerPermission(value, pvs))
         return
       }
+      // What an extension asks for, such as "notes.open:title".
       default:
-        if (hasWildcardAllow && !hasWildcardDeny) return
-        throw new PermissionError(capability, value ?? '')
+        checkBatchAndThrow(capability, value ?? '', pvs => isWildcardMatch(value ?? '', pvs))
     }
   }
 }

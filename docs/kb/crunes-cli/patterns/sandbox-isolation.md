@@ -26,6 +26,14 @@ This is the pattern's operational consequence and the thing most likely to go wr
 
 Declaring its types is a fourth edit in practice, because `src/rune/api/types-utils/*.d.ts` is what generates the API reference — a capability missing from there works but is undocumented, and the documentation is [generated rather than written](/modules/docs.md).
 
+## An extension of a plugin needs none of the three
+
+Its functions cross through one reference, `$__utils_extension`, which `extensions.js` serves for every extension. It checks the permission, refuses what is not plain data, a stream or a handle, and closes what the rune left open.
+
+`extension-bridge.js` runs on both sides, so it imports nothing. All of it is set up only when a file of the rune imports a name `@utils` does not have: the module resolver then hands that file an `@utils` of its own, with the extension beside crunes's functions. A rune without an extension pays only for one search through its source.
+
+**The name of a function comes from the rune**, which can call the reference directly. So the host looks it up among an object's own properties; a plain lookup would reach `constructor`.
+
 ## Static modules are compiled from source strings
 
 The built-in modules a rune imports are held as source strings and compiled into the isolate at runtime. They stay genuinely sandboxed while remaining real ESM modules that can import one another, which a host-side shim could not offer.

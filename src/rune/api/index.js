@@ -46,6 +46,8 @@ export function createUtils(dir, checkPermission = null, pluginDir = null, permi
     return () => children.delete(stop)
   }
   const trackChild = child => child.on('close', trackStop(() => killProcessTree(child, 'SIGKILL')))
+  /** What to close once the rune has ended, beside what the namespaces below keep themselves. */
+  const closers = []
   let _ws
   let _db
   let _archive
@@ -88,6 +90,7 @@ export function createUtils(dir, checkPermission = null, pluginDir = null, permi
     stdin:   createStdinUtils({ allowStdin, stream: stdin }),
     trackChild,
     trackStop,
+    onDispose: close => closers.push(close),
   }
   return {
     utils,
@@ -98,6 +101,7 @@ export function createUtils(dir, checkPermission = null, pluginDir = null, permi
       utils.http.disposeServers()
       utils.http.disposeRequests()
       if (_db) await _db.dispose()
+      for (const close of closers) await close()
       utils.shell.dispose()
       await Promise.all(stopped)
     }

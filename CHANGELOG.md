@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Files, compression and the rest of what Node has** in sandboxed runes: `File`, `Blob.stream` and `bytes`, `CompressionStream` and `DecompressionStream`, `URLPattern`, `MessageChannel`, `navigator.userAgent`, `performance.timeOrigin`, `WebAssembly.compileStreaming`, and the classes behind streams and `crypto`
 - **More npm packages in sandboxed runes**: The version for browsers is used when a package has one, which makes `yaml`, `uuid`, `cheerio` and many others work; parts such as `date-fns/format` can be imported, and `module:date-fns` allows them
 - **`redirect` of `fetch`**: `"manual"` returns the redirect itself and `"error"` fails; the option had no effect
+- **Extensions**: A plugin can add functions of its own to `@utils`, such as `import { notes } from '@utils'`. `extension` in `plugin.json` names them. The part that needs Node runs outside the sandbox, so it needs `crunes plugin trust` once and again when it changes. Each function asks for a permission that starts with the name of the extension, only plain data, streams and open connections reach the rune, and what a rune leaves open is closed. `crunes docs utils` lists them, and a rune that imports one of a plugin that is not turned on is told which
 - **`rune.context()`**: The lifecycle, output format, plain mode and terminal a rune runs in
 
 ### Fixed

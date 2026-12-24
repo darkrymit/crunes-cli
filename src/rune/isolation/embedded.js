@@ -21,3 +21,4 @@ export const md      = ''
 export const tree    = ''
 export const utils   = result.outputFiles[0].text
 export const console = ''
+export const extensionBridge = ''

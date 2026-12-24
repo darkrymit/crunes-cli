@@ -57,14 +57,16 @@ export async function recordTrust(pluginKey, runeKey, digest) {
   await saveRegistry(registry)
 }
 
+/** A plugin's own name, without its marketplace. */
+export const shortPluginName = pluginKey => pluginKey.slice(pluginKey.indexOf('@') + 1)
+
 /** The refusal for a native plugin rune that has not been trusted in its current form. */
 export function untrustedError(pluginKey, runeKey, state) {
-  const shortName = pluginKey.slice(pluginKey.indexOf('@') + 1)
   const why = state === 'changed'
     ? `has changed since it was trusted — its script, command or schema is not what was reviewed`
     : `runs natively, outside the sandbox, with your full access, and has not been trusted`
   return new Error(
     `Plugin rune "${pluginKey}:${runeKey}" ${why}.\n` +
-    `Review what it runs and trust it with: crunes plugin trust ${shortName} ${runeKey}`
+    `Review what it runs and trust it with: crunes plugin trust ${shortPluginName(pluginKey)} ${runeKey}`
   )
 }

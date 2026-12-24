@@ -24,11 +24,12 @@ export async function saveRegistry(data) {
 export async function registerPlugin(entry) {
   const registry = await loadRegistry()
   const key = `${entry.marketplaceName}@${entry.name}`
-  // Trust in native runes survives a reinstall or update; it is pinned to what was reviewed,
-  // so a rune that changed is refused at run time until trusted again.
-  const trustedNative = registry.plugins[key]?.trustedNative
+  // Trust in native runes and in an extension survives a reinstall or update; it is pinned to what was reviewed,
+  // so one that changed is refused at run time until trusted again.
+  const { trustedNative, trustedExtension } = registry.plugins[key] ?? {}
   registry.plugins[key] = {
     ...(trustedNative && { trustedNative }),
+    ...(trustedExtension && { trustedExtension }),
     version:              entry.version,
     path:                 entry.path,
     cacheDir:             entry.cacheDir ?? entry.path,

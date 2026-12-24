@@ -27,9 +27,11 @@ export async function handler({ format = 'md', projectRoot = process.cwd() } = {
 
   for (const [key, entry] of plugins) {
     let hasNative = false
+    let extension = null
     try {
       if (entry.path) {
         const pj = await loadPluginJson(entry.path)
+        extension = pj.extension?.name ?? null
         hasNative = Object.values(pj.runes ?? {}).some(r => isNativeRune(r))
       }
     } catch {
@@ -38,6 +40,7 @@ export async function handler({ format = 'md', projectRoot = process.cwd() } = {
     const tags = []
     if (enabledIn.has(key)) tags.push(`[enabled: ${enabledIn.get(key)}]`)
     if (hasNative) tags.push('(native runes)')
+    if (extension) tags.push(`(extension: ${extension})`)
     const tagStr = tags.length ? ` ${tags.join(' ')}` : ''
     console.log(`${key}  v${entry.version}${tagStr}`)
   }

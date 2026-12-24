@@ -36,6 +36,12 @@ The trade is against consent fatigue: a user re-approving an unchanged list on e
 
 A plugin rune whose `run` block names a script or program runs outside the sandbox, so install consent — which covers sandbox grants — does not make it runnable. `crunes plugin trust` records, in the registry entry's `trustedNative`, a digest of the run block, the argument schema and the script file; the resolver recomputes it on every run and refuses a rune whose digest is missing or different. `registerPlugin` carries `trustedNative` across a reinstall, which is safe precisely because it is pinned to content: an update that changes nothing keeps its trust, and one that changes the script loses it.
 
+## An extension is trusted by its host half
+
+`extension` in the manifest adds functions to `@utils`; [the concept](kb:crunes/concepts/plugin.md) says what it is for. `extension.js` finds the extensions of all installed plugins and keeps their trust in the registry entry's `trustedExtension`, beside `trustedNative` and carried across a reinstall the same way.
+
+The digest covers the name and the content of the host half only. The sandbox half can do no more than a rune, so a change to it needs no new trust. **Files the host half imports are not covered**, as with a script rune: a change to one of them goes unnoticed. An author who wants all of it reviewed keeps the host half in one file.
+
 ## Gotchas
 
 **The manifest must be at `.crunes-plugin/plugin.json`.** A `plugin.json` at the repository root is not found and not warned about; the install fails with *manifest not found* rather than naming the file it ignored.
