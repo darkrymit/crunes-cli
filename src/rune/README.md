@@ -17,6 +17,6 @@ Everything related to executing context runes: key resolution, sandboxed executi
 ## Related Modules
 
 - `core` — Provides `loadConfig`.
-- `plugin` — Plugin runes are resolved via `loadRegistry` / `loadPluginJson` and executed via `executePluginRune`.
+- `plugin` — Plugin runes are resolved via `loadRegistry` / `loadManifest` and executed via `executePluginRune`.
 - `shared` — `render` formats `Section[]` output to stdout; `output` is used for error reporting.
 - `docs` — `rune.js` handler calls `getArgsSchema` from `isolation/runner.js` to render rune help text.

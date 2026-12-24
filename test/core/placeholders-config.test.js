@@ -3,9 +3,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { validateConfig } from '../../src/core/config.js'
-import { validatePluginJson } from '../../src/plugin/manifest.js'
+import { validateManifest } from '../../src/package/manifest.js'
 import { computeEffectivePermissions } from '../../src/rune/permissions/permissions.js'
-import { formatConsentScreen } from '../../src/plugin/consent.js'
+import { formatConsentScreen } from '../../src/package/consent.js'
 import { collectSkippedRules } from '../../src/cli/commands/doctor.js'
 import { runRunBlock } from '../../src/rune/native/run-block.js'
 
@@ -25,18 +25,18 @@ describe('config layers', () => {
 })
 
 describe('plugin manifest', () => {
-  const manifest = ({ allow = [], vars }) => ({ format: '1', runes: { r: { run: { command: 'r.rune.js', permissions: { allow } }, vars } } })
+  const manifest = ({ allow = [], vars }) => ({ format: '1', kind: 'plugin', runes: { r: { run: { command: 'r.rune.js', permissions: { allow } }, vars } } })
 
   it('takes env and vars in rules', () => {
-    expect(() => validatePluginJson(manifest({ allow: ['fs.read:${env:X}/**', 'fs.read:${vars:roots}/**'], vars: { roots: ['a'] } }))).not.toThrow()
+    expect(() => validateManifest(manifest({ allow: ['fs.read:${env:X}/**', 'fs.read:${vars:roots}/**'], vars: { roots: ['a'] } }))).not.toThrow()
   })
 
   it('refuses env in default vars, which the consent screen would not show', () => {
-    expect(() => validatePluginJson(manifest({ vars: { key: '${env:SECRET}' } }))).toThrow(/rune "r".*vars.*env\.read/)
+    expect(() => validateManifest(manifest({ vars: { key: '${env:SECRET}' } }))).toThrow(/rune "r".*vars.*env\.read/)
   })
 
   it('refuses a placeholder it does not know', () => {
-    expect(() => validatePluginJson(manifest({ allow: ['fs.read:${HOME}'] }))).toThrow('${env:HOME}')
+    expect(() => validateManifest(manifest({ allow: ['fs.read:${HOME}'] }))).toThrow('${env:HOME}')
   })
 })
 

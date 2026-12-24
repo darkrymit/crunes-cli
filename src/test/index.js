@@ -90,6 +90,8 @@ export function setupCrunesTest({
   projectName = undefined,
   allowStdin = true,
   mocks = {},
+  // By name, what `@lib/<name>` exports.
+  libraries = {},
 } = {}) {
   const absCwd = path.resolve(cwd)
   const absProject = projectRoot ? path.resolve(projectRoot) : absCwd
@@ -129,12 +131,14 @@ export function setupCrunesTest({
   }
 
   globalThis.__CRUNES_TEST_UTILS__ = merged
+  globalThis.__CRUNES_TEST_LIBRARIES__ = libraries
 
   return {
     utils: merged,
     async cleanup() {
       if (globalThis.__CRUNES_TEST_UTILS__ === merged) {
         globalThis.__CRUNES_TEST_UTILS__ = null
+        globalThis.__CRUNES_TEST_LIBRARIES__ = null
       }
       await dispose()
     },

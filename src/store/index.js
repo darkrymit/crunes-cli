@@ -38,12 +38,13 @@ export function getProjectsJsonPath() {
   return path.join(getStorePath(), 'projects.json')
 }
 
-export function getPluginsJsonPath() {
-  return path.join(getStorePath(), 'plugins.json')
+export function getPackagesJsonPath() {
+  return path.join(getStorePath(), 'packages.json')
 }
 
-export function getPluginCacheDir(name, version, marketplace = '_local') {
-  return path.join(getStorePath(), 'plugins', marketplace, name, version)
+/** Where an installed package is kept; `list` is `plugins` or `libraries`. */
+export function getPackageCacheDir(list, name, version, marketplace) {
+  return path.join(getStorePath(), list, marketplace, name, version)
 }
 
 export function getPnpmStorePath() {
@@ -65,7 +66,6 @@ export function getSqliteJsonPath() { return path.join(getStorePath(), 'sqlite.j
 
 export async function ensureStoreDirs() {
   const base = getStorePath()
-  await fs.mkdir(path.join(base, 'plugins'), { recursive: true })
   await fs.mkdir(path.join(base, 'marketplaces'), { recursive: true })
   await fs.mkdir(getPnpmStorePath(), { recursive: true })
 }

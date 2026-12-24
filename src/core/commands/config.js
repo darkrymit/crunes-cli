@@ -227,7 +227,7 @@ export async function grantHandler({ rune, grant, kind, repl = false, layer = 'p
   }
   await save({ filePath, raw, configRoot })
   output.success(`Added ${list} "${grant}" to ${rune}.${block} in ${layer} (${filePath})`)
-  const { installedExtensions } = await import('../../plugin/extension.js')
-  const extensions = await installedExtensions(configRoot).catch(() => [])
-  for (const warning of grantWarnings(grant, kind, extensions.map(({ name }) => name))) output.warn(warning)
+  const [{ loadRegistry }, { shortName }] = await Promise.all([import('../../package/registry.js'), import('../../package/kinds.js')])
+  const { libraries } = await loadRegistry()
+  for (const warning of grantWarnings(grant, kind, Object.keys(libraries).map(shortName))) output.warn(warning)
 }

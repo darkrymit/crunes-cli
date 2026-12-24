@@ -198,7 +198,7 @@ function normalizePattern(perm) {
 }
 
 /**
- * Compute effective allow/deny from plugin.json permissions + optional project override.
+ * Compute effective allow/deny from crunes.json permissions + optional project override.
  * Must be namespaced under the requested lifecycle (e.g. `run`). The project's lists replace the
  * plugin's, or extend them when written `allow+`, `allow-`, `deny+`, `deny-`. Placeholders are
  * filled last, from the rune's own vars.
@@ -284,8 +284,7 @@ export function makePermissionChecker(effective, ctx = null) {
       case 'shell.job.start':
       case 'rune.run':
       case 'rune.repl':
-      case 'rune.job.start':
-      case 'db.connect': {
+      case 'rune.job.start': {
         checkBatchAndThrow(capability, value, pvs => isWildcardMatch(value.replace(/\\/g, '/'), pvs))
         return
       }
@@ -334,7 +333,7 @@ export function makePermissionChecker(effective, ctx = null) {
         checkBatchAndThrow(capability, value, pvs => matchWsServerPermission(value, pvs))
         return
       }
-      // What an extension asks for, such as "notes.open:title".
+      // What a library asks for, such as "notes.open:title".
       default:
         checkBatchAndThrow(capability, value ?? '', pvs => isWildcardMatch(value ?? '', pvs))
     }

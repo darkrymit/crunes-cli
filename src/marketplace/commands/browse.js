@@ -4,7 +4,7 @@ export async function handler({ format = 'md' }) {
   const results = await searchMarketplaces('')
 
   if (results.length === 0) {
-    console.log('No plugins found in configured marketplaces.')
+    console.log('No packages found in configured marketplaces.')
     return
   }
 
@@ -14,12 +14,11 @@ export async function handler({ format = 'md' }) {
   }
 
   let currentMarketplace = null
-  for (const plugin of results) {
-    if (plugin._marketplace !== currentMarketplace) {
-      currentMarketplace = plugin._marketplace
+  for (const { kind, marketplace, name, description } of results) {
+    if (marketplace !== currentMarketplace) {
+      currentMarketplace = marketplace
       console.log(`\n${currentMarketplace}`)
     }
-    const desc = plugin.description ? `  — ${plugin.description}` : ''
-    console.log(`  ${plugin.name}${desc}`)
+    console.log(`  ${kind}  ${name}${description ? `  — ${description}` : ''}`)
   }
 }

@@ -8,7 +8,7 @@ import { allCommandsRun, commandRuns, runBlocks } from './rune-entry.js'
 import { assertOperators, fold, settle } from './extend.js'
 import { assertPlaceholders } from './placeholders.js'
 
-const TOP_LEVEL_KEYS = ['format', 'name', 'runes', 'plugins', 'templates', 'marketplaces', 'settings', '$schema']
+const TOP_LEVEL_KEYS = ['format', 'name', 'runes', 'plugins', 'libraries', 'templates', 'marketplaces', 'settings', '$schema']
 const RUNE_ENTRY_KEYS = ['run', 'args', 'repl', 'name', 'description', 'vars', 'plugin']
 const TEMPLATE_ENTRY_KEYS = ['path', 'plugin', 'name', 'description', 'permissions']
 
@@ -27,8 +27,8 @@ function isObject(item) {
 }
 
 export const LAYER = Symbol.for('crunes.layer')
-/** On a loaded config: the lowest layer that turns each plugin on. */
-export const PLUGIN_LAYERS = Symbol.for('crunes.pluginLayers')
+/** On a loaded config: the lowest layer that turns each package on, by list. */
+export const ENABLED_IN = Symbol.for('crunes.enabledIn')
 
 const BLOCKS = ['run', 'args', 'repl']
 
@@ -79,12 +79,14 @@ export function absolutizeEntryPaths(config, baseDir, layer) {
   return out
 }
 
-export function coercePlugins(plugins) {
-  return isObject(plugins) ? { ...plugins } : {}
+/** A map of what is on and off, such as `plugins`. */
+export function switches(map) {
+  return isObject(map) ? { ...map } : {}
 }
 
-export function enabledPluginKeys(config) {
-  return Object.entries(coercePlugins(config?.plugins))
+/** The packages a config turns on, in its `plugins` or its `libraries`. */
+export function enabledKeys(config, list = 'plugins') {
+  return Object.entries(switches(config?.[list]))
     .filter(([, enabled]) => enabled === true)
     .map(([key]) => key)
 }
@@ -94,7 +96,7 @@ export function mergeConfigs(shared, local) {
 
   // 1. Merge Top-level Primitives & simple keys
   for (const [key, value] of Object.entries(local)) {
-    if (key !== 'runes' && key !== 'templates' && key !== 'plugins') {
+    if (key !== 'runes' && key !== 'templates' && key !== 'plugins' && key !== 'libraries') {
       merged[key] = value
     }
   }
@@ -139,9 +141,9 @@ export function mergeConfigs(shared, local) {
     }
   }
 
-  // 3. Merge 'plugins' (boolean map, last layer wins per key)
-  if (shared.plugins || local.plugins) {
-    merged.plugins = { ...coercePlugins(shared.plugins), ...coercePlugins(local.plugins) }
+  // 3. Merge 'plugins' and 'libraries' (boolean maps, last layer wins per key)
+  for (const list of ['plugins', 'libraries']) {
+    if (shared[list] || local[list]) merged[list] = { ...switches(shared[list]), ...switches(local[list]) }
   }
 
   return merged
@@ -389,10 +391,10 @@ export function validateConfig(config, fileName = 'config.json') {
     }
   }
 
-  if (config.plugins && !Array.isArray(config.plugins) && typeof config.plugins === 'object') {
-    for (const [key, value] of Object.entries(config.plugins)) {
+  for (const list of ['plugins', 'libraries']) {
+    for (const [key, value] of Object.entries(switches(config[list]))) {
       if (typeof value !== 'boolean') {
-        throw new Error(`${fileName}: plugins["${key}"] must be true or false, got ${JSON.stringify(value)}`)
+        throw new Error(`${fileName}: ${list}["${key}"] must be true or false, got ${JSON.stringify(value)}`)
       }
     }
   }
@@ -435,25 +437,27 @@ function readLayer(filePath, label, base, layer, unsaved) {
 
 export function loadConfig(dir, { unsaved = null } = {}) {
   const layers = []
-  const pluginLayers = {}
-  const notePlugins = (raw, layer) => { for (const key of enabledPluginKeys(raw)) pluginLayers[key] ??= layer }
+  const enabledIn = { plugins: {}, libraries: {} }
+  const noteEnabled = (raw, layer) => {
+    for (const [list, layerOf] of Object.entries(enabledIn)) for (const key of enabledKeys(raw, list)) layerOf[key] ??= layer
+  }
 
   if (process.env.CRUNES_NO_GLOBAL !== '1') {
     const storeRoot = getStorePath()
     const globalPath = join(storeRoot, 'config.json')
     const globalRaw = readLayer(globalPath, globalPath, storeRoot, 'global', unsaved)
-    notePlugins(globalRaw, 'global')
+    noteEnabled(globalRaw, 'global')
     if (globalRaw) layers.push(absolutizeEntryPaths(globalRaw, storeRoot, 'global'))
   }
 
   const sharedRaw = readLayer(join(dir, '.crunes', 'config.json'), 'config.json', dir, 'project', unsaved)
   const rootless = sharedRaw === null
-  notePlugins(sharedRaw, 'project')
+  noteEnabled(sharedRaw, 'project')
 
   if (sharedRaw) {
     layers.push(absolutizeEntryPaths(sharedRaw, dir, 'project'))
     const localRaw = readLayer(join(dir, '.crunes', 'config.local.json'), 'config.local.json', dir, 'local', unsaved)
-    notePlugins(localRaw, 'local')
+    noteEnabled(localRaw, 'local')
     if (localRaw) layers.push(absolutizeEntryPaths(localRaw, dir, 'local'))
   }
 
@@ -461,6 +465,6 @@ export function loadConfig(dir, { unsaved = null } = {}) {
   settleEntries(merged)
   validateMergedRunBlocks(merged, 'config (merged layers)')
   merged[ROOTLESS] = rootless
-  merged[PLUGIN_LAYERS] = pluginLayers
+  merged[ENABLED_IN] = enabledIn
   return merged
 }

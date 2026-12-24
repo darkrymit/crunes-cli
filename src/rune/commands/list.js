@@ -1,5 +1,5 @@
 import Table from 'cli-table3';
-import { loadConfig, CONFIG_HINT, enabledPluginKeys, LAYER, PLUGIN_LAYERS, ROOTLESS } from '../../core/config.js'
+import { loadConfig, CONFIG_HINT, enabledKeys, LAYER, ENABLED_IN, ROOTLESS } from '../../core/config.js'
 import { enumerateRunes } from '../enumerate.js'
 import { output, useColor } from '../../shared/output.js';
 
@@ -11,7 +11,7 @@ export async function collectListRows({ projectRoot = process.cwd(), configRoot,
   const config = loadConfig(configRoot ?? projectRoot)
   if (global) {
     config.plugins = Object.fromEntries(
-      enabledPluginKeys(config).filter(key => config[PLUGIN_LAYERS][key] === 'global').map(key => [key, true]))
+      enabledKeys(config).filter(key => config[ENABLED_IN].plugins[key] === 'global').map(key => [key, true]))
   }
   const entries = await enumerateRunes(config)
   const rows = entries.map(entry => ({

@@ -3,12 +3,12 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadConfig } from '../../src/core/config.js'
-import { validatePluginJson } from '../../src/plugin/manifest.js'
+import { validateManifest } from '../../src/package/manifest.js'
 import { resolveRuneEntry, runRune } from '../../src/rune/resolver.js'
 
 const KEY = 'mp@p:shell'
 const manifest = repl => ({
-  format: '1', name: 'p', version: '1.0.0',
+  format: '1', kind: 'plugin', name: 'p', version: '1.0.0',
   runes: { shell: { run: 'src/index.rune.js', repl: { command: 'src/index.rune.js', ...repl } } },
 })
 
@@ -21,8 +21,8 @@ describe('repl.timeout', () => {
     process.env.CRUNES_STORE = join(dir, 'store')
     mkdirSync(join(dir, 'store'))
     mkdirSync(join(dir, '.crunes'))
-    mkdirSync(join(dir, 'plugin', '.crunes-plugin'), { recursive: true })
-    writeFileSync(join(dir, 'store', 'plugins.json'), JSON.stringify({ format: '1', plugins: { 'mp@p': { path: join(dir, 'plugin') } } }))
+    mkdirSync(join(dir, 'plugin'), { recursive: true })
+    writeFileSync(join(dir, 'store', 'packages.json'), JSON.stringify({ format: '1', plugins: { 'mp@p': { path: join(dir, 'plugin') } } }))
   })
 
   afterEach(() => {
@@ -32,7 +32,7 @@ describe('repl.timeout', () => {
   })
 
   async function timeoutOf(key, { plugin, runes = {} }) {
-    writeFileSync(join(dir, 'plugin', '.crunes-plugin', 'plugin.json'), JSON.stringify(manifest(plugin)))
+    writeFileSync(join(dir, 'plugin', 'crunes.json'), JSON.stringify(manifest(plugin)))
     writeFileSync(join(dir, '.crunes', 'config.json'), JSON.stringify({ runes, plugins: { 'mp@p': true } }))
     return (await resolveRuneEntry(dir, loadConfig(dir), key)).timeout
   }
@@ -57,7 +57,7 @@ describe('repl.timeout', () => {
   it('must be a positive number of seconds, in a config and in a manifest', async () => {
     await expect(timeoutOf(KEY, { plugin: {}, runes: { [KEY]: { repl: { timeout: '5' } } } })).rejects.toThrow(/repl\.timeout must be a number of seconds/)
     await expect(timeoutOf('m', { plugin: {}, runes: { m: { run: 'm.rune.js', repl: { command: 'm.rune.js', timeout: 0 } } } })).rejects.toThrow(/repl\.timeout/)
-    expect(() => validatePluginJson(manifest({ timeout: -1 }))).toThrow(/repl\.timeout must be a number of seconds/)
+    expect(() => validateManifest(manifest({ timeout: -1 }))).toThrow(/repl\.timeout must be a number of seconds/)
   })
 
   it("run.timeout in a plugin's manifest stops its rune", async () => {
@@ -65,12 +65,12 @@ describe('repl.timeout', () => {
     m.runes.shell.run = { command: 'src/index.rune.js', timeout: 0.5 }
     mkdirSync(join(dir, 'plugin', 'src'))
     writeFileSync(join(dir, 'plugin', 'src', 'index.rune.js'), 'export async function run() { await new Promise(() => {}) }')
-    writeFileSync(join(dir, 'plugin', '.crunes-plugin', 'plugin.json'), JSON.stringify(m))
+    writeFileSync(join(dir, 'plugin', 'crunes.json'), JSON.stringify(m))
     writeFileSync(join(dir, '.crunes', 'config.json'), JSON.stringify({ plugins: { 'mp@p': true } }))
     await expect(runRune(dir, loadConfig(dir), 'shell', [])).rejects.toThrow('timed out after 0.5s')
 
     m.runes.shell.run.timeout = 0
-    expect(() => validatePluginJson(m)).toThrow(/run\.timeout must be a number of seconds/)
+    expect(() => validateManifest(m)).toThrow(/run\.timeout must be a number of seconds/)
   })
 
   it('run.timeout stays unavailable to a plugin override', async () => {

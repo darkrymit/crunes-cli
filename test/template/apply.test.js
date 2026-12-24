@@ -3,17 +3,17 @@ import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
-vi.mock('../../src/plugin/registry.js', () => ({
+vi.mock('../../src/package/registry.js', () => ({
   loadRegistry: vi.fn().mockResolvedValue({ plugins: {} }),
-  resolvePluginKey: vi.fn().mockReturnValue(null),
+  resolvePackageKey: vi.fn().mockReturnValue(null),
 }))
-vi.mock('../../src/plugin/manifest.js', () => ({
-  loadPluginJson: vi.fn(),
+vi.mock('../../src/package/manifest.js', () => ({
+  loadManifest: vi.fn(),
 }))
 
 import { resolveTemplate } from '../../src/template/commands/apply.js'
-import { loadRegistry } from '../../src/plugin/registry.js'
-import { loadPluginJson } from '../../src/plugin/manifest.js'
+import { loadRegistry } from '../../src/package/registry.js'
+import { loadManifest } from '../../src/package/manifest.js'
 
 async function makeTmp() {
   const tmp = await mkdtemp(join(tmpdir(), 'crunes-template-test-'))
@@ -82,7 +82,7 @@ describe('resolveTemplate — plugin template custom path', () => {
     vi.mocked(loadRegistry).mockResolvedValue({
       plugins: { 'mp@myplugin': { path: '/plugins/myplugin' } }
     })
-    vi.mocked(loadPluginJson).mockResolvedValue({
+    vi.mocked(loadManifest).mockResolvedValue({
       templates: {
         greeting: { name: 'Greeting', permissions: { use: { allow: [] } } }
       }
@@ -96,7 +96,7 @@ describe('resolveTemplate — plugin template custom path', () => {
     vi.mocked(loadRegistry).mockResolvedValue({
       plugins: { 'mp@myplugin': { path: '/plugins/myplugin' } }
     })
-    vi.mocked(loadPluginJson).mockResolvedValue({
+    vi.mocked(loadManifest).mockResolvedValue({
       templates: {
         greeting: { path: 'lib/templates/greeting', name: 'Greeting', permissions: { use: { allow: [] } } }
       }
@@ -116,7 +116,7 @@ describe('resolveTemplate — ambiguity message shows full keys', () => {
         'other-market@docker-tools': { path: '/plugins/docker' },
       }
     })
-    vi.mocked(loadPluginJson).mockImplementation(async (dir) => {
+    vi.mocked(loadManifest).mockImplementation(async (dir) => {
       if (dir === '/plugins/git') return { templates: { info: { name: 'Git Info' } } }
       if (dir === '/plugins/docker') return { templates: { info: { name: 'Docker Info' } } }
       throw new Error('unexpected dir')

@@ -11,5 +11,5 @@ Rune template management: list available templates from local config or installe
 ## Related Modules
 
 - `core` — `loadConfig` provides the project's local template registrations.
-- `plugin` — `loadRegistry` and `loadPluginJson` are used to discover templates from installed plugins.
+- `plugin` — `loadRegistry` and `loadManifest` are used to discover templates from installed plugins.
 - `shared` — `output` is used for error and success reporting.

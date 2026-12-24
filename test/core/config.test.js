@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import path from 'node:path'
-import { validateConfig, mergeConfigs, coercePlugins, enabledPluginKeys, absolutizeEntryPaths, LAYER } from '../../src/core/config.js'
+import { validateConfig, mergeConfigs, switches, enabledKeys, absolutizeEntryPaths, LAYER } from '../../src/core/config.js'
 
 const abs = p => path.resolve(p).replace(/\\/g, '/')
 
@@ -230,9 +230,9 @@ describe('partial override across layers', () => {
 
 describe('plugins as a boolean map', () => {
   it('passes a map through unchanged and treats non-map as empty', () => {
-    expect(coercePlugins({ 'a@x': false })).toEqual({ 'a@x': false })
-    expect(coercePlugins(undefined)).toEqual({})
-    expect(coercePlugins(['a@x'])).toEqual({})
+    expect(switches({ 'a@x': false })).toEqual({ 'a@x': false })
+    expect(switches(undefined)).toEqual({})
+    expect(switches(['a@x'])).toEqual({})
   })
 
   it('merges maps last-wins so a later layer can disable', () => {
@@ -241,7 +241,7 @@ describe('plugins as a boolean map', () => {
   })
 
   it('lists only keys explicitly enabled', () => {
-    expect(enabledPluginKeys({ plugins: { 'a@x': true, 'b@y': false } })).toEqual(['a@x'])
+    expect(enabledKeys({ plugins: { 'a@x': true, 'b@y': false } })).toEqual(['a@x'])
   })
 })
 

@@ -73,11 +73,11 @@ describe('a rune that writes a file', () => {
     })
     const pluginDir = path.join(project.dir, '../store/tools')
     project.writeStore({
-      'tools/.crunes-plugin/plugin.json': {
-        format: '1', name: 'tools', runes: { show: { run: { command: 'show.rune.js', permissions: { allow: ['fs.read:shipped.txt'] } } } },
+      'tools/crunes.json': {
+        format: '1', kind: 'plugin', name: 'tools', runes: { show: { run: { command: 'show.rune.js', permissions: { allow: ['fs.read:shipped.txt'] } } } },
       },
       'tools/show.rune.js': reader,
-      'plugins.json': { format: '1', plugins: { 'mkt@tools': { version: '1.0.0', path: pluginDir, cacheDir: pluginDir, local: true, consentedPermissions: {} } } },
+      'packages.json': { format: '1', plugins: { 'mkt@tools': { version: '1.0.0', path: pluginDir, cacheDir: pluginDir, local: true, consentedPermissions: {} } } },
     })
 
     const denied = project.run(['run', '--format', 'json', key])

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { makePermissionChecker, PermissionError } from '../../../src/rune/permissions/permissions.js'
 import { createEnvUtils } from '../../../src/rune/api/env.js'
-import { formatConsentScreen } from '../../../src/plugin/consent.js'
+import { formatConsentScreen } from '../../../src/package/consent.js'
 
 describe('permissions wildcard (allow: ["*"])', () => {
   it('allows all capabilities when allow includes "*"', () => {

@@ -223,14 +223,11 @@ describe('createModuleResolver — virtualModules', () => {
   })
   afterEach(async () => { await rm(tmp, { recursive: true, force: true }) })
 
-  it('returns the module the map makes for the importing file', async () => {
+  it('returns module from map when specifier matches', async () => {
     const mockMod = { evaluate: vi.fn() }
-    const make = vi.fn(() => mockMod)
-    const { resolve, register } = createModuleResolver(isolate, tmp, tmp, {}, [], [], null, null, new Map([['@utils', make]]))
-    const rune = {}
-    register(rune, 'x.rune.js', 'its source')
-    expect(await resolve('@utils', rune)).toBe(mockMod)
-    expect(make).toHaveBeenCalledWith('its source')
+    const { resolve } = createModuleResolver(isolate, tmp, tmp, {}, [], [], null, null, new Map([['@utils', mockMod]]))
+    const result = await resolve('@utils', null)
+    expect(result).toBe(mockMod)
   })
 
   it('falls through to normal resolution when specifier not in map', async () => {

@@ -94,12 +94,13 @@ export async function bundleNpmPackage(specifier, nodeModulesDir) {
  * Create an ESM module resolver for use inside an isolated-vm isolate.
  *
  * Priority order (first match wins):
+ *   0. A file of a library          → that library's own resolver; `@lib/<name>` → the library
  *   1. Relative / absolute path    → plugin's own files
  *   2. effectiveAllow ∩ pluginDeps → declared npm dep from plugin node_modules
  *   3. DENY_BUILTINS ∪ effectiveDeny → PermissionError with message
  *   4. Zero-trust default          → PermissionError
  */
-export function createModuleResolver(isolate, pluginDir, pluginNodeModules, pluginDeps, effectiveAllow, effectiveDeny, projectDir = null, pluginRootDir = null, virtualModules = new Map()) {
+export function createModuleResolver(isolate, pluginDir, pluginNodeModules, pluginDeps, effectiveAllow, effectiveDeny, projectDir = null, pluginRootDir = null, virtualModules = new Map(), libraries = null) {
   const hasWildcardAllow = (effectiveAllow ?? []).some(p => p === '*' || p === '*:*')
   const hasWildcardDeny  = (effectiveDeny ?? []).some(p => p === '*' || p === '*:*')
 
@@ -107,7 +108,6 @@ export function createModuleResolver(isolate, pluginDir, pluginNodeModules, plug
   const cache = new Map()
   // isolated-vm Module objects expose no .filename property — track it ourselves
   const moduleFilenames = new Map()
-  const moduleSources = new Map()
 
   // Keyed by resolved path, never by specifier: the same file reached as
   // "@project/src/x.js" and as "./src/x.js" must be one module with one copy
@@ -117,7 +117,7 @@ export function createModuleResolver(isolate, pluginDir, pluginNodeModules, plug
     const source = await fs.readFile(absPath, 'utf8')
     const mod = await isolate.compileModule(source, { filename: absPath })
     cache.set(absPath, mod)
-    registerModule(mod, absPath, source)
+    moduleFilenames.set(mod, absPath)
     return mod
   }
 
@@ -130,14 +130,19 @@ export function createModuleResolver(isolate, pluginDir, pluginNodeModules, plug
     return mod
   }
 
-  function registerModule(mod, filename, source) {
+  function registerModule(mod, filename) {
     moduleFilenames.set(mod, filename)
-    moduleSources.set(mod, source)
   }
 
   async function moduleResolver(specifier, referrer) {
-    // Step 0 — virtual modules: what the host makes for a file, given its source
-    if (virtualModules.has(specifier)) return virtualModules.get(specifier)(moduleSources.get(referrer) ?? '')
+    const ofLibrary = !moduleFilenames.has(referrer) && libraries?.resolverOf(referrer)
+    if (ofLibrary) return ofLibrary(specifier, referrer)
+    if (libraries && specifier.startsWith('@lib/')) return libraries.load(specifier.slice('@lib/'.length))
+
+    // Step 0 — virtual modules: pre-compiled modules registered by the host
+    if (virtualModules.has(specifier)) return virtualModules.get(specifier)
+
+    if (specifier === '@native') throw new Error("'@native' is not available here: only a library with a native half can import it.")
 
     // Step 0 — @plugin/ prefix: plugin runes only; resolves to pluginRootDir/<path>
     if (specifier.startsWith('@plugin/')) {
@@ -238,5 +243,5 @@ export function createModuleResolver(isolate, pluginDir, pluginNodeModules, plug
     )
   }
 
-  return { resolve: moduleResolver, register: registerModule }
+  return { resolve: moduleResolver, register: registerModule, compileFile, knows: module => moduleFilenames.has(module) }
 }

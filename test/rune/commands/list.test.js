@@ -6,15 +6,15 @@ vi.mock('../../../src/core/config.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadConfig: vi.fn(),
 }))
-vi.mock('../../../src/plugin/registry.js', () => ({
+vi.mock('../../../src/package/registry.js', () => ({
   loadRegistry: vi.fn(() => ({
     plugins: {
       'mkt@plug': { path: '/plugins/plug', cacheDir: '/plugins/plug' }
     }
   }))
 }))
-vi.mock('../../../src/plugin/manifest.js', () => ({
-  loadPluginJson: vi.fn(() => ({
+vi.mock('../../../src/package/manifest.js', () => ({
+  loadManifest: vi.fn(() => ({
     runes: {
       'custom-rune': { name: 'Custom Rune', description: 'Plugin Rune' }
     }

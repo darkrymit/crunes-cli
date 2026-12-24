@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { getStorePath } from '../store/index.js'
-import { coercePlugins } from './config.js'
+import { switches } from './config.js'
 
 export function getConfigPath({ configRoot, global = false, local = false, layer } = {}) {
   const resolvedLayer = layer ?? (global ? 'global' : local ? 'local' : 'project')
@@ -23,11 +23,12 @@ export async function writeRawConfig(configPath, config) {
   await fs.rename(tmp, configPath)
 }
 
-export async function setPluginEnabled(configPath, pluginKey, enabled) {
+/** Turn a package on or off in a config; `list` is `plugins` or `libraries`. */
+export async function setEnabled(configPath, list, key, enabled) {
   const config = readRawConfig(configPath)
   if (config === null) {
     throw new Error(`No config found at ${configPath}. Run: crunes init (or crunes init -g for the global config)`)
   }
-  config.plugins = { ...coercePlugins(config.plugins), [pluginKey]: enabled }
+  config[list] = { ...switches(config[list]), [key]: enabled }
   await writeRawConfig(configPath, config)
 }

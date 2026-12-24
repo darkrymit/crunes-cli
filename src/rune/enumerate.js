@@ -1,6 +1,6 @@
-import { isNativeRune } from '../plugin/native.js'
+import { isNativeRune } from '../package/trust.js'
 import { blockOf, commandRuns, runBlocks } from '../core/rune-entry.js'
-import { enabledPluginKeys, getRune } from '../core/config.js'
+import { enabledKeys, getRune } from '../core/config.js'
 import { runtimeOf } from './native/runtime.js'
 
 /**
@@ -36,18 +36,18 @@ export async function enumerateRunes(config) {
     entries.push({ key, source, name: entry.name ?? null, description: entry.description ?? null })
   }
 
-  const enabledPlugins = enabledPluginKeys(config)
+  const enabledPlugins = enabledKeys(config)
   if (enabledPlugins.length > 0) {
     try {
-      const { loadRegistry } = await import('../plugin/registry.js')
-      const { loadPluginJson } = await import('../plugin/manifest.js')
+      const { loadRegistry } = await import('../package/registry.js')
+      const { loadManifest } = await import('../package/manifest.js')
       const registry = await loadRegistry()
       for (const pluginKey of enabledPlugins) {
         const entry = registry.plugins?.[pluginKey]
         if (!entry) continue
         let pluginJson
         try {
-          pluginJson = await loadPluginJson(entry.path)
+          pluginJson = await loadManifest(entry.path)
         } catch {
           continue
         }

@@ -1,10 +1,11 @@
 import { join } from 'node:path'
-import { loadRegistry, resolvePluginKeyScoped } from '../plugin/registry.js'
-import { isNativeRune, trustDigest, trustState, untrustedError } from '../plugin/native.js'
-import { loadPluginJson } from '../plugin/manifest.js'
+import { loadRegistry, resolvePluginKeyScoped } from '../package/registry.js'
+import { assertTrusted, isNativeRune } from '../package/trust.js'
+import { neededLibraries } from '../package/kinds.js'
+import { loadManifest } from '../package/manifest.js'
 import { computeEffectivePermissions } from './permissions/permissions.js'
 import { enterCall } from './call-chain.js'
-import { enabledPluginKeys, getRune, normaliseRune } from '../core/config.js'
+import { enabledKeys, getRune, normaliseRune } from '../core/config.js'
 import { getLocalBase, getStorePath } from '../store/index.js'
 import { describeRunBlock, runRunBlock } from './native/run-block.js'
 import { scopedPermissions, blockModule, blockOf } from '../core/rune-entry.js'
@@ -29,7 +30,7 @@ export async function resolvePluginRune(config, key) {
   const colonIdx = key.indexOf(':')
   if (colonIdx === -1) return null
 
-  const enabledPlugins = enabledPluginKeys(config)
+  const enabledPlugins = enabledKeys(config)
   if (enabledPlugins.length === 0) return null
 
   const pluginPart = key.slice(0, colonIdx)
@@ -54,7 +55,7 @@ export async function resolvePluginRune(config, key) {
 }
 
 export async function resolveRuneFromPlugins(config, runeKey) {
-  const enabledPlugins = enabledPluginKeys(config)
+  const enabledPlugins = enabledKeys(config)
   if (enabledPlugins.length === 0) return null
 
   let registry
@@ -65,7 +66,7 @@ export async function resolveRuneFromPlugins(config, runeKey) {
     const entry = registry.plugins?.[pluginKey]
     if (!entry) continue
     let pluginJson
-    try { pluginJson = await loadPluginJson(entry.path) } catch { continue }
+    try { pluginJson = await loadManifest(entry.path) } catch { continue }
     if ((pluginJson.runes ?? {})[runeKey]) {
       matches.push({ pluginKey, runeKey, pluginDir: entry.path, pluginCacheDir: entry.cacheDir ?? entry.path, pluginJson })
     }
@@ -101,13 +102,12 @@ async function runPluginMatch({ match, pluginJson, projectPerms, projectVars, ke
   const { pluginKey, runeKey, pluginDir, pluginCacheDir } = match
   const rune = pluginJson.runes?.[runeKey]
   if (rune && isNativeRune(rune)) {
-    const registry = await loadRegistry()
-    const state = trustState(registry.plugins?.[pluginKey], runeKey, trustDigest(pluginDir, rune))
-    if (state !== 'trusted') throw untrustedError(pluginKey, runeKey, state)
+    const entry = (await loadRegistry()).plugins[pluginKey]
+    assertTrusted({ kind: 'plugin', key: pluginKey, entry, manifest: pluginJson, what: `The rune "${pluginKey}:${runeKey}"` })
     process.stderr.write(`[crunes] ${pluginKey}:${runeKey} is a plugin script: it runs natively, outside the sandbox, with your full access.\n`)
-    const entry = { run: rune.run, args: rune.args, vars: overlay(rune.vars, projectVars, `runes["${key}"].vars`) }
+    const block = { run: rune.run, args: rune.args, vars: overlay(rune.vars, projectVars, `runes["${key}"].vars`) }
     const result = await runRunBlock({
-      dir, key, args, entry, opts, configDir: pluginDir, callChain, instanceId,
+      dir, key, args, entry: block, opts, configDir: pluginDir, callChain, instanceId,
       extraEnv: { CRUNES_PLUGIN_ROOT: pluginDir },
     })
     return result?.directExitCode !== undefined ? result : normaliseResult(result)
@@ -116,7 +116,7 @@ async function runPluginMatch({ match, pluginJson, projectPerms, projectVars, ke
   const timeout = blockOf(rune, 'run')?.timeout
   const result = await executePluginRune({
     pluginDir, pluginCacheDir, runeKey, pluginJson, projectPerms, projectVars, args,
-    projectDir: dir, opts: { configDir: opts.configDir ?? dir, ...(timeout != null && { isolateTimeoutMs: timeout * 1000 }) }, callChain,
+    projectDir: dir, opts: { libraries: neededLibraries(pluginKey, pluginJson), ...(timeout != null && { isolateTimeoutMs: timeout * 1000 }) }, callChain,
     sections: opts.sections ?? null,
     lifecycle: 'run',
     onEvent: opts.onEvent ?? null,
@@ -132,7 +132,7 @@ async function runPluginMatch({ match, pluginJson, projectPerms, projectVars, ke
  * program, which needs standard streams of its own. An unknown key counts: running it reports it.
  */
 export async function runsInSandbox(config, key, configDir) {
-  const ofPlugin = match => loadPluginJson(match.pluginDir).then(({ runes }) => !runes?.[match.runeKey] || !isNativeRune(runes[match.runeKey]))
+  const ofPlugin = match => loadManifest(match.pluginDir).then(({ runes }) => !runes?.[match.runeKey] || !isNativeRune(runes[match.runeKey]))
   const localOnly = key.startsWith('project:')
   if (localOnly) key = key.slice(8)
   const match = localOnly ? null : await resolvePluginRune(config, key)
@@ -162,7 +162,7 @@ export async function runRune(dir, config, key, args, opts = {}) {
   const pluginMatch = localOnly ? null : await resolvePluginRune(config, key)
   if (pluginMatch) {
     const { pluginKey, runeKey, pluginDir } = pluginMatch
-    const pluginJson   = await loadPluginJson(pluginDir)
+    const pluginJson   = await loadManifest(pluginDir)
     const projectPerms = scopedPermissions(config.runes?.[`${pluginKey}:${runeKey}`])
     const projectVars  = config.runes?.[`${pluginKey}:${runeKey}`]?.vars ?? {}
     return runPluginMatch({ match: pluginMatch, pluginJson, projectPerms, projectVars, key, args, dir, config, opts, callChain, instanceId })
@@ -187,7 +187,7 @@ export async function runRune(dir, config, key, args, opts = {}) {
     const aliasMatch = await resolvePluginRune(config, entry.plugin)
     if (!aliasMatch) throw new Error(`Plugin alias "${key}" → "${entry.plugin}" is not enabled or installed.`)
     const { pluginKey, runeKey, pluginDir } = aliasMatch
-    const pluginJson   = await loadPluginJson(pluginDir)
+    const pluginJson   = await loadManifest(pluginDir)
     const projectPerms = scopedPermissions(entry) ?? scopedPermissions(config.runes?.[`${pluginKey}:${runeKey}`])
     const projectVars  = entry.vars ?? config.runes?.[`${pluginKey}:${runeKey}`]?.vars ?? {}
     return runPluginMatch({ match: aliasMatch, pluginJson, projectPerms, projectVars, key, args, dir, config, opts, callChain, instanceId })
@@ -222,7 +222,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
   const pluginMatch = await resolvePluginRune(config, key)
   if (pluginMatch) {
     const { pluginKey, runeKey, pluginDir, pluginCacheDir } = pluginMatch
-    const pluginJson = await loadPluginJson(pluginDir)
+    const pluginJson = await loadManifest(pluginDir)
     const projectPerms = scopedPermissions(config.runes?.[`${pluginKey}:${runeKey}`])
     const at = `runes["${pluginKey}:${runeKey}"]`
     const vars = expandVars(overlay(pluginJson.runes[runeKey]?.vars, config.runes?.[`${pluginKey}:${runeKey}`]?.vars, `${at}.vars`), { where: at })
@@ -248,7 +248,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
           onEvent: opts.onEvent ?? null,
           instanceId: opts.instanceId ?? '1',
           runtime: opts.runtime ?? null,
-          configDir,
+          libraries: neededLibraries(pluginKey, pluginJson),
         })
       }
     }
@@ -310,7 +310,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
           onEvent: opts.onEvent ?? null,
           instanceId: opts.instanceId ?? '1',
           runtime: opts.runtime ?? null,
-          configDir,
+          libraries: neededLibraries(pluginKey, pluginJson),
         })
       }
     }

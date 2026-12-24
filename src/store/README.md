@@ -6,7 +6,7 @@ The store root doubles as the **global config directory**: `<store>/config.json`
 
 ## Files
 
-- **index.js** — `getStorePath()` — returns the store root (`$CRUNES_STORE` or `~/.crunes`). Path helpers: `getProjectsJsonPath()`, `getPluginsJsonPath()`, `getPluginCacheDir(name, version, marketplace?)`, `getPnpmStorePath()`, `getMarketplacesJsonPath()`, `getMarketplaceCacheDir(name)`, `getCacheBasePath()`, `getSqliteBasePath()`, `getCacheJsonPath()`, `getSqliteJsonPath()`. `ensureStoreDirs()` — creates all required store subdirectories.
+- **index.js** — `getStorePath()` — returns the store root (`$CRUNES_STORE` or `~/.crunes`). Path helpers: `getProjectsJsonPath()`, `getPackagesJsonPath()`, `getPluginCacheDir(name, version, marketplace?)`, `getPnpmStorePath()`, `getMarketplacesJsonPath()`, `getMarketplaceCacheDir(name)`, `getCacheBasePath()`, `getSqliteBasePath()`, `getCacheJsonPath()`, `getSqliteJsonPath()`. `ensureStoreDirs()` — creates all required store subdirectories.
   - `isRootless(projectDir)` — true when `<projectDir>/.crunes/config.json` is absent.
   - `getRootlessBase(projectDir)` — `<store>/rootless/<8-char sha1 of projectDir>`.
   - `getLocalBase(projectDir)` — where per-project local state lives: `<projectDir>/.crunes` for a real project, otherwise `getRootlessBase(projectDir)`. Every consumer of local state (caches, sqlite, jobs, schemas, `node_modules`, and the `@local-*` virtual path prefixes) resolves through this one function, which is what keeps a rootless run from writing into the working directory.
@@ -20,5 +20,5 @@ The store root doubles as the **global config directory**: `<store>/config.json`
 - `project` — imports `getProjectsJsonPath`.
 - `cache` — imports `getCacheBasePath`, `getCacheJsonPath`, and `storageKey`.
 - `sqlite` — imports `getSqliteBasePath`, `getSqliteJsonPath`, and `storageKey`.
-- `plugin` — imports `getPluginsJsonPath`, `getPluginCacheDir`, `getPnpmStorePath`, `ensureStoreDirs`.
+- `plugin` — imports `getPackagesJsonPath`, `getPluginCacheDir`, `getPnpmStorePath`, `ensureStoreDirs`.
 - `marketplace` — imports `getMarketplacesJsonPath`, `getMarketplaceCacheDir`, `ensureStoreDirs`.

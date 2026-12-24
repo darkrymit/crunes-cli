@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import os from 'node:os'
 import path from 'node:path'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
-import { getConfigPath, readRawConfig, writeRawConfig, setPluginEnabled } from '../../src/core/config-writer.js'
+import { getConfigPath, readRawConfig, writeRawConfig, setEnabled } from '../../src/core/config-writer.js'
 
 let dir
 beforeEach(() => {
@@ -36,23 +36,23 @@ describe('writeRawConfig', () => {
   })
 })
 
-describe('setPluginEnabled', () => {
+describe('setEnabled', () => {
   it('adds an enabled plugin to the map on write', async () => {
     const p = path.join(dir, 'config.json')
     writeFileSync(p, JSON.stringify({ plugins: { 'a@x': true } }))
-    await setPluginEnabled(p, 'b@y', true)
+    await setEnabled(p, 'plugins', 'b@y', true)
     expect(JSON.parse(readFileSync(p, 'utf8')).plugins).toEqual({ 'a@x': true, 'b@y': true })
   })
 
   it('records an explicit false so a project can opt out', async () => {
     const p = path.join(dir, 'config.json')
     writeFileSync(p, JSON.stringify({ plugins: {} }))
-    await setPluginEnabled(p, 'a@x', false)
+    await setEnabled(p, 'plugins', 'a@x', false)
     expect(JSON.parse(readFileSync(p, 'utf8')).plugins).toEqual({ 'a@x': false })
   })
 
   it('throws a directed error when the config file is absent', async () => {
-    await expect(setPluginEnabled(path.join(dir, 'nope.json'), 'a@x', true))
+    await expect(setEnabled(path.join(dir, 'nope.json'), 'plugins', 'a@x', true))
       .rejects.toThrow('No config found')
   })
 })

@@ -3,12 +3,12 @@ import { join } from 'node:path'
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 
-vi.mock('../../../src/plugin/registry.js', () => ({
+vi.mock('../../../src/package/registry.js', () => ({
   loadRegistry: vi.fn().mockResolvedValue({ plugins: {} }),
   resolvePluginKeyScoped: vi.fn().mockReturnValue(null),
 }))
-vi.mock('../../../src/plugin/manifest.js', () => ({
-  loadPluginJson: vi.fn(),
+vi.mock('../../../src/package/manifest.js', () => ({
+  loadManifest: vi.fn(),
 }))
 
 import { handler } from '../../../src/docs/commands/rune.js'
@@ -153,12 +153,12 @@ describe('docs rune handler — plugin runes', () => {
   })
 
   it('resolves a fully-qualified plugin:rune key and renders its index', async () => {
-    const { loadRegistry, resolvePluginKeyScoped } = await import('../../../src/plugin/registry.js')
-    const { loadPluginJson } = await import('../../../src/plugin/manifest.js')
+    const { loadRegistry, resolvePluginKeyScoped } = await import('../../../src/package/registry.js')
+    const { loadManifest } = await import('../../../src/package/manifest.js')
     await writeFile(join(tmp, '.crunes', 'config.json'), JSON.stringify({ runes: {}, plugins: { 'my-org@git': true } }))
     resolvePluginKeyScoped.mockReturnValue('my-org@git')
     loadRegistry.mockResolvedValue({ plugins: { 'my-org@git': { path: '/plugins/git', cacheDir: '/plugins/git' } } })
-    loadPluginJson.mockResolvedValue({
+    loadManifest.mockResolvedValue({
       name: 'git', version: '1.0.0',
       runes: { status: { name: 'Git Status', description: 'Shows status', run: 'runes/status.rune.js' } },
     })
@@ -168,8 +168,8 @@ describe('docs rune handler — plugin runes', () => {
   })
 
   it('an ambiguous bare rune key surfaces the resolver error instead of "Unknown rune"', async () => {
-    const { loadRegistry, resolvePluginKeyScoped } = await import('../../../src/plugin/registry.js')
-    const { loadPluginJson } = await import('../../../src/plugin/manifest.js')
+    const { loadRegistry, resolvePluginKeyScoped } = await import('../../../src/package/registry.js')
+    const { loadManifest } = await import('../../../src/package/manifest.js')
     await writeFile(join(tmp, '.crunes', 'config.json'), JSON.stringify({
       runes: {}, plugins: { 'sole-market@git': true, 'other-market@docker-tools': true },
     }))
@@ -180,7 +180,7 @@ describe('docs rune handler — plugin runes', () => {
         'other-market@docker-tools': { path: '/plugins/docker', cacheDir: '/plugins/docker' },
       },
     })
-    loadPluginJson.mockImplementation(async (dir) => {
+    loadManifest.mockImplementation(async (dir) => {
       if (dir === '/plugins/git') return { name: 'git', version: '1.0.0', runes: { info: {} } }
       if (dir === '/plugins/docker') return { name: 'docker-tools', version: '1.0.0', runes: { info: {} } }
       throw new Error('unexpected dir')
@@ -211,11 +211,11 @@ describe('docs rune handler — plugin runes', () => {
       ].join('\n'))
       await writeFile(join(pluginDir, 'helper.js'), 'export const describe = name => `Runs ${name}`\n')
 
-      const { loadRegistry, resolvePluginKeyScoped } = await import('../../../src/plugin/registry.js')
-      const { loadPluginJson } = await import('../../../src/plugin/manifest.js')
+      const { loadRegistry, resolvePluginKeyScoped } = await import('../../../src/package/registry.js')
+      const { loadManifest } = await import('../../../src/package/manifest.js')
       resolvePluginKeyScoped.mockImplementation((part) => (part === 'my-org@tool' ? 'my-org@tool' : null))
       loadRegistry.mockResolvedValue({ plugins: { 'my-org@tool': { path: pluginDir, cacheDir: pluginDir } } })
-      loadPluginJson.mockResolvedValue({
+      loadManifest.mockResolvedValue({
         name: 'tool', version: '1.0.0',
         runes: {
           tool: {

@@ -17,7 +17,7 @@ vi.mock('@clack/prompts', () => ({
 import { handler as init } from '../../src/core/commands/init.js'
 import { handler as createRune } from '../../src/rune/commands/create.js'
 import { handler as createTemplate } from '../../src/template/commands/create.js'
-import { handler as createPlugin } from '../../src/plugin/commands/create.js'
+import { handler as createPlugin } from '../../src/package/commands/create.js'
 
 describe('cancelling a prompt writes nothing', () => {
   let tmp, wasTTY
@@ -74,9 +74,9 @@ describe('cancelling a prompt writes nothing', () => {
 
   it('create stops when choosing between plugin and project', async () => {
     write('.crunes/config.json', '{"runes":{}}')
-    write('.crunes-plugin/plugin.json', '{"format":"1","runes":{}}')
+    write('crunes.json', '{"format":"1","kind":"plugin","runes":{}}')
     await createRune({ key: 'k', format: 'markdown', path: 'k.rune.js', name: 'K', description: 'd', projectRoot: tmp, configRoot: tmp })
-    expect(readdirSync(tmp).sort()).toEqual(['.crunes', '.crunes-plugin'])
+    expect(readdirSync(tmp).sort()).toEqual(['.crunes', 'crunes.json'])
   })
 
   it.each([

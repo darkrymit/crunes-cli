@@ -3,9 +3,9 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { intro, outro, confirm, cancel } from '@clack/prompts'
 import { loadConfig, CONFIG_HINT } from '../../core/config.js'
-import { loadRegistry, resolvePluginKey } from '../../plugin/registry.js'
-import { loadPluginJson } from '../../plugin/manifest.js'
-import { scriptLines } from '../../plugin/commands/trust.js'
+import { loadRegistry, resolvePackageKey } from '../../package/registry.js'
+import { loadManifest } from '../../package/manifest.js'
+import { scriptLines } from '../../package/trust.js'
 import { runtimeOf } from '../../rune/native/runtime.js'
 import { output } from '../../shared/output.js'
 
@@ -68,7 +68,7 @@ export async function resolveTemplate(sourceName, templateName, projectRoot) {
     if (sourceName && sourceName !== pluginName && sourceName !== pluginKey) continue
     if (!pluginEntry.path) continue
     let pluginJson
-    try { pluginJson = await loadPluginJson(pluginEntry.path) } catch { continue }
+    try { pluginJson = await loadManifest(pluginEntry.path) } catch { continue }
     const templateMeta = (pluginJson.templates ?? {})[templateName]
     if (templateMeta) {
       matches.push({ pluginKey, pluginName, pluginEntry, pluginJson, templateMeta })
@@ -136,14 +136,14 @@ export async function handler({
     const pluginBareName = pluginRef.slice(0, colonIdx)
     const pluginTemplateKey = pluginRef.slice(colonIdx + 1)
     const registry = await loadRegistry()
-    const pluginKey = resolvePluginKey(pluginBareName, registry)
+    const pluginKey = resolvePackageKey(pluginBareName, registry)
     if (!pluginKey) {
       output.error(`Template shortcut "${templateName}" → "${pluginRef}" is not enabled or installed.`)
       process.exit(1)
     }
     const pluginEntry = registry.plugins[pluginKey]
     let pluginJson
-    try { pluginJson = await loadPluginJson(pluginEntry.path) } catch (e) {
+    try { pluginJson = await loadManifest(pluginEntry.path) } catch (e) {
       output.error(`Failed to load plugin "${pluginBareName}": ${e.message}`)
       process.exit(1)
     }

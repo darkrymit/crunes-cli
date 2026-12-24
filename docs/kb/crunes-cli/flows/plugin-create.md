@@ -3,7 +3,7 @@ type: flow
 title: crunes plugin create
 description: Scaffolds a plugin with two manifests, so the generated repository is simultaneously a plugin and the single-plugin marketplace that serves it.
 tags: [flow, plugin, scaffolding]
-resource: src/plugin/commands/create.js
+resource: src/package/commands/create.js
 ---
 
 # `crunes plugin create`
@@ -24,7 +24,7 @@ flowchart TD
 
 ## Two manifests, two jobs
 
-**`plugin.json`** is the runtime manifest. The CLI reads it at install and at execution: in format `"1"` it names each rune's module in a `run` block (and `repl` for a REPL) with the grants inside the block, and declares the templates.
+**`crunes.json`** is the runtime manifest. The CLI reads it at install and at execution: in format `"1"` it names each rune's module in a `run` block (and `repl` for a REPL) with the grants inside the block, and declares the templates.
 
 **`marketplace.json`** is the publishing entry point, and it carries `source: "./"`.
 

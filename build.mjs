@@ -16,11 +16,11 @@ const embedIsolateSourcesPlugin = {
     }))
 
     build.onLoad({ filter: /.*/, namespace: 'embed-isolate-sources' }, async () => {
-      const [mdSrc, treeSrc, consoleSrc, extensionBridgeSrc] = await Promise.all([
+      const [mdSrc, treeSrc, consoleSrc, nativeBridgeSrc] = await Promise.all([
         readFile('./src/rune/api/md.js', 'utf8'),
         readFile('./src/rune/api/tree.js', 'utf8'),
         readFile('./src/rune/isolation/console-bootstrap.js', 'utf8'),
-        readFile('./src/rune/isolation/extension-bridge.js', 'utf8'),
+        readFile('./src/rune/isolation/native-bridge.js', 'utf8'),
       ])
 
       const utilsBundle = await esbuild.build({
@@ -41,7 +41,7 @@ const embedIsolateSourcesPlugin = {
           `export const tree    = ${JSON.stringify(treeSrc)}`,
           `export const utils   = ${JSON.stringify(utilsSrc)}`,
           `export const console = ${JSON.stringify(consoleSrc)}`,
-          `export const extensionBridge = ${JSON.stringify(extensionBridgeSrc)}`,
+          `export const nativeBridge = ${JSON.stringify(nativeBridgeSrc)}`,
         ].join('\n'),
         loader: 'js',
       }

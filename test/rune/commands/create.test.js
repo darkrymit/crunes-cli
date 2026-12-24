@@ -208,9 +208,9 @@ describe('crunes create — plugin & dual-mode targets', () => {
   })
   afterEach(() => { vi.restoreAllMocks(); rmSync(dir, { recursive: true, force: true }) })
 
-  it('targets .crunes-plugin/plugin.json automatically when only plugin.json exists', async () => {
-    mkdirSync(join(dir, '.crunes-plugin'), { recursive: true })
-    writeFileSync(join(dir, '.crunes-plugin', 'plugin.json'), JSON.stringify({ format: '1', runes: {} }))
+  it('targets crunes.json automatically when only crunes.json exists', async () => {
+    mkdirSync(join(dir), { recursive: true })
+    writeFileSync(join(dir, 'crunes.json'), JSON.stringify({ format: '1', kind: 'plugin', runes: {} }))
 
     await handler({ key: 'first', yes: true, projectRoot: dir, configRoot: dir })
     expect(existsSync(join(dir, 'src/index.rune.js'))).toBe(true)
@@ -220,15 +220,15 @@ describe('crunes create — plugin & dual-mode targets', () => {
     expect(existsSync(join(dir, 'runes/second/src/index.rune.js'))).toBe(true)
     expect(existsSync(join(dir, 'runes/second/test/second.test.js'))).toBe(true)
 
-    const pj = JSON.parse(readFileSync(join(dir, '.crunes-plugin', 'plugin.json'), 'utf8'))
+    const pj = JSON.parse(readFileSync(join(dir, 'crunes.json'), 'utf8'))
     expect(pj.runes.first.run.command).toBe('src/index.rune.js')
     expect(pj.runes.second.run.command).toBe('runes/second/src/index.rune.js')
   })
 
-  it('requires --plugin or --project when both plugin.json and config.json exist, and honors each flag', async () => {
-    mkdirSync(join(dir, '.crunes-plugin'), { recursive: true })
+  it('requires --plugin or --project when both crunes.json and config.json exist, and honors each flag', async () => {
+    mkdirSync(join(dir), { recursive: true })
     mkdirSync(join(dir, '.crunes'), { recursive: true })
-    writeFileSync(join(dir, '.crunes-plugin', 'plugin.json'), JSON.stringify({ format: '1', runes: { a: { run: { command: 'src/index.rune.js' } } } }))
+    writeFileSync(join(dir, 'crunes.json'), JSON.stringify({ format: '1', kind: 'plugin', runes: { a: { run: { command: 'src/index.rune.js' } } } }))
     writeFileSync(join(dir, '.crunes', 'config.json'), JSON.stringify({ format: '1', runes: {} }))
 
     await expect(handler({ key: 'x', yes: true, projectRoot: dir, configRoot: dir })).rejects.toThrow('exit')

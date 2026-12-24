@@ -1,7 +1,7 @@
 import Table from 'cli-table3'
 import { loadConfig } from '../../core/config.js'
-import { loadRegistry } from '../../plugin/registry.js'
-import { loadPluginJson } from '../../plugin/manifest.js'
+import { loadRegistry } from '../../package/registry.js'
+import { loadManifest } from '../../package/manifest.js'
 import { output, useColor } from '../../shared/output.js'
 
 export async function handler({
@@ -47,7 +47,7 @@ export async function handler({
       if (source && source !== pluginName && source !== pluginKey) continue
       if (!pluginEntry.path) continue
       let pluginJson
-      try { pluginJson = await loadPluginJson(pluginEntry.path) } catch { continue }
+      try { pluginJson = await loadManifest(pluginEntry.path) } catch { continue }
       const templates = pluginJson.templates ?? {}
       for (const [name, meta] of Object.entries(templates)) {
         results.push({ source: pluginName, template: name, name: meta.name ?? name, description: meta.description ?? '' })

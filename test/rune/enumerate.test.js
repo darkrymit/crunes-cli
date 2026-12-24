@@ -1,15 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../../src/plugin/registry.js', () => ({
+vi.mock('../../src/package/registry.js', () => ({
   loadRegistry: vi.fn().mockResolvedValue({ plugins: {} }),
 }))
-vi.mock('../../src/plugin/manifest.js', () => ({
-  loadPluginJson: vi.fn(),
+vi.mock('../../src/package/manifest.js', () => ({
+  loadManifest: vi.fn(),
 }))
 
 import { enumerateRunes } from '../../src/rune/enumerate.js'
-import { loadRegistry } from '../../src/plugin/registry.js'
-import { loadPluginJson } from '../../src/plugin/manifest.js'
+import { loadRegistry } from '../../src/package/registry.js'
+import { loadManifest } from '../../src/package/manifest.js'
 
 describe('enumerateRunes', () => {
   beforeEach(() => { vi.clearAllMocks() })
@@ -40,14 +40,14 @@ describe('enumerateRunes', () => {
 
   it('appends enabled-plugin runes with a short-name prefixed key', async () => {
     loadRegistry.mockResolvedValue({ plugins: { 'scope@git': { path: '/p/git' } } })
-    loadPluginJson.mockResolvedValue({ runes: { status: { name: 'Status', description: 'Git status' } } })
+    loadManifest.mockResolvedValue({ runes: { status: { name: 'Status', description: 'Git status' } } })
     const out = await enumerateRunes({ runes: {}, plugins: { 'scope@git': true } })
     expect(out).toEqual([{ key: 'git:status', source: 'plugin: scope@git', name: 'Status', description: 'Git status' }])
   })
 
   it('does not overwrite a local rune that shares a plugin display key', async () => {
     loadRegistry.mockResolvedValue({ plugins: { 'scope@git': { path: '/p/git' } } })
-    loadPluginJson.mockResolvedValue({ runes: { status: { name: 'Plugin version' } } })
+    loadManifest.mockResolvedValue({ runes: { status: { name: 'Plugin version' } } })
     const config = { runes: { 'git:status': { run: 'local.rune.js', name: 'Local version' } }, plugins: { 'scope@git': true } }
     const out = await enumerateRunes(config)
     expect(out).toHaveLength(1)
@@ -56,7 +56,7 @@ describe('enumerateRunes', () => {
 
   it('skips a plugin whose manifest cannot be loaded', async () => {
     loadRegistry.mockResolvedValue({ plugins: { 'scope@git': { path: '/p/git' } } })
-    loadPluginJson.mockRejectedValue(new Error('bad manifest'))
+    loadManifest.mockRejectedValue(new Error('bad manifest'))
     expect(await enumerateRunes({ runes: {}, plugins: { 'scope@git': true } })).toEqual([])
   })
 
@@ -69,7 +69,7 @@ describe('enumerateRunes', () => {
 
   it('does not list a fully-qualified plugin-rune override as a rune of its own', async () => {
     loadRegistry.mockResolvedValue({ plugins: { 'scope@git': { path: '/p/git' } } })
-    loadPluginJson.mockResolvedValue({ runes: { status: { name: 'Status', description: 'Git status' } } })
+    loadManifest.mockResolvedValue({ runes: { status: { name: 'Status', description: 'Git status' } } })
     const config = {
       runes: { 'scope@git:status': { vars: { depth: 5 } } },
       plugins: { 'scope@git': true },

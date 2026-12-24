@@ -5,18 +5,18 @@ vi.mock('../../src/rune/isolation/runner.js', () => ({
   runRuneInIsolate: vi.fn().mockResolvedValue([]),
   executePluginRune: vi.fn().mockResolvedValue([]),
 }))
-vi.mock('../../src/plugin/registry.js', () => ({
+vi.mock('../../src/package/registry.js', () => ({
   loadRegistry: vi.fn().mockResolvedValue({ plugins: {} }),
   resolvePluginKeyScoped: vi.fn().mockReturnValue(null),
 }))
-vi.mock('../../src/plugin/manifest.js', () => ({
-  loadPluginJson: vi.fn(),
+vi.mock('../../src/package/manifest.js', () => ({
+  loadManifest: vi.fn(),
 }))
 
 import { runRune } from '../../src/rune/resolver.js'
 import { runRuneInIsolate, executePluginRune } from '../../src/rune/isolation/runner.js'
-import { loadRegistry, resolvePluginKeyScoped } from '../../src/plugin/registry.js'
-import { loadPluginJson } from '../../src/plugin/manifest.js'
+import { loadRegistry, resolvePluginKeyScoped } from '../../src/package/registry.js'
+import { loadManifest } from '../../src/package/manifest.js'
 import { getLocalBase } from '../../src/store/index.js'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -146,7 +146,7 @@ describe('runRune — plugin rune permission/vars override via runes["plugin:run
     loadRegistry.mockResolvedValue({
       plugins: { 'my-plugin': { path: '/plugins/my-plugin', cacheDir: '/plugins/my-plugin' } }
     })
-    loadPluginJson.mockResolvedValue({
+    loadManifest.mockResolvedValue({
       name: 'my-plugin',
       version: '1.0.0',
       runes: { deploy: { run: 'runes/deploy.rune.js', vars: {} } }
@@ -179,7 +179,7 @@ describe('runRune — plugin rune permission/vars override via runes["plugin:run
     loadRegistry.mockResolvedValue({
       plugins: { 'my-plugin': { path: '/plugins/my-plugin', cacheDir: '/plugins/my-plugin' } }
     })
-    loadPluginJson.mockResolvedValue({
+    loadManifest.mockResolvedValue({
       name: 'my-plugin',
       version: '1.0.0',
       runes: { deploy: { run: 'runes/deploy.rune.js', vars: {} } }
@@ -215,7 +215,7 @@ describe('runRune — plugin rune permission/vars override via runes["plugin:run
     loadRegistry.mockResolvedValue({
       plugins: { 'my-org@my-plugin': { path: '/plugins/my-plugin', cacheDir: '/plugins/my-plugin' } }
     })
-    loadPluginJson.mockResolvedValue({
+    loadManifest.mockResolvedValue({
       name: 'my-org@my-plugin',
       version: '1.0.0',
       runes: { deploy: { run: 'runes/deploy.rune.js', vars: {} } }
@@ -238,7 +238,7 @@ describe('resolveRuneFromPlugins — ambiguity message shows full keys', () => {
         'other-market@docker-tools': { path: '/plugins/docker', cacheDir: '/plugins/docker' },
       }
     })
-    loadPluginJson.mockImplementation(async (dir) => {
+    loadManifest.mockImplementation(async (dir) => {
       if (dir === '/plugins/git') return { name: 'git', version: '1.0.0', runes: { info: {} } }
       if (dir === '/plugins/docker') return { name: 'docker-tools', version: '1.0.0', runes: { info: {} } }
       throw new Error('unexpected dir')

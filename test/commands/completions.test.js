@@ -4,10 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { resolveCompletions } from '../../src/cli/commands/completions.js'
 import { buildProgram } from '../../src/cli/program.js'
-import { getPluginsJsonPath } from '../../src/store/index.js'
+import { getPackagesJsonPath } from '../../src/store/index.js'
 
 const program = buildProgram()
-const TOP = ['run','repl','docs','version','doctor','list','history','job','shell','cache','schema','sqlite','config','init','create','add','plugin','template','marketplace','completions']
+const TOP = ['run','repl','docs','version','doctor','list','history','job','shell','cache','schema','sqlite','config','init','create','add','plugin','library','template','marketplace','completions']
 
 describe('resolveCompletions — top level', () => {
   it('returns all subcommands when only crunes typed', () => {
@@ -50,8 +50,8 @@ describe('resolveCompletions — rune key commands', () => {
 
 describe('resolveCompletions — plugin subcommands', () => {
   // In the store the shared test setup makes, never the developer's own.
-  beforeEach(() => fs.writeFileSync(getPluginsJsonPath(), JSON.stringify({ plugins: { '_local@my-plugin': {} } })))
-  afterEach(() => fs.rmSync(getPluginsJsonPath()))
+  beforeEach(() => fs.writeFileSync(getPackagesJsonPath(), JSON.stringify({ plugins: { '_local@my-plugin': {} } })))
+  afterEach(() => fs.rmSync(getPackagesJsonPath()))
 
   it('returns plugin subcommands', () => {
     expect(resolveCompletions(['crunes', 'plugin', ''], program)).toEqual(
@@ -102,7 +102,7 @@ describe('resolveCompletions — other subcommands', () => {
 describe('resolveCompletions — docs subcommands', () => {
   it('completes docs subcommands including new repl lifecycle commands', () => {
     expect(resolveCompletions(['crunes', 'docs', ''], program)).toEqual([
-      'rune', 'utils', 'globals', 'intro', 'args', 'run',
+      'rune', 'utils', 'library', 'globals', 'intro', 'args', 'run',
       'repl', 'args-repl',
       'banner-repl', 'commands-repl', 'input-repl', 'complete-input-repl',
     ])

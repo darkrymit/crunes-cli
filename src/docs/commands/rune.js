@@ -4,9 +4,10 @@ import { getRune, resolvePluginRune, resolveRuneFromPlugins } from '../../rune/r
 import { scopedPermissions, blockModule, commandRuns, runBlocks } from '../../core/rune-entry.js'
 import { overlay } from '../../core/extend.js'
 import { expandVars } from '../../core/placeholders.js'
-import { isNativeRune } from '../../plugin/native.js'
+import { neededLibraries } from '../../package/kinds.js'
+import { isNativeRune } from '../../package/trust.js'
 import { getArgsSchema, getReplSchema, getPluginRunePath } from '../../rune/isolation/runner.js'
-import { loadPluginJson } from '../../plugin/manifest.js'
+import { loadManifest } from '../../package/manifest.js'
 import { computeEffectivePermissions } from '../../rune/permissions/permissions.js'
 import { output } from '../../shared/output.js'
 import { enumerateRunes } from '../../rune/enumerate.js'
@@ -44,7 +45,7 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
 
   if (resolved) {
     const { pluginKey, runeKey, pluginDir, pluginCacheDir } = resolved
-    const pluginJson = await loadPluginJson(pluginDir)
+    const pluginJson = await loadManifest(pluginDir)
     const runeDef = pluginJson.runes[runeKey] ?? {}
     const override = config.runes?.[`${pluginKey}:${runeKey}`]
     if (isNativeRune(runeDef)) {
@@ -63,6 +64,7 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot) {
       pluginDir,
       nodeModulesDir: join(pluginCacheDir, 'node_modules'),
       pluginDeps: pluginJson.dependencies ?? {},
+      libraries: neededLibraries(pluginKey, pluginJson),
     }
     displayName = localEntry?.name ?? runeDef.name ?? runeKey
     displayDescription = localEntry?.description ?? runeDef.description ?? null

@@ -3,12 +3,12 @@ import { join } from 'node:path'
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 
-vi.mock('../../../src/plugin/registry.js', () => ({
+vi.mock('../../../src/package/registry.js', () => ({
   loadRegistry: vi.fn().mockResolvedValue({ plugins: {} }),
   resolvePluginKeyScoped: vi.fn().mockReturnValue(null),
 }))
-vi.mock('../../../src/plugin/manifest.js', () => ({
-  loadPluginJson: vi.fn(),
+vi.mock('../../../src/package/manifest.js', () => ({
+  loadManifest: vi.fn(),
 }))
 
 import { handler } from '../../../src/docs/commands/rune.js'

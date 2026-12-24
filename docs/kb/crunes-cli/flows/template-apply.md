@@ -47,7 +47,7 @@ A plugin template carries its declared permissions into the resulting rune entry
 
 ## A script template is approved before it is copied
 
-An entry that is not a `*.rune.js` / `*.rune.mjs` module runs natively. Apply prints the script as [plugin trust](/modules/plugin.md) does, lists the other files copied with it, and asks in a terminal. Without a terminal it exits before writing anything unless `--yes` is given.
+An entry that is not a `*.rune.js` / `*.rune.mjs` module runs natively. Apply prints the script as [plugin trust](/modules/package.md) does, lists the other files copied with it, and asks in a terminal. Without a terminal it exits before writing anything unless `--yes` is given.
 
 The approval covers this copy only and records no digest: the result is an ordinary project rune, owned by the project from then on. This holds for every source, so a plugin template is not a way around plugin trust.
 

@@ -4,6 +4,17 @@ import { configure as configureOutput } from '../shared/output.js'
 import { getHistoryPath } from '../store/index.js'
 import { KEEP_DAYS } from '../history/index.js'
 
+// Each loads on use only.
+const PACKAGE_HANDLERS = {
+  install:   () => import('../package/commands/install.js'),
+  uninstall: () => import('../package/commands/uninstall.js'),
+  list:      () => import('../package/commands/list.js'),
+  update:    () => import('../package/commands/update.js'),
+  trust:     () => import('../package/commands/trust.js'),
+  enable:    () => import('../package/commands/enable.js'),
+  disable:   () => import('../package/commands/disable.js'),
+}
+
 export function buildProgram() {
   const program = new Command()
 
@@ -119,7 +130,17 @@ export function buildProgram() {
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (namespaces, opts) => {
       const { handler } = await import('../docs/commands/utils.js')
-      await handler({ namespaces, format: opts.format, configRoot: configRoot() })
+      await handler({ namespaces, format: opts.format })
+    })
+
+  helpGroup
+    .command('library [libraries...]')
+    .alias('lib')
+    .description('Show what the installed libraries offer to runes')
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
+    .action(async (libraries, opts) => {
+      const { handler } = await import('../docs/commands/library.js')
+      await handler({ names: libraries, format: opts.format, configRoot: configRoot() })
     })
 
   helpGroup
@@ -495,8 +516,8 @@ export function buildProgram() {
     .option('--name <name>', 'human-readable label shown in crunes list')
     .option('--description <description>', 'short description of what context this rune provides')
     .option('-g, --global', 'operate on the global config (~/.crunes/config.json) instead of the project')
-    .option('--plugin', 'register the rune in .crunes-plugin/plugin.json instead of .crunes/config.json')
-    .option('--project', 'register the rune in .crunes/config.json even when .crunes-plugin/plugin.json exists')
+    .option('--plugin', 'register the rune in crunes.json instead of .crunes/config.json')
+    .option('--project', 'register the rune in .crunes/config.json even when crunes.json exists')
     .action(async (key, opts) => {
       const { handler } = await import('../rune/commands/create.js')
       await handler({ key, format: opts.format, lang: opts.lang, path: opts.path, name: opts.name, description: opts.description, yes: !!program.opts().yes, projectRoot: projectRoot(), configRoot: configRoot(), global: !!opts.global, plugin: !!opts.plugin, project: !!opts.project })
@@ -514,81 +535,56 @@ export function buildProgram() {
       await handler({ key, command, argv, name: opts.name, description: opts.description, configRoot: configRoot(), global: !!opts.global })
     })
 
-  // Plugin management commands
-  const plugin = program.command('plugin').description('Manage rune plugins')
-
-  plugin
-    .command('install <source>')
-    .description('Install a plugin from a configured marketplace in the format <marketplace>@<plugin>')
-    .option('-g, --global', 'enable in the global config (~/.crunes/config.json) instead of the project')
-    .action(async (source, opts) => {
-      const { handler } = await import('../plugin/commands/install.js')
-      await handler({ source, projectRoot: projectRoot(), configRoot: configRoot(), yes: !!program.opts().yes, global: !!opts.global })
-    })
-
-  plugin
-    .command('uninstall <plugin>')
-    .description('Uninstall an installed plugin')
-    .option('-g, --global', 'also drop the plugin from the global config (~/.crunes/config.json)')
-    .action(async (name, opts) => {
-      const { handler } = await import('../plugin/commands/uninstall.js')
-      await handler({ name, yes: !!program.opts().yes, projectRoot: projectRoot(), configRoot: configRoot(), global: !!opts.global })
-    })
-
-  plugin
-    .command('list')
-    .description('List installed plugins')
-    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
-    .option('-p, --plain', 'plain output: no colors, no box-drawing, plain symbols — optimised for AI/pipe use')
-    .action(async (opts) => {
-      const { handler } = await import('../plugin/commands/list.js')
-      await handler({ format: opts.format, projectRoot: projectRoot() })
-    })
-
-  plugin
-    .command('update [plugin]')
-    .description('Update one or all installed plugins')
-    .action(async (name) => {
-      const { handler } = await import('../plugin/commands/update.js')
-      await handler({ name, projectRoot: projectRoot(), configRoot: configRoot() })
-    })
-
-  plugin
-    .command('trust <plugin> [rune]')
-    .description('Review what a plugin runs outside the sandbox — its native runes and its extension — and trust it to run')
-    .action(async (name, rune) => {
-      const { handler } = await import('../plugin/commands/trust.js')
-      await handler({ name, rune: rune ?? null, yes: !!program.opts().yes })
-    })
-
-  plugin
-    .command('enable <plugin>')
-    .description('Add a plugin to this project\'s enabled list')
-    .option('-g, --global', 'enable in the global config (~/.crunes/config.json), for every directory')
-    .action(async (name, opts) => {
-      const { handler } = await import('../plugin/commands/enable.js')
-      await handler({ name, projectRoot: projectRoot(), configRoot: configRoot(), global: !!opts.global })
-    })
-
-  plugin
-    .command('disable <plugin>')
-    .description('Turn a plugin off for this project, including one enabled globally')
-    .option('-g, --global', 'disable in the global config (~/.crunes/config.json) instead of the project')
-    .action(async (name, opts) => {
-      const { handler } = await import('../plugin/commands/disable.js')
-      await handler({ name, projectRoot: projectRoot(), configRoot: configRoot(), global: !!opts.global })
-    })
+  // Packages: plugins and libraries are managed by the same commands
+  const packageCommands = (kind, description) => {
+    const command = program.command(kind).description(description)
+    const load = async (name, options) => {
+      const { handler } = await PACKAGE_HANDLERS[name]()
+      await handler({ kind, projectRoot: projectRoot(), configRoot: configRoot(), yes: !!program.opts().yes, ...options })
+    }
+    const all = kind === 'library' ? 'libraries' : 'plugins'
+    command.command('install <source>')
+      .description(`Install a ${kind} from a configured marketplace in the format <marketplace>@<name>`)
+      .option('-g, --global', 'enable in the global config (~/.crunes/config.json) instead of the project')
+      .action((source, opts) => load('install', { source, global: !!opts.global }))
+    command.command(`uninstall <${kind}>`)
+      .description(`Uninstall an installed ${kind}`)
+      .option('-g, --global', `also drop the ${kind} from the global config (~/.crunes/config.json)`)
+      .action((name, opts) => load('uninstall', { name, global: !!opts.global }))
+    command.command('list')
+      .description(`List installed ${all}`)
+      .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
+      .option('-p, --plain', 'plain output: no colors, no box-drawing, plain symbols — optimised for AI/pipe use')
+      .action(opts => load('list', { format: opts.format }))
+    command.command(`update [${kind}]`)
+      .description(`Update one or all installed ${all}`)
+      .action(name => load('update', { name }))
+    command.command(`trust <${kind}>`)
+      .description(`Review the code of a ${kind} that runs outside the sandbox, and trust it to run`)
+      .action(name => load('trust', { name }))
+    command.command(`enable <${kind}>`)
+      .description(`Turn a ${kind} on in this project`)
+      .option('-g, --global', 'enable in the global config (~/.crunes/config.json), for every directory')
+      .action((name, opts) => load('enable', { name, global: !!opts.global }))
+    command.command(`disable <${kind}>`)
+      .description(`Turn a ${kind} off for this project, including one enabled globally`)
+      .option('-g, --global', 'disable in the global config (~/.crunes/config.json) instead of the project')
+      .action((name, opts) => load('disable', { name, global: !!opts.global }))
+    return command
+  }
+  const plugin = packageCommands('plugin', 'Manage plugins: packages that give you runes')
+  packageCommands('library', 'Manage libraries: packages that runes import as @lib/<name>').alias('lib')
 
   plugin
     .command('create [new-plugin]')
     .description('Scaffold a new plugin directory with all required files')
-    .option('--description <text>', 'short description for plugin.json and marketplace.json')
+    .option('--description <text>', 'short description for crunes.json and marketplace.json')
     .option('--author <name>', 'author name (default: git config user.name)')
     .option('--license <spdx>', 'SPDX license identifier (default: MIT)')
     .option('--out <path>', 'output directory (default: ./<name>)')
     .option('--multi', 'scaffold under runes/example/{src,test}/ for a multi-rune plugin')
     .action(async (name, opts) => {
-      const { handler } = await import('../plugin/commands/create.js')
+      const { handler } = await import('../package/commands/create.js')
       await handler({ name, description: opts.description, author: opts.author, license: opts.license, out: opts.out, multi: !!opts.multi, yes: !!program.opts().yes, projectRoot: projectRoot() })
     })
 

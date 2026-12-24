@@ -2,7 +2,7 @@
 // the reader with an exact string and nowhere to write it. These helpers turn a denial
 // message into the config edit that resolves it.
 
-const UNGRANTED = /^'([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)*):([\s\S]*)' is not permitted\.$/
+const UNGRANTED = /^'([a-z][a-zA-Z0-9-]*(?:\.[a-zA-Z0-9]+)*):([\s\S]*)' is not permitted\.$/
 const UNSCANNABLE = /^Cannot scan command: /
 
 /** The folder around a blocked file, or null when that is the whole project, a disk or a parent folder. */

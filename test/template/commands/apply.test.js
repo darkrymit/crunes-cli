@@ -3,18 +3,18 @@ import { mkdirSync, mkdtempSync, writeFileSync, rmSync, existsSync, readFileSync
 import { join, dirname } from 'node:path'
 import os from 'node:os'
 
-vi.mock('../../../src/plugin/registry.js', () => ({
+vi.mock('../../../src/package/registry.js', () => ({
   loadRegistry: vi.fn().mockResolvedValue({ plugins: {} }),
-  resolvePluginKey: vi.fn().mockReturnValue(null),
+  resolvePackageKey: vi.fn().mockReturnValue(null),
 }))
-vi.mock('../../../src/plugin/manifest.js', () => ({ loadPluginJson: vi.fn() }))
+vi.mock('../../../src/package/manifest.js', () => ({ loadManifest: vi.fn() }))
 vi.mock('@clack/prompts', () => ({ intro: vi.fn(), outro: vi.fn(), cancel: vi.fn(), confirm: vi.fn(), isCancel: () => false }))
 
 import { confirm } from '@clack/prompts'
 
 import { handler } from '../../../src/template/commands/apply.js'
-import { loadRegistry, resolvePluginKey } from '../../../src/plugin/registry.js'
-import { loadPluginJson } from '../../../src/plugin/manifest.js'
+import { loadRegistry, resolvePackageKey } from '../../../src/package/registry.js'
+import { loadManifest } from '../../../src/package/manifest.js'
 
 function write(root, files) {
   for (const [rel, content] of Object.entries(files)) {
@@ -45,8 +45,8 @@ describe('template apply', () => {
       'templates/note/test/note.test.js': 'plugin test',
     })
     vi.mocked(loadRegistry).mockResolvedValue({ plugins: { 'mp@notes': { path: plugin } } })
-    vi.mocked(resolvePluginKey).mockReturnValue('mp@notes')
-    vi.mocked(loadPluginJson).mockResolvedValue({
+    vi.mocked(resolvePackageKey).mockReturnValue('mp@notes')
+    vi.mocked(loadManifest).mockResolvedValue({
       templates: { note: { name: 'Note', permissions: { run: { allow: ['fs.write:./notes.md'] } } } },
     })
   })
@@ -153,7 +153,7 @@ describe('template apply', () => {
         '.crunes/templates/job/src/lib.py': 'x = 1',
       })
       write(plugin, { 'templates/job/src/index.sh': 'echo plugin-script' })
-      vi.mocked(loadPluginJson).mockResolvedValue({ templates: { job: {} } })
+      vi.mocked(loadManifest).mockResolvedValue({ templates: { job: {} } })
     })
 
     it.each(['js', 'mjs', 'cjs', 'py', 'sh', 'cmd', 'bat'])('-y registers an index.%s entry', async (ext) => {

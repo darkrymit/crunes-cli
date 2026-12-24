@@ -5,7 +5,7 @@ import { CAPABILITIES, grantWarnings } from '../../../src/rune/permissions/grant
 describe('grantWarnings', () => {
   it.each([
     '*', '*:*', 'fs.read:**', 'fs.read:/**', 'fs.read:C:/**', 'fs.read:~/**', 'fs.write:**/*', 'fs.write:./**',
-    'shell.run:*', 'http.fetch:*', 'http.fetch:GET::**', 'http.fetch:*::https://**', 'env.read:*', 'db.connect:*',
+    'shell.run:*', 'http.fetch:*', 'http.fetch:GET::**', 'http.fetch:*::https://**', 'env.read:*',
   ])('warns that %s allows a great deal', grant => {
     expect(grantWarnings(grant)).toHaveLength(1)
     expect(grantWarnings(grant)[0]).toContain('lets this rune')
@@ -37,5 +37,11 @@ describe('grantWarnings', () => {
     const checked = [...source.matchAll(/^ {6}case '([a-z.]+)':/gm)].map(m => m[1])
     expect(checked.length).toBeGreaterThan(20)
     expect([...CAPABILITIES].sort()).toEqual([...new Set(checked)].sort())
+  })
+
+  it('knows the permissions of the installed libraries', () => {
+    expect(grantWarnings('notes.open:a', 'allow', ['notes'])).toEqual([])
+    expect(grantWarnings('notes.open', 'allow', ['notes'])[0]).toContain('needs a value')
+    expect(grantWarnings('nots.open:a', 'allow', ['notes'])[0]).toContain('has no effect')
   })
 })

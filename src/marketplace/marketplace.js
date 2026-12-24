@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import os from 'node:os'
 import { extract as tarExtract } from 'tar'
+import { KINDS, listOf } from '../package/kinds.js'
 import { getMarketplacesJsonPath, getMarketplaceCacheDir, ensureStoreDirs } from '../store/index.js'
 
 const execFileAsync = promisify(execFile)
@@ -59,8 +60,7 @@ export async function fetchMarketplaceViaGit(gitUrl) {
   const tmp = path.join(os.tmpdir(), `crunes-marketplace-git-${Date.now()}`)
   try {
     await execFileAsync('git', ['clone', '--depth=1', '--filter=blob:none', '--sparse', gitUrl, tmp])
-    await execFileAsync('git', ['-C', tmp, 'sparse-checkout', 'set', '.crunes-plugin'])
-    const raw = await fs.readFile(path.join(tmp, '.crunes-plugin', 'marketplace.json'), 'utf8')
+    const raw = await fs.readFile(path.join(tmp, 'marketplace.json'), 'utf8')
     return JSON.parse(raw)
   } finally {
     await fs.rm(tmp, { recursive: true, force: true }).catch(() => {})
@@ -72,7 +72,7 @@ export async function fetchMarketplaceViaGit(gitUrl) {
  */
 async function downloadMarketplaceJson(classified) {
   if (classified.type === 'github') {
-    const url = `https://raw.githubusercontent.com/${classified.resolved}/HEAD/.crunes-plugin/marketplace.json`
+    const url = `https://raw.githubusercontent.com/${classified.resolved}/HEAD/marketplace.json`
     const res = await fetch(url, { headers: { 'User-Agent': 'crunes-cli' } })
     if (res.ok) return res.json()
     try {
@@ -99,7 +99,7 @@ async function downloadMarketplaceJson(classified) {
       const extractDir = path.join(tmp, 'extracted')
       await fs.mkdir(extractDir, { recursive: true })
       await tarExtract({ file: path.join(tmp, tarball), cwd: extractDir, strip: 1 })
-      const raw = await fs.readFile(path.join(extractDir, '.crunes-plugin', 'marketplace.json'), 'utf8')
+      const raw = await fs.readFile(path.join(extractDir, 'marketplace.json'), 'utf8')
       return JSON.parse(raw)
     } finally {
       await fs.rm(tmp, { recursive: true, force: true }).catch(() => {})
@@ -110,17 +110,13 @@ async function downloadMarketplaceJson(classified) {
 }
 
 /**
- * Read marketplace.json for a local source. Returns { data, resolutionBase }.
+ * Read marketplace.json for a local source. Returns { data, resolvedPath }.
  */
 async function readLocalMarketplace(resolvedPath) {
   const stat = await fs.stat(resolvedPath)
-  const jsonPath = stat.isDirectory() ? path.join(resolvedPath, '.crunes-plugin', 'marketplace.json') : resolvedPath
+  const jsonPath = stat.isDirectory() ? path.join(resolvedPath, 'marketplace.json') : resolvedPath
   const data = JSON.parse(await fs.readFile(jsonPath, 'utf8'))
-  const resolvedDir = path.dirname(jsonPath)
-  const resolutionBase = path.basename(resolvedDir) === '.crunes-plugin'
-    ? path.dirname(resolvedDir)
-    : resolvedDir
-  return { data, resolvedPath: resolutionBase }
+  return { data, resolvedPath: path.dirname(jsonPath) }
 }
 
 /**
@@ -244,10 +240,10 @@ export async function searchMarketplaces(query) {
     entries.map(async ([name, entry]) => {
       try {
         const { data: marketplace } = await fetchMarketplace(name, entry)
-        for (const plugin of marketplace.plugins ?? []) {
-          const searchable = `${plugin.name} ${plugin.description ?? ''}`.toLowerCase()
-          if (searchable.includes(lowerQuery)) {
-            results.push({ ...plugin, _marketplace: name })
+        for (const [kind, { list }] of Object.entries(KINDS)) {
+          for (const offered of marketplace[list] ?? []) {
+            const searchable = `${offered.name} ${offered.description ?? ''}`.toLowerCase()
+            if (searchable.includes(lowerQuery)) results.push({ ...offered, kind, marketplace: name })
           }
         }
       } catch (err) {
@@ -259,7 +255,18 @@ export async function searchMarketplaces(query) {
   return results
 }
 
-export async function resolveFromMarketplace(marketplaceName, pluginName) {
+/** The marketplaces whose saved or local index offers a package. Asks no server. */
+export async function marketplacesOffering(kind, name) {
+  const { marketplaces } = await loadMarketplaces()
+  const found = await Promise.all(Object.entries(marketplaces).map(async ([marketplace, entry]) => {
+    if (classifyMarketplaceSource(entry.source).type === 'http') return null
+    const index = await fetchMarketplace(marketplace, entry).catch(() => null)
+    return index?.data[listOf(kind)]?.some(offered => offered.name === name) ? marketplace : null
+  }))
+  return found.filter(Boolean)
+}
+
+export async function resolveFromMarketplace(marketplaceName, name, kind = 'plugin') {
   const data = await loadMarketplaces()
   if (Object.keys(data.marketplaces).length === 0) {
     throw new Error('No marketplaces configured. Run: crunes marketplace add <source>')
@@ -269,24 +276,25 @@ export async function resolveFromMarketplace(marketplaceName, pluginName) {
   if (!entry) throw new Error(`Marketplace "${marketplaceName}" is not configured. Run: crunes marketplace list`)
 
   const { data: marketplace, resolvedPath } = await fetchMarketplace(marketplaceName, entry)
-  const plugin = (marketplace.plugins ?? []).find(p => p.name === pluginName)
-  if (!plugin) {
-    throw new Error(`Plugin "${pluginName}" not found in marketplace "${marketplaceName}". Run: crunes marketplace search <query>`)
+  const offered = (marketplace[listOf(kind)] ?? []).find(entry => entry.name === name)
+  if (!offered) {
+    throw new Error(`No ${kind} "${name}" in marketplace "${marketplaceName}". Run: crunes marketplace search <query>`)
   }
 
-  const resolvedSource = resolvePluginSource(plugin.source, resolvedPath)
+  const resolvedSource = resolvePackageSource(offered.source, resolvedPath)
   return {
     resolvedSource,
     marketplaceName,
-    pluginName,
-    version: plugin.version,
-    description: plugin.description,
-    author: plugin.author,
-    license: plugin.license
+    kind,
+    name,
+    version: offered.version,
+    description: offered.description,
+    author: offered.author,
+    license: offered.license
   }
 }
 
-function resolvePluginSource(source, marketplaceResolvedPath) {
+function resolvePackageSource(source, marketplaceResolvedPath) {
   if (!isLocalPath(source)) return source
   if (marketplaceResolvedPath.startsWith('github:')) {
     const subpath = source.replace(/^\.?[\\/]+/, '').replace(/\\/g, '/')

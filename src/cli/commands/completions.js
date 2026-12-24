@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import fsPromises from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { getPluginsJsonPath } from '../../store/index.js'
+import { getPackagesJsonPath } from '../../store/index.js'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -20,10 +20,10 @@ function loadRuneKeys(dir) {
   } catch { return [] }
 }
 
-function loadPluginNames() {
+function loadPackageNames(list) {
   try {
-    const registry = JSON.parse(fs.readFileSync(getPluginsJsonPath(), 'utf8'))
-    return Object.keys(registry.plugins ?? {})
+    const registry = JSON.parse(fs.readFileSync(getPackagesJsonPath(), 'utf8'))
+    return Object.keys(registry[list] ?? {})
   } catch { return [] }
 }
 
@@ -145,10 +145,11 @@ export function resolveCompletions(tokens, program, { cwd } = {}) {
     if (argName === 'rune') loadRuneKeys(resolvedCwd).forEach(k => candidates.add(k))
     else if (argName === 'args' && positionalArgs.length === 0 && ['run', 'check'].includes(currentCmd.name())) {
       loadRuneKeys(resolvedCwd).forEach(k => candidates.add(k))
-    } else if (argName === 'plugin') loadPluginNames().forEach(p => candidates.add(p))
+    } else if (argName === 'plugin') loadPackageNames('plugins').forEach(p => candidates.add(p))
+    else if (argName === 'library') loadPackageNames('libraries').forEach(p => candidates.add(p))
     else if (argName === 'template-source') {
       candidates.add('local')
-      loadPluginNames().forEach(p => candidates.add(p))
+      loadPackageNames('plugins').forEach(p => candidates.add(p))
     }
     else if (argName === 'shell') {
       ['bash', 'zsh', 'fish', 'powershell'].forEach(s => candidates.add(s))

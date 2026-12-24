@@ -90,7 +90,7 @@ global config dir, so global rune paths are `runes/<key>/src/index.rune.js` (or 
 ### Module Map
 *Prefer using `crunes -p run m` for live directory maps; this is a static fallback.*
 
-- `cli` • `core` • `history` • `job` • `marketplace` • `plugin` • `project` • `rune` • `shared` • `store` • `cache` • `sqlite` • `docs` • `template`
+- `cli` • `core` • `history` • `job` • `marketplace` • `package` • `project` • `rune` • `shared` • `store` • `cache` • `sqlite` • `docs` • `template`
 
 ### Live Codebase Documentation
 Our primary documentation is the `crunes-cli` knowledge bundle at `docs/kb/crunes-cli/`, read through the `kb` plugin rune. It holds what is unguessable from the source — module boundaries, execution flows, system-wide patterns, decisions and traps.

@@ -10,6 +10,28 @@ export function setCrunesTestRoots({ projectRoot, pluginRoot } = {}) {
   if (pluginRoot !== undefined) roots.pluginRoot = pluginRoot ? path.resolve(pluginRoot) : null
 }
 
+/**
+ * A mocked library as a module. What it exports has to be known when a rune is imported, so the mock
+ * comes first; each function then asks for the mock of the test that is running.
+ */
+function libraryModule(name) {
+  const mock = globalThis.__CRUNES_TEST_LIBRARIES__?.[name]
+  if (!mock) {
+    throw new Error(`Mock @lib/${name} before importing the rune: setupCrunesTest({ libraries: { ${JSON.stringify(name)}: { … } } }), then await import('…')`)
+  }
+  const exported = Object.keys(mock).map((key, i) => [
+    `const v${i} = current(${JSON.stringify(key)})`,
+    `export { v${i} as ${JSON.stringify(key)} }`,
+  ].join('\n'))
+  return [
+    `const mock = () => globalThis.__CRUNES_TEST_LIBRARIES__?.[${JSON.stringify(name)}] ?? {}`,
+    `const current = key => ['object', 'function'].includes(typeof mock()[key]) && mock()[key] !== null`,
+    `  ? new Proxy(function () {}, { get: (_, k) => mock()[key][k], apply: (_, self, args) => mock()[key](...args) })`,
+    `  : mock()[key]`,
+    ...exported,
+  ].join('\n')
+}
+
 export function installCrunesTestHooks({ projectRoot, pluginRoot } = {}) {
   setCrunesTestRoots({ projectRoot, pluginRoot })
   if (installed) return
@@ -19,6 +41,9 @@ export function installCrunesTestHooks({ projectRoot, pluginRoot } = {}) {
     resolve(specifier, context, nextResolve) {
       if (specifier === '@utils') {
         return { shortCircuit: true, url: 'crunes-test:@utils' }
+      }
+      if (specifier.startsWith('@lib/')) {
+        return { shortCircuit: true, url: `crunes-test:${specifier}` }
       }
       if (roots.pluginRoot && specifier.startsWith('@plugin/')) {
         const target = path.resolve(roots.pluginRoot, specifier.slice('@plugin/'.length))
@@ -58,7 +83,6 @@ export function installCrunesTestHooks({ projectRoot, pluginRoot } = {}) {
             `export const archive = proxy('archive')`,
             `export const cache = proxy('cache')`,
             `export const sqlite = proxy('sqlite')`,
-            `export const db = proxy('db')`,
             `export const crypt = proxy('crypt')`,
             `export const codec = proxy('codec')`,
             `export const ws = proxy('ws')`,
@@ -68,6 +92,10 @@ export function installCrunesTestHooks({ projectRoot, pluginRoot } = {}) {
             `export const tree = proxy('tree')`,
           ].join('\n'),
         }
+      }
+      if (url.startsWith('crunes-test:@lib/')) {
+        const name = url.slice('crunes-test:@lib/'.length)
+        return { shortCircuit: true, format: 'module', source: libraryModule(name) }
       }
       return nextLoad(url, context)
     },

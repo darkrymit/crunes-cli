@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { loadConfig, coercePlugins, enabledPluginKeys } from '../../core/config.js'
+import { loadConfig, switches, enabledKeys } from '../../core/config.js'
 import { getConfigPath, readRawConfig } from '../../core/config-writer.js'
 import { output } from '../../shared/output.js'
 import { describeRunBlock, toolsOf } from '../../rune/native/run-block.js'
@@ -9,50 +9,30 @@ import { loadJsonSchema } from '../../rune/native/schema.js'
 import { relative, resolve } from 'node:path'
 import { resolveInterpreter, assertNotMissedRename } from '../../rune/native/runtime.js'
 import { findProgram } from '../../rune/native/program.js'
-import { loadRegistry } from '../../plugin/registry.js'
-import { loadPluginJson } from '../../plugin/manifest.js'
-import { isNativeRune, trustDigest, trustState } from '../../plugin/native.js'
-import { extensionTrustState } from '../../plugin/extension.js'
+import { loadRegistry } from '../../package/registry.js'
+import { loadManifest } from '../../package/manifest.js'
+import { KINDS } from '../../package/kinds.js'
+import { trustOf } from '../../package/trust.js'
 import { resolvePluginRune } from '../../rune/resolver.js'
 import { blockOf, commandRuns, runBlocks } from '../../core/rune-entry.js'
 import { overlay, settle, unmatchedRemovals } from '../../core/extend.js'
 import { expandRules, expandVars } from '../../core/placeholders.js'
 
-/**
- * Audit installed plugins for native runes and extensions, and their trust status.
- */
-export async function checkPluginNativeTrust(config) {
+/** The packages a config turns on that have code outside the sandbox, and whether it is trusted. */
+export async function checkTrust(config) {
   const results = []
   let registry
   try { registry = await loadRegistry() } catch { return results }
-  const enabled = new Set(Object.entries(config?.plugins ?? {}).filter(([, v]) => v).map(([k]) => k))
-
-  for (const [pluginKey, regEntry] of Object.entries(registry.plugins ?? {})) {
-    if (!enabled.has(pluginKey) || !regEntry?.path) continue
-    try {
-      const pj = await loadPluginJson(regEntry.path)
-      for (const [runeKey, runeDef] of Object.entries(pj.runes ?? {})) {
-        if (!isNativeRune(runeDef)) continue
-        const digest = trustDigest(regEntry.path, runeDef)
-        const state = trustState(regEntry, runeKey, digest)
-        if (state === 'trusted') {
-          results.push({ ok: true, message: `plugin ${pluginKey}:${runeKey} native script trusted` })
-        } else if (state === 'changed') {
-          results.push({ ok: false, message: `plugin ${pluginKey}:${runeKey} changed since trusted (run: crunes plugin trust ${pluginKey} ${runeKey})` })
-        } else {
-          results.push({ ok: false, message: `plugin ${pluginKey}:${runeKey} runs natively outside sandbox and is not yet trusted (run: crunes plugin trust ${pluginKey} ${runeKey})` })
-        }
-      }
-      if (pj.extension) {
-        const state = extensionTrustState(regEntry, pj.extension)
-        const why = { trusted: 'trusted', changed: 'changed since trusted', untrusted: 'runs outside sandbox and is not yet trusted' }[state]
-        results.push({
-          ok: state === 'trusted',
-          message: `plugin ${pluginKey} extension "${pj.extension.name}" ${why}${state === 'trusted' ? '' : ` (run: crunes plugin trust ${pluginKey})`}`,
-        })
-      }
-    } catch {
-      // ignore unreadable plugin manifests
+  for (const [kind, { list }] of Object.entries(KINDS)) {
+    for (const key of enabledKeys(config, list)) {
+      const entry = registry[list][key]
+      if (!entry) continue
+      let trust
+      try { trust = trustOf(entry, await loadManifest(entry.path, kind)) } catch { continue } // an unreadable manifest is reported by its runes
+      if (!trust) continue
+      const ok = trust.state === 'trusted'
+      const why = { trusted: 'trusted', changed: `changed since trusted: ${trust.changed.join(', ')}`, untrusted: 'not trusted yet' }[trust.state]
+      results.push({ ok, message: `${kind} ${key} native code ${why}${ok ? '' : ` (run: crunes ${kind} trust ${key})`}` })
     }
   }
   return results
@@ -134,8 +114,8 @@ export function collectLayerWarnings({ global = {}, project = {} } = {}) {
     }
   }
 
-  const globalPlugins = coercePlugins(global.plugins)
-  const projectPlugins = coercePlugins(project.plugins)
+  const globalPlugins = switches(global.plugins)
+  const projectPlugins = switches(project.plugins)
   for (const [key, enabled] of Object.entries(projectPlugins)) {
     if (globalPlugins[key] === true && enabled === false) {
       warnings.push(`plugin "${key}" is enabled globally but disabled in this project`)
@@ -216,15 +196,15 @@ async function pluginRunesOf(config) {
     const match = await resolvePluginRune(config, entry?.plugin ?? key)
     if (!match) continue
     try {
-      found[key] = (await loadPluginJson(match.pluginDir)).runes[match.runeKey]
+      found[key] = (await loadManifest(match.pluginDir)).runes[match.runeKey]
     } catch { /* an unreadable manifest is reported when the rune runs */ }
   }
   const aliased = new Set(Object.values(config.runes ?? {}).map(entry => entry?.plugin))
   let registry
   try { registry = await loadRegistry() } catch { return found }
-  for (const pluginKey of enabledPluginKeys(config)) {
+  for (const pluginKey of enabledKeys(config)) {
     let runes = {}
-    try { runes = (await loadPluginJson(registry.plugins[pluginKey].path)).runes } catch { continue }
+    try { runes = (await loadManifest(registry.plugins[pluginKey].path)).runes } catch { continue }
     for (const [runeKey, rune] of Object.entries(runes)) {
       const key = `${pluginKey}:${runeKey}`
       if (!aliased.has(key)) found[key] ??= rune
@@ -278,7 +258,7 @@ export async function handler({ format = 'text', projectRoot = process.cwd() } =
       if (ok) record(true, 'success', message)
       else { record(false, 'error', message); anyFailed = true }
     }
-    for (const { ok, message } of await checkPluginNativeTrust(config)) {
+    for (const { ok, message } of await checkTrust(config)) {
       if (ok) record(true, 'success', message)
       else record(true, 'info', message)
     }
