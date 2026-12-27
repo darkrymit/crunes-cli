@@ -4,6 +4,7 @@ import { assertTrusted, isNativeRune } from '../package/trust.js'
 import { neededLibraries } from '../package/kinds.js'
 import { loadManifest } from '../package/manifest.js'
 import { computeEffectivePermissions } from './permissions/permissions.js'
+import { warnPermissionMistakes } from './permissions/grant-advice.js'
 import { enterCall } from './call-chain.js'
 import { enabledKeys, getRune } from '../core/config.js'
 import { getLocalBase, getStorePath } from '../store/index.js'
@@ -232,6 +233,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
       'repl',
       vars
     )
+    await warnPermissionMistakes(effective, `${at}.repl.permissions`)
     return {
       timeout: blockOf(config.runes?.[`${pluginKey}:${runeKey}`], 'repl')?.timeout ?? blockOf(pluginJson.runes[runeKey], 'repl')?.timeout,
       async createReplSession(args, opts = {}) {
@@ -263,6 +265,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
     const runeFile = blockModule(entry, 'repl', configDir)
     const vars = expandVars(entry.vars, { where: `runes["${key}"]` })
     const effective = computeEffectivePermissions(scopedPermissions(entry) ?? {}, undefined, 'repl', vars)
+    await warnPermissionMistakes(effective, `runes["${key}"].repl.permissions`)
     return {
       timeout: blockOf(entry, 'repl').timeout,
       async createReplSession(args, opts = {}) {
@@ -294,6 +297,7 @@ export async function resolveRuneEntry(projectDir, config, key, configDir = proj
       'repl',
       vars
     )
+    await warnPermissionMistakes(effective, `${at}.repl.permissions`)
     return {
       timeout: blockOf(config.runes?.[`${pluginKey}:${runeKey}`], 'repl')?.timeout ?? blockOf(pluginJson.runes[runeKey], 'repl')?.timeout,
       async createReplSession(args, opts = {}) {

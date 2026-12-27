@@ -19,6 +19,7 @@ import { ensureProjectIdentity, upsertProject } from '../../project/index.js'
 import { isRootless } from '../../store/index.js'
 import { hash, hashAsHex, hashAsBase64, hmac, hmacAsHex, hmacAsBase64, encrypt, decrypt, uuid as cryptoUuid, randomHex as cryptoHex, randomBase64 as cryptoBase64, randomBytesFn } from '../api/crypt.js'
 import { computeEffectivePermissions, makePermissionChecker } from '../permissions/permissions.js'
+import { warnPermissionMistakes } from '../permissions/grant-advice.js'
 import { isVerbose } from '../../shared/output.js'
 import * as EMBEDDED from './embedded.js'
 import { scopedPermissions, blockModule } from '../../core/rune-entry.js'
@@ -1808,6 +1809,7 @@ export async function executePluginRune({ pluginDir, pluginCacheDir, runeKey, pl
   const at            = `runes["${runeKey}"]`
   const effectiveVars = expandVars(overlay(pluginJson.runes[runeKey]?.vars, projectVars, `${at}.vars`), { where: at })
   const effective     = computeEffectivePermissions(runePerms, projectPerms, lifecycle, effectiveVars)
+  await warnPermissionMistakes(effective, `${at}.${lifecycle}.permissions`)
   return runPluginRune(pluginDir, pluginCacheDir, runeKey, pluginJson, effective, args, projectDir, {
     ...opts,
     callChain,

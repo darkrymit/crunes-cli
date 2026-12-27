@@ -363,4 +363,22 @@ describe('doctor', () => {
     const result = project.run(['doctor'])
     expect(result.stderr).not.toMatch(/DEP\d+|DeprecationWarning/)
   })
+
+  it('reports misspelled permissions in doctor and on run stderr without breaking JSON stdout', () => {
+    project = greeter()
+    const cfgPath = path.join(project.dir, '.crunes/config.json')
+    const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'))
+    cfg.runes.greet.run.permissions = { allow: ['fs.raed:src/**'] }
+    project.write({ '.crunes/config.json': cfg })
+
+    const doc = project.run(['doctor', '--format', 'json'])
+    expect(doc.code, doc.report).toBe(0)
+    const parsedDoc = JSON.parse(doc.stdout)
+    expect(parsedDoc.warnings.some(w => w.includes('Did you mean "fs.read"?'))).toBe(true)
+
+    const ran = project.run(['run', '--format', 'json', 'greet'])
+    expect(ran.code, ran.report).toBe(0)
+    expect(ran.stderr).toContain('Did you mean "fs.read"?')
+    expect(() => JSON.parse(ran.stdout)).not.toThrow()
+  })
 })

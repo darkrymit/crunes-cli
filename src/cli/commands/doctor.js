@@ -11,9 +11,10 @@ import { resolveInterpreter } from '../../rune/native/runtime.js'
 import { findProgram } from '../../rune/native/program.js'
 import { loadRegistry } from '../../package/registry.js'
 import { loadManifest } from '../../package/manifest.js'
-import { KINDS } from '../../package/kinds.js'
+import { KINDS, shortName } from '../../package/kinds.js'
 import { trustOf } from '../../package/trust.js'
 import { resolvePluginRune } from '../../rune/resolver.js'
+import { collectEffectiveMistakes } from '../../rune/permissions/grant-advice.js'
 import { blockOf, commandRuns, runBlocks } from '../../core/rune-entry.js'
 import { overlay, settle, unmatchedRemovals } from '../../core/extend.js'
 import { expandRules, expandVars } from '../../core/placeholders.js'
@@ -188,6 +189,22 @@ export function collectSkippedRules(config, pluginRunes) {
   return found
 }
 
+/** Misspelled or malformed permission rules across all configured runes and enabled plugins. */
+export function collectPermissionWarnings(config, pluginRunes = {}, libraries = []) {
+  const found = []
+  const runes = config.runes ?? {}
+  for (const key of new Set([...Object.keys(runes), ...Object.keys(pluginRunes)])) {
+    const shipped = pluginRunes[key]
+    const entry = runes[key]
+    for (const mode of ['run', 'repl']) {
+      const granted = blockOf(entry, mode)?.permissions ?? blockOf(runes[entry?.plugin], mode)?.permissions
+      const effective = overlay(blockOf(shipped, mode)?.permissions, granted)
+      found.push(...collectEffectiveMistakes(effective, `runes["${key}"].${mode}.permissions`, libraries))
+    }
+  }
+  return found
+}
+
 /** The manifest entry behind every rune key that refers to a plugin rune, configured or only enabled. */
 async function pluginRunesOf(config) {
   const found = {}
@@ -287,6 +304,9 @@ export async function handler({ format = 'text', projectRoot = process.cwd() } =
     const pluginRunes = await pluginRunesOf(config)
     for (const message of collectSkippedRules(config, pluginRunes)) record(true, 'info', message)
     const localRaw = projectRaw && readRawConfig(getConfigPath({ configRoot: projectRoot, local: true }))
+    let libraries = []
+    try { libraries = Object.keys((await loadRegistry()).libraries ?? {}).map(shortName) } catch { /* ignore */ }
+    extendWarnings.push(...collectPermissionWarnings(config, pluginRunes, libraries))
     extendWarnings.push(...collectExtendWarnings([
       { name: 'global config.json', raw: process.env.CRUNES_NO_GLOBAL === '1' ? null : globalRaw },
       { name: 'config.json', raw: projectRaw },

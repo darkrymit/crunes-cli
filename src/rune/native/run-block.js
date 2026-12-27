@@ -1,6 +1,7 @@
 import { statSync } from 'node:fs'
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { computeEffectivePermissions } from '../permissions/permissions.js'
+import { warnPermissionMistakes } from '../permissions/grant-advice.js'
 import { expandArgv, expandText, expandVars } from '../../core/placeholders.js'
 import { runBlocks } from '../../core/rune-entry.js'
 import { parseArgs } from '../api/args-parser.js'
@@ -129,7 +130,9 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
 
   if (desc.runtime === 'isolate') {
     const { runRuneInIsolate } = await import('../isolation/runner.js')
-    return runRuneInIsolate(desc.command, blockGrants(desc, vars), callArgs, dir, {
+    const effective = blockGrants(desc, vars)
+    await warnPermissionMistakes(effective, `${where}.run.permissions`)
+    return runRuneInIsolate(desc.command, effective, callArgs, dir, {
       callChain,
       sections: opts.sections ?? null,
       vars,

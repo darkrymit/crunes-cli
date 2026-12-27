@@ -42,6 +42,65 @@ function wideMeaning(capability, value) {
 }
 
 /**
+ * Whether a single permission rule is misspelled or missing its value, or null when valid.
+ * @param {string} grant
+ * @param {string[]} libraries names of installed libraries, whose permissions start with them
+ * @returns {string | null}
+ */
+export function grantMistake(grant, libraries = []) {
+  if (grant === '*' || grant === '*:*') return null
+  const colon = grant.indexOf(':')
+  const capability = colon === -1 ? grant : grant.slice(0, colon)
+  const value = colon === -1 ? '' : grant.slice(colon + 1)
+
+  const ofLibrary = libraries.some(name => capability.startsWith(`${name}.`))
+  if (!ofLibrary && !CAPABILITIES.includes(capability)) {
+    const suggestion = closestMatch(capability, CAPABILITIES)
+    return `"${capability}" is not a permission crunes knows, so this rule has no effect.${suggestion ? ` Did you mean "${suggestion}"?` : ` Known: ${CAPABILITIES.join(', ')}.`}`
+  }
+  if ((ofLibrary || WITH_VALUE.includes(capability)) && value === '') {
+    return `"${capability}" needs a value after a colon, such as "${capability}:…", so this rule has no effect.`
+  }
+  return null
+}
+
+/**
+ * Collect misspelled or malformed rules in an effective `{ allow, deny }` map.
+ * @returns {string[]}
+ */
+export function collectEffectiveMistakes(effective, where, libraries = []) {
+  const out = []
+  for (const kind of ['allow', 'deny']) {
+    for (const grant of effective?.[kind] ?? []) {
+      const mistake = grantMistake(grant, libraries)
+      if (mistake) out.push(`${where}.${kind}: ${mistake}`)
+    }
+  }
+  return out
+}
+
+/**
+ * Warn on stderr for misspelled or malformed rules in `effective`.
+ * Loads installed library names only when a rule isn't a known core capability (zero I/O on normal runs).
+ */
+export async function warnPermissionMistakes(effective, where) {
+  const raw = collectEffectiveMistakes(effective, where, [])
+  if (raw.length === 0) return
+  let libraries = []
+  try {
+    const [{ loadRegistry }, { shortName }] = await Promise.all([
+      import('../../package/registry.js'),
+      import('../../package/kinds.js'),
+    ])
+    libraries = Object.keys((await loadRegistry()).libraries ?? {}).map(shortName)
+  } catch { /* ignore unreadable registry */ }
+  const { output } = await import('../../shared/output.js')
+  for (const msg of collectEffectiveMistakes(effective, where, libraries)) {
+    output.warn(msg)
+  }
+}
+
+/**
  * What to tell someone adding a permission rule: that it is misspelled and will never match, or
  * that it allows a great deal. Advice only, the rule is added either way.
  * @param {string[]} libraries names of the installed libraries, whose permissions start with them
@@ -51,19 +110,12 @@ export function grantWarnings(grant, kind = 'allow', libraries = []) {
   if (grant === '*' || grant === '*:*') {
     return kind === 'allow' ? [`"${grant}" lets this rune do everything: any file, any command, any website.`] : []
   }
+  const mistake = grantMistake(grant, libraries)
+  if (mistake) return [mistake]
+  if (kind !== 'allow') return []
   const colon = grant.indexOf(':')
   const capability = colon === -1 ? grant : grant.slice(0, colon)
   const value = colon === -1 ? '' : grant.slice(colon + 1)
-
-  const ofLibrary = libraries.some(name => capability.startsWith(`${name}.`))
-  if (!ofLibrary && !CAPABILITIES.includes(capability)) {
-    const suggestion = closestMatch(capability, CAPABILITIES)
-    return [`"${capability}" is not a permission crunes knows, so this rule has no effect.${suggestion ? ` Did you mean "${suggestion}"?` : ` Known: ${CAPABILITIES.join(', ')}.`}`]
-  }
-  if ((ofLibrary || WITH_VALUE.includes(capability)) && value === '') {
-    return [`"${capability}" needs a value after a colon, such as "${capability}:…", so this rule has no effect.`]
-  }
-  if (kind !== 'allow') return []
   const meaning = wideMeaning(capability, value)
   return meaning ? [`"${grant}" lets this rune ${meaning}. A narrower rule is safer.`] : []
 }
