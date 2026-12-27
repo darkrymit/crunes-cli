@@ -24,9 +24,9 @@ flowchart TD
 
 ## Two manifests, two jobs
 
-**`crunes.json`** is the runtime manifest. The CLI reads it at install and at execution: in format `"1"` it names each rune's module in a `run` block (and `repl` for a REPL) with the grants inside the block, and declares the templates.
+**`.crunes-package/manifest.json`** is the runtime manifest. The CLI reads it at install and at execution: in format `"1"` it names each rune's module in a `run` block (and `repl` for a REPL) with the grants inside the block, and declares the templates.
 
-**`marketplace.json`** is the publishing entry point, and it carries `source: "./"`.
+**`.crunes-package/marketplace.json`** is the publishing entry point, and it carries `source: "./"`.
 
 That one line is what makes the repository its own single-plugin marketplace. It resolves to the repository root when the marketplace loader reads it, so:
 

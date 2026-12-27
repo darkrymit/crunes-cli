@@ -40,7 +40,7 @@ exports[`exampleRune > matches snapshot 1`] = `
 "// Ready-to-run rune — runs directly from the plugin install location.
 // Users activate it by adding your plugin to their project config.
 //
-// permissions (crunes.json, inside this rune's run block):
+// permissions (.crunes-package/manifest.json, inside this rune's run block):
 //     allow: []  — add patterns like fs.read:./** if you use utils.fs
 //     deny:  []
 
@@ -70,7 +70,7 @@ exports[`exampleTemplate > matches snapshot 1`] = `
 "// Template rune — copied into the user's project by \`crunes template apply\`.
 // Edit this folder to define what a new rune looks like when scaffolded from your plugin.
 //
-// permissions (crunes.json):
+// permissions (.crunes-package/manifest.json):
 //   run:
 //     allow: []  — add patterns like fs.read:./** if you use utils.fs
 //     deny:  []

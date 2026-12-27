@@ -1,5 +1,5 @@
 /**
- * What a marketplace offers. `list` is where each kind is kept: in marketplace.json, in the registry
+ * What a marketplace offers. `list` is where each kind is kept: in .crunes-package/marketplace.json, in the registry
  * of installed packages, and in the config that turns it on.
  */
 export const KINDS = {

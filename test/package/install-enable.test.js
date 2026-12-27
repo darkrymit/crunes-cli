@@ -15,10 +15,10 @@ beforeEach(() => {
   process.env.CRUNES_STORE = store
   mkdirSync(store)
   mkdirSync(project)
-  mkdirSync(path.join(source), { recursive: true })
+  mkdirSync(path.join(source, '.crunes-package'), { recursive: true })
   mkdirSync(path.join(source, 'src'))
   writeFileSync(path.join(source, 'src/index.rune.js'), 'export function run() {}')
-  writeFileSync(path.join(source, 'crunes.json'), JSON.stringify({
+  writeFileSync(path.join(source, '.crunes-package', 'manifest.json'), JSON.stringify({
     format: '1', kind: 'plugin',
     runes: { plug: { run: { command: 'src/index.rune.js', permissions: { allow: [], deny: [] } } } },
   }))

@@ -44,7 +44,7 @@ It is checked on every run and carried across an update, which is safe because i
 
 ## Gotchas
 
-**The manifest is `crunes.json` in the folder the marketplace names as `source`**, and its `kind` must match the list it is offered in.
+**The manifest is `.crunes-package/manifest.json` in the folder the marketplace names as `source`**, and its `kind` must match the list it is offered in.
 
 **`@plugin/**` resolves to the plugin's install directory, not the project.** Plugin runes get that read grant automatically. One that tries to read project files without declaring `fs.read:./**` **does not error** — the read returns nothing and the rune carries on with empty data. This is the subtlest failure in the plugin system.
 

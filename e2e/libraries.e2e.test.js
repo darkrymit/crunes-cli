@@ -65,8 +65,8 @@ export async function inputRepl({ type, text }) { if (type === 'line') console.l
   })
   const market = path.join(project.dir, '..', 'market')
   writeFiles(market, {
-    'marketplace.json': { format: '1', name: 'mkt', libraries: [{ name: 'notes', version: '1.0.0', source: './notes', description: 'Notebooks' }] },
-    'notes/crunes.json': LIBRARY,
+    '.crunes-package/marketplace.json': { format: '1', name: 'mkt', libraries: [{ name: 'notes', version: '1.0.0', source: './notes', description: 'Notebooks' }] },
+    'notes/.crunes-package/manifest.json': LIBRARY,
     'notes/index.js': `import native from '@native'\nexport const notes = { open: title => native.open(title) }`,
     'notes/index.d.ts': 'export const notes: { open(title: string): Promise<Note> }',
     'notes/native/index.js': NATIVE,
@@ -135,7 +135,7 @@ describe('a library', () => {
     // A library in a folder of its own has its packages elsewhere, in crunes's own folder.
     const base = path.join(project.dir, '..', 'packages')
     writeFiles(base, {
-      'pack/crunes.json': { format: '1', kind: 'library', main: 'index.js', native: 'native.js' },
+      'pack/.crunes-package/manifest.json': { format: '1', kind: 'library', main: 'index.js', native: 'native.js' },
       'pack/index.js': `export { default as pack } from '@native'`,
       'pack/native.js': `export default $ => ({ load: { permission: name => 'pack.load:' + name, run: async name => (await $.import(name)).default } })`,
       'cache/node_modules/esm-only/package.json': { name: 'esm-only', type: 'module', exports: { import: './main.js' } },

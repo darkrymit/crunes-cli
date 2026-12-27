@@ -49,18 +49,18 @@ async function resolveTarget({ configRoot, global, plugin, project, isNonInterac
   if (plugin) return 'plugin'
   if (project) return 'project'
 
-  const hasPlugin = existsSync(join(configRoot, 'crunes.json'))
+  const hasPlugin = existsSync(join(configRoot, '.crunes-package', 'manifest.json'))
   const hasProject = existsSync(join(configRoot, '.crunes', 'config.json'))
 
   if (hasPlugin && hasProject) {
     if (isNonInteractive) {
-      output.error('Both crunes.json and .crunes/config.json exist. Pass --plugin or --project.')
+      output.error('Both .crunes-package/manifest.json and .crunes/config.json exist. Pass --plugin or --project.')
       process.exit(1)
     }
     const picked = await select({
       message: 'Where should this rune be registered?',
       options: [
-        { value: 'plugin', label: 'plugin (crunes.json)', hint: 'exported plugin rune' },
+        { value: 'plugin', label: 'plugin (.crunes-package/manifest.json)', hint: 'exported plugin rune' },
         { value: 'project', label: 'project (.crunes/config.json)', hint: 'dev-time project rune' },
       ],
     })
@@ -93,7 +93,7 @@ function defaultRunePaths({ target, key, ext, pluginManifest }) {
 
 async function registerRune({ target, configRoot, key, name, description, runeRelPath, isIsolate }) {
   if (target === 'plugin') {
-    const pluginJsonPath = join(configRoot, 'crunes.json')
+    const pluginJsonPath = join(configRoot, '.crunes-package', 'manifest.json')
     const manifest = readRawConfig(pluginJsonPath) ?? { format: '1', kind: 'plugin', runes: {} }
     if (manifest.runes?.[key] != null) {
       output.error(`Rune "${key}" already exists in ${pluginJsonPath}.`)
@@ -106,6 +106,7 @@ async function registerRune({ target, configRoot, key, name, description, runeRe
       ...(manifest.runes ?? {}),
       [key]: { ...(name && { name }), ...(description && { description }), run: runBlock },
     }
+    await mkdir(dirname(pluginJsonPath), { recursive: true })
     await writeRawConfig(pluginJsonPath, manifest)
     return
   }
@@ -188,7 +189,7 @@ async function createScriptRune({ key, lang, runeRelPath, name, description, con
     output.error('Missing required argument: <key>')
     process.exit(1)
   }
-  const pluginManifest = target === 'plugin' ? readRawConfig(join(configRoot, 'crunes.json')) : null
+  const pluginManifest = target === 'plugin' ? readRawConfig(join(configRoot, '.crunes-package', 'manifest.json')) : null
   const defaults = defaultRunePaths({ target, key, ext: spec.ext, pluginManifest })
   const hasCustomPath = Boolean(runeRelPath)
   runeRelPath = runeRelPath ?? defaults.runeRelPath
@@ -282,7 +283,7 @@ export async function handler({
     return
   }
 
-  const pluginManifest = target === 'plugin' ? readRawConfig(join(configRoot, 'crunes.json')) : null
+  const pluginManifest = target === 'plugin' ? readRawConfig(join(configRoot, '.crunes-package', 'manifest.json')) : null
   const defaults = key ? defaultRunePaths({ target, key, ext: 'rune.js', pluginManifest }) : null
 
   if (isNonInteractive) {

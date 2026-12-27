@@ -36,19 +36,19 @@ async function importPackage(name, { key, entry }) {
     return await import(/* @vite-ignore */ folder + PACKAGE_OF_LIBRARY + encodeURIComponent(name))
   } catch (err) {
     if (err.code !== 'ERR_MODULE_NOT_FOUND' || !err.message.includes(`'${name}'`)) throw err
-    throw new Error(`The library "${key}" needs the npm package "${name}", which is not installed. List it under "dependencies" in crunes.json, then run: crunes library update ${key}`)
+    throw new Error(`The library "${key}" needs the npm package "${name}", which is not installed. List it under "dependencies" in .crunes-package/manifest.json, then run: crunes library update ${key}`)
   }
 }
 
 /**
- * The full name of the library a file means by `@lib/<name>`. A package may use those its crunes.json
+ * The full name of the library a file means by `@lib/<name>`. A package may use those its .crunes-package/manifest.json
  * lists, `declared`; a rune of a project those its config turns on.
  */
 async function findLibrary(name, { declared, configDir, onlySchema }) {
   const { libraries } = await loadRegistry()
   if (declared) {
     const key = declared.find(wanted => shortName(wanted) === name)
-    if (!key) throw new Error(`"@lib/${name}" is not listed under "libraries" in the crunes.json of this package.`)
+    if (!key) throw new Error(`"@lib/${name}" is not listed under "libraries" in the .crunes-package/manifest.json of this package.`)
     if (!libraries[key]) throw new Error(`The library "${key}" is not installed. Install it with: crunes library install ${key}`)
     return { key, entry: libraries[key] }
   }

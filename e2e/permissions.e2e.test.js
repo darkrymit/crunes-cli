@@ -73,7 +73,7 @@ describe('a rune that writes a file', () => {
     })
     const pluginDir = path.join(project.dir, '../store/tools')
     project.writeStore({
-      'tools/crunes.json': {
+      'tools/.crunes-package/manifest.json': {
         format: '1', kind: 'plugin', name: 'tools', runes: { show: { run: { command: 'show.rune.js', permissions: { allow: ['fs.read:shipped.txt'] } } } },
       },
       'tools/show.rune.js': reader,

@@ -198,7 +198,7 @@ function normalizePattern(perm) {
 }
 
 /**
- * Compute effective allow/deny from crunes.json permissions + optional project override.
+ * Compute effective allow/deny from .crunes-package/manifest.json permissions + optional project override.
  * Must be namespaced under the requested lifecycle (e.g. `run`). The project's lists replace the
  * plugin's, or extend them when written `allow+`, `allow-`, `deny+`, `deny-`. Placeholders are
  * filled last, from the rune's own vars.

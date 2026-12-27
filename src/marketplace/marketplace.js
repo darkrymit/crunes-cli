@@ -57,11 +57,15 @@ function isLocalPath(source) {
   return source.startsWith('.') || source.startsWith('/') || source.startsWith('~') || /^[A-Za-z]:[/\\]/.test(source)
 }
 
+export const PACKAGE_DIR = '.crunes-package'
+export const MARKETPLACE_FILE = path.join(PACKAGE_DIR, 'marketplace.json')
+
 export async function fetchMarketplaceViaGit(gitUrl) {
   const tmp = path.join(os.tmpdir(), `crunes-marketplace-git-${Date.now()}`)
   try {
     await execFileAsync('git', ['clone', '--depth=1', '--filter=blob:none', '--sparse', gitUrl, tmp])
-    const raw = await fs.readFile(path.join(tmp, 'marketplace.json'), 'utf8')
+    await execFileAsync('git', ['-C', tmp, 'sparse-checkout', 'set', PACKAGE_DIR])
+    const raw = await fs.readFile(path.join(tmp, MARKETPLACE_FILE), 'utf8')
     return JSON.parse(raw)
   } finally {
     await fs.rm(tmp, { recursive: true, force: true }).catch(() => {})
@@ -69,11 +73,11 @@ export async function fetchMarketplaceViaGit(gitUrl) {
 }
 
 /**
- * Download marketplace.json from a remote source. Does not cache.
+ * Download .crunes-package/marketplace.json from a remote source. Does not cache.
  */
 async function downloadMarketplaceJson(classified) {
   if (classified.type === 'github') {
-    const url = `https://raw.githubusercontent.com/${classified.resolved}/HEAD/marketplace.json`
+    const url = `https://raw.githubusercontent.com/${classified.resolved}/HEAD/${PACKAGE_DIR}/marketplace.json`
     const res = await fetch(url, { headers: { 'User-Agent': 'crunes-cli' } })
     if (res.ok) return res.json()
     try {
@@ -100,7 +104,7 @@ async function downloadMarketplaceJson(classified) {
       const extractDir = path.join(tmp, 'extracted')
       await fs.mkdir(extractDir, { recursive: true })
       await tarExtract({ file: path.join(tmp, tarball), cwd: extractDir, strip: 1 })
-      const raw = await fs.readFile(path.join(extractDir, 'marketplace.json'), 'utf8')
+      const raw = await fs.readFile(path.join(extractDir, MARKETPLACE_FILE), 'utf8')
       return JSON.parse(raw)
     } finally {
       await fs.rm(tmp, { recursive: true, force: true }).catch(() => {})
@@ -111,13 +115,16 @@ async function downloadMarketplaceJson(classified) {
 }
 
 /**
- * Read marketplace.json for a local source. Returns { data, resolvedPath }.
+ * Read .crunes-package/marketplace.json for a local source. Returns { data, resolvedPath }.
  */
 async function readLocalMarketplace(resolvedPath) {
   const stat = await fs.stat(resolvedPath)
-  const jsonPath = stat.isDirectory() ? path.join(resolvedPath, 'marketplace.json') : resolvedPath
+  const jsonPath = stat.isDirectory() ? path.join(resolvedPath, MARKETPLACE_FILE) : resolvedPath
   const data = JSON.parse(await fs.readFile(jsonPath, 'utf8'))
-  return { data, resolvedPath: path.dirname(jsonPath) }
+  const rootDir = stat.isDirectory()
+    ? resolvedPath
+    : (path.basename(path.dirname(jsonPath)) === PACKAGE_DIR ? path.dirname(path.dirname(jsonPath)) : path.dirname(jsonPath))
+  return { data, resolvedPath: rootDir }
 }
 
 /**

@@ -39,8 +39,8 @@ describe('collectListRows', () => {
     const plugins = {}
     for (const name of ['everywhere', 'here']) {
       const dir = path.join(store, name)
-      mkdirSync(path.join(dir), { recursive: true })
-      writeFileSync(path.join(dir, 'crunes.json'), JSON.stringify({ format: '1', kind: 'plugin', name, version: '1.0.0', runes: { go: { run: 'go.rune.js' } } }))
+      mkdirSync(path.join(dir, '.crunes-package'), { recursive: true })
+      writeFileSync(path.join(dir, '.crunes-package', 'manifest.json'), JSON.stringify({ format: '1', kind: 'plugin', name, version: '1.0.0', runes: { go: { run: 'go.rune.js' } } }))
       plugins[`m@${name}`] = { path: dir, version: '1.0.0' }
     }
     writeFileSync(path.join(store, 'packages.json'), JSON.stringify({ format: '1', plugins }))

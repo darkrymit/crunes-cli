@@ -82,7 +82,7 @@ export function trustOf(entry, manifest) {
   if (!trusted) return { state: 'untrusted', changed: [] }
   const now = nativeCode(entry.path, manifest)
   const changed = [...new Set([...Object.keys(trusted.files), ...Object.keys(now.files)])].filter(file => trusted.files[file] !== now.files[file])
-  if (trusted.declared !== now.declared) changed.push('crunes.json')
+  if (trusted.declared !== now.declared) changed.push('.crunes-package/manifest.json')
   return { state: changed.length ? 'changed' : 'trusted', changed }
 }
 

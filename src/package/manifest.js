@@ -5,11 +5,13 @@ import { assertPlaceholders, usesEnv } from '../core/placeholders.js'
 import { assertSeconds } from '../core/config.js'
 import { KINDS } from './kinds.js'
 
-/** The crunes.json of a package, checked. It must be of the given kind. */
+export const MANIFEST_PATH = '.crunes-package/manifest.json'
+
+/** The .crunes-package/manifest.json of a package, checked. It must be of the given kind. */
 export async function loadManifest(packageDir, kind = 'plugin') {
-  const json = JSON.parse(await fs.readFile(path.join(packageDir, 'crunes.json'), 'utf8'))
+  const json = JSON.parse(await fs.readFile(path.join(packageDir, '.crunes-package', 'manifest.json'), 'utf8'))
   validateManifest(json)
-  if (json.kind !== kind) throw new Error(`crunes.json: this is a ${json.kind}, not a ${kind}`)
+  if (json.kind !== kind) throw new Error(`${MANIFEST_PATH}: this is a ${json.kind}, not a ${kind}`)
   return json
 }
 
@@ -29,23 +31,23 @@ const isFileInside = (file, extension) =>
 
 function validateLibrary(json) {
   const unknown = Object.keys(json).filter(key => !LIBRARY_KEYS.includes(key))
-  if (unknown.length) throw new Error(`crunes.json: a library has no field ${unknown.map(key => `"${key}"`).join(', ')}`)
-  if (!isFileInside(json.main, JS_FILE)) throw new Error('crunes.json: main must be a .js file in the library: what runes import')
-  if (json.native != null && !isFileInside(json.native, JS_FILE)) throw new Error('crunes.json: native must be a .js file in the library')
-  if (json.types != null && !isFileInside(json.types, /\.d\.ts$/)) throw new Error('crunes.json: types must be a .d.ts file in the library')
+  if (unknown.length) throw new Error(`${MANIFEST_PATH}: a library has no field ${unknown.map(key => `"${key}"`).join(', ')}`)
+  if (!isFileInside(json.main, JS_FILE)) throw new Error(`${MANIFEST_PATH}: main must be a .js file in the library: what runes import`)
+  if (json.native != null && !isFileInside(json.native, JS_FILE)) throw new Error(`${MANIFEST_PATH}: native must be a .js file in the library`)
+  if (json.types != null && !isFileInside(json.types, /\.d\.ts$/)) throw new Error(`${MANIFEST_PATH}: types must be a .d.ts file in the library`)
 }
 
 export function validateManifest(json) {
-  if (json.format !== '1') throw new Error(`crunes.json: unsupported format "${json.format}" (expected "1")`)
-  if (!Object.hasOwn(KINDS, json.kind)) throw new Error(`crunes.json: kind must be one of ${Object.keys(KINDS).join(', ')}`)
+  if (json.format !== '1') throw new Error(`${MANIFEST_PATH}: unsupported format "${json.format}" (expected "1")`)
+  if (!Object.hasOwn(KINDS, json.kind)) throw new Error(`${MANIFEST_PATH}: kind must be one of ${Object.keys(KINDS).join(', ')}`)
   if (json.libraries !== undefined && !(Array.isArray(json.libraries) && json.libraries.every(name => typeof name === 'string' && name))) {
-    throw new Error('crunes.json: libraries must be a list of names, such as ["db"]')
+    throw new Error(`${MANIFEST_PATH}: libraries must be a list of names, such as ["db"]`)
   }
   if (json.kind === 'library') return validateLibrary(json)
-  if (!json.runes || typeof json.runes !== 'object') throw new Error('crunes.json: "runes" must be an object')
+  if (!json.runes || typeof json.runes !== 'object') throw new Error(`${MANIFEST_PATH}: "runes" must be an object`)
 
   for (const [key, rune] of Object.entries(json.runes)) {
-    const at = `crunes.json: rune "${key}"`
+    const at = `${MANIFEST_PATH}: rune "${key}"`
     if (!rune || typeof rune !== 'object' || Array.isArray(rune)) throw new Error(`${at} must be an object`)
     const unknownKeys = Object.keys(rune).filter(k => !RUNE_KEYS.includes(k))
     if (unknownKeys.length) throw new Error(`${at} has unknown field ${unknownKeys.map(k => `"${k}"`).join(', ')}`)
@@ -84,7 +86,7 @@ export function validateManifest(json) {
       const run = typeof rune.run === 'string' ? { command: rune.run } : rune.run
       if (ISOLATE_MODULE.test(run.command)) throw new Error(`${at}: args — an isolate module declares its schema with its own args export`)
       if (isInlineSchema(rune.args)) {
-        try { normaliseJsonSchema(rune.args, `rune "${key}" args`) } catch (err) { throw new Error(`crunes.json: ${err.message}`) }
+        try { normaliseJsonSchema(rune.args, `rune "${key}" args`) } catch (err) { throw new Error(`${MANIFEST_PATH}: ${err.message}`) }
       } else {
         const args = typeof rune.args === 'string' ? { command: rune.args } : rune.args
         if (typeof args.command !== 'string' || !ARGS_FILE.test(args.command)) {

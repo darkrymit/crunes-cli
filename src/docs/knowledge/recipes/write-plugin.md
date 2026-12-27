@@ -13,7 +13,7 @@ Is a plugin the right thing? See [where it belongs](/recipes/choose.md#where-it-
 crunes -y plugin create demo --description "Shows how a plugin works"
 ```
 
-`--multi` makes room for several runes. The manifest is `crunes.json`: each rune has to be named there, nothing is found by its file name.
+`--multi` makes room for several runes. The manifest is `.crunes-package/manifest.json`: each rune has to be named there, nothing is found by its file name. If you publish on npm, include `".crunes-package/"` in `package.json`'s `"files"` so `npm pack` carries it.
 
 ## 2. Ask for little
 

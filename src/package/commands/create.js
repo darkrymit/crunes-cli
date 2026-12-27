@@ -53,7 +53,7 @@ export function exampleRune() {
   return `// Ready-to-run rune — runs directly from the plugin install location.
 // Users activate it by adding your plugin to their project config.
 //
-// permissions (crunes.json, inside this rune's run block):
+// permissions (.crunes-package/manifest.json, inside this rune's run block):
 //     allow: []  — add patterns like fs.read:./** if you use utils.fs
 //     deny:  []
 
@@ -83,7 +83,7 @@ export function exampleTemplate() {
   return `// Template rune — copied into the user's project by \`crunes template apply\`.
 // Edit this folder to define what a new rune looks like when scaffolded from your plugin.
 //
-// permissions (crunes.json):
+// permissions (.crunes-package/manifest.json):
 //   run:
 //     allow: []  — add patterns like fs.read:./** if you use utils.fs
 //     deny:  []
@@ -197,8 +197,8 @@ export async function handler({
     : join(outDir, 'test', `${name}.test.js`)
 
   const files = [
-    [join(outDir, 'crunes.json'), crunesJson(opts)],
-    [join(outDir, 'marketplace.json'), marketplaceJson(opts)],
+    [join(outDir, '.crunes-package', 'manifest.json'), crunesJson(opts)],
+    [join(outDir, '.crunes-package', 'marketplace.json'), marketplaceJson(opts)],
     [runeEntry, exampleRune()],
     [testEntry, exampleTest()],
     [join(outDir, 'templates', 'example-template', 'src', 'index.rune.js'), exampleTemplate()],

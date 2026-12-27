@@ -16,7 +16,7 @@ function withPlugin(pages, { enabled = true, vars, name = 'kit' } = {}) {
     '.crunes/config.json': { runes: vars ? { [`mkt@${name}:tool`]: { vars } } : {}, plugins: { [`mkt@${name}`]: enabled } },
   })
   project.writeStore({
-    'kit/crunes.json': { format: '1', kind: 'plugin', runes: { tool: { description: 'The tool', vars: { enable: ['build', 'ship'], root: 'src' }, run: { command: 'src/index.rune.js', permissions: { allow: ['fs.read:${vars:root}/**'] } } } } },
+    'kit/.crunes-package/manifest.json': { format: '1', kind: 'plugin', runes: { tool: { description: 'The tool', vars: { enable: ['build', 'ship'], root: 'src' }, run: { command: 'src/index.rune.js', permissions: { allow: ['fs.read:${vars:root}/**'] } } } } },
     'kit/src/index.rune.js': `import { vars } from '@utils'
 export const args = b => { for (const name of vars.read('enable')) b.command(name, 'Do ' + name, c => c.positional('<what>', 'What')); return b }
 export const run = async () => 'ran'`,
@@ -244,7 +244,7 @@ describe('the knowledge base of a plugin', () => {
   it('needs only the runes a page names', () => {
     withPlugin({ 'index.md': ROOT, 'a.md': '---\nkb_template: mustache\n---\n# A\n\n{{rune.tool.key}}' })
     const store = path.join(project.env.CRUNES_STORE, 'kit')
-    project.writeStore({ 'kit/crunes.json': { format: '1', kind: 'plugin', runes: { tool: { run: { command: 'src/index.rune.js' }, vars: { enable: [] } }, bad: { run: { command: 'src/bad.rune.js' } } } }, 'kit/src/bad.rune.js': "export const args = () => { throw new Error('bad args') }; export const run = () => 1" })
+    project.writeStore({ 'kit/.crunes-package/manifest.json': { format: '1', kind: 'plugin', runes: { tool: { run: { command: 'src/index.rune.js' }, vars: { enable: [] } }, bad: { run: { command: 'src/bad.rune.js' } } } }, 'kit/src/bad.rune.js': "export const args = () => { throw new Error('bad args') }; export const run = () => 1" })
     expect(store).toBeTruthy()
     expect(text('read', 'kit/a')).toContain('kit:tool')
     const bad = docs('rune', 'kit:bad', '--format', 'json')
@@ -280,7 +280,7 @@ describe('a library', () => {
     start()
     project.write({ '.crunes/config.json': { runes: {}, libraries: { 'mkt@notes': true } } })
     project.writeStore({
-      'notes/crunes.json': { format: '1', kind: 'library', main: 'index.js', types: 'index.d.ts' },
+      'notes/.crunes-package/manifest.json': { format: '1', kind: 'library', main: 'index.js', types: 'index.d.ts' },
       'notes/index.js': 'export const notes = {}',
       'notes/index.d.ts': '/** Notebooks. */\nexport const notes: {\n  /** Open one. Requires `notes.open:<title>` permission.\n   * @param title its title */\n  open(title: string): Promise<Note>\n}\nexport interface Note {\n  /** Add a line. */\n  add(line: string): void\n}\n',
       'notes/docs/index.md': '---\nkb_version: "0.2"\nkb: notes\n---\n# Notes\n\nWorking with notebooks.\n',

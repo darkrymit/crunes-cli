@@ -61,7 +61,7 @@ const makeApp = () => {
     [runePath('slow')]: `export function args(b) { while (true) {} }\nexport async function run() {}`,
     [runePath('broken')]: `export function args(b) { throw new Error('no') }\nexport async function run() {}`,
     [runePath('talk')]: `export const argsRepl = b => b.option('--deep', 'Deep')\nexport const inputRepl = async () => null`,
-    'kit/crunes.json': { format: '1', kind: 'plugin', name: 'kit', version: '1.0.0', runes: { tool: { run: 'tool.rune.js' } } },
+    'kit/.crunes-package/manifest.json': { format: '1', kind: 'plugin', name: 'kit', version: '1.0.0', runes: { tool: { run: 'tool.rune.js' } } },
     'kit/tool.rune.js': `export const args = b => b.command('build', 'Build')\nexport async function run() {}`,
   })
   project.writeStore({

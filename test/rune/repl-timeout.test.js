@@ -32,7 +32,8 @@ describe('repl.timeout', () => {
   })
 
   async function timeoutOf(key, { plugin, runes = {} }) {
-    writeFileSync(join(dir, 'plugin', 'crunes.json'), JSON.stringify(manifest(plugin)))
+    mkdirSync(join(dir, 'plugin', '.crunes-package'), { recursive: true })
+    writeFileSync(join(dir, 'plugin', '.crunes-package', 'manifest.json'), JSON.stringify(manifest(plugin)))
     writeFileSync(join(dir, '.crunes', 'config.json'), JSON.stringify({ runes, plugins: { 'mp@p': true } }))
     return (await resolveRuneEntry(dir, loadConfig(dir), key)).timeout
   }
@@ -65,7 +66,8 @@ describe('repl.timeout', () => {
     m.runes.shell.run = { command: 'src/index.rune.js', timeout: 0.5 }
     mkdirSync(join(dir, 'plugin', 'src'))
     writeFileSync(join(dir, 'plugin', 'src', 'index.rune.js'), 'export async function run() { await new Promise(() => {}) }')
-    writeFileSync(join(dir, 'plugin', 'crunes.json'), JSON.stringify(m))
+    mkdirSync(join(dir, 'plugin', '.crunes-package'), { recursive: true })
+    writeFileSync(join(dir, 'plugin', '.crunes-package', 'manifest.json'), JSON.stringify(m))
     writeFileSync(join(dir, '.crunes', 'config.json'), JSON.stringify({ plugins: { 'mp@p': true } }))
     await expect(runRune(dir, loadConfig(dir), 'shell', [])).rejects.toThrow('timed out after 0.5s')
 

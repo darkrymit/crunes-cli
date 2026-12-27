@@ -12,7 +12,7 @@ const VALID = {
 }
 
 describe('validateManifest — format 1', () => {
-  it('passes a valid crunes.json', () => {
+  it('passes a valid .crunes-package/manifest.json', () => {
     expect(() => validateManifest(VALID)).not.toThrow()
   })
 

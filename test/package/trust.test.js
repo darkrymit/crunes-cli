@@ -35,7 +35,7 @@ beforeAll(async () => {
 beforeEach(() => {
   process.env.CRUNES_STORE = store
   rmSync(pluginDir, { recursive: true, force: true })
-  write(join(pluginDir, 'crunes.json'), MANIFEST)
+  write(join(pluginDir, '.crunes-package', 'manifest.json'), MANIFEST)
   write(join(pluginDir, 'scripts', 'hello.sh'), HELLO)
   write(join(pluginDir, 'scripts', 'lib', 'helper.sh'), 'echo helper\n')
   write(join(pluginDir, 'schemas', 'hello.json'), '{"positionals":[{"spec":"[rest...]"}]}')
@@ -65,7 +65,7 @@ describe('native code of a plugin', () => {
     ['a file its script uses', () => write(join(pluginDir, 'scripts', 'lib', 'helper.sh'), 'echo changed\n'), 'scripts/lib/helper.sh'],
     ['a new file beside it', () => write(join(pluginDir, 'scripts', 'new.sh'), 'x'), 'scripts/new.sh'],
     ['its schema', () => write(join(pluginDir, 'schemas', 'hello.json'), '{}'), 'schemas/hello.json'],
-    ['how it is started', () => write(join(pluginDir, 'crunes.json'), { ...MANIFEST, runes: { hello: { ...MANIFEST.runes.hello, run: { command: 'scripts/hello.sh', argv: ['--other'] } } } }), 'crunes.json'],
+    ['how it is started', () => write(join(pluginDir, '.crunes-package', 'manifest.json'), { ...MANIFEST, runes: { hello: { ...MANIFEST.runes.hello, run: { command: 'scripts/hello.sh', argv: ['--other'] } } } }), '.crunes-package/manifest.json'],
   ])('needs trusting again after a change to %s, which is named', async (_, change, file) => {
     await trustIt()
     change()
@@ -74,7 +74,7 @@ describe('native code of a plugin', () => {
 
   it('stays trusted when something else changes', async () => {
     await trustIt()
-    write(join(pluginDir, 'crunes.json'), { ...MANIFEST, runes: { ...MANIFEST.runes, iso: { run: 'runes/iso.rune.js', description: 'new' } } })
+    write(join(pluginDir, '.crunes-package', 'manifest.json'), { ...MANIFEST, runes: { ...MANIFEST.runes, iso: { run: 'runes/iso.rune.js', description: 'new' } } })
     write(join(pluginDir, 'runes', 'iso.rune.js'), 'export async function run() { return "other" }\n')
     write(join(pluginDir, 'scripts', '__pycache__', 'x.pyc'), 'left behind by a run')
     write(join(pluginDir, 'scripts', 'node_modules', 'x', 'index.js'), 'installed')

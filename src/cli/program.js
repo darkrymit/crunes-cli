@@ -471,8 +471,8 @@ Start with:
     .option('--name <name>', 'human-readable label shown in crunes list')
     .option('--description <description>', 'short description of what context this rune provides')
     .option('-g, --global', 'operate on the global config (~/.crunes/config.json) instead of the project')
-    .option('--plugin', 'register the rune in crunes.json instead of .crunes/config.json')
-    .option('--project', 'register the rune in .crunes/config.json even when crunes.json exists')
+    .option('--plugin', 'register the rune in .crunes-package/manifest.json instead of .crunes/config.json')
+    .option('--project', 'register the rune in .crunes/config.json even when .crunes-package/manifest.json exists')
     .action(async (key, opts) => {
       const { handler } = await import('../rune/commands/create.js')
       await handler({ key, format: opts.format, lang: opts.lang, path: opts.path, name: opts.name, description: opts.description, yes: !!program.opts().yes, projectRoot: projectRoot(), configRoot: configRoot(), global: !!opts.global, plugin: !!opts.plugin, project: !!opts.project })
@@ -533,7 +533,7 @@ Start with:
   plugin
     .command('create [new-plugin]')
     .description('Scaffold a new plugin directory with all required files')
-    .option('--description <text>', 'short description for crunes.json and marketplace.json')
+    .option('--description <text>', 'short description for .crunes-package/manifest.json and marketplace.json')
     .option('--author <name>', 'author name (default: git config user.name)')
     .option('--license <spdx>', 'SPDX license identifier (default: MIT)')
     .option('--out <path>', 'output directory (default: ./<name>)')

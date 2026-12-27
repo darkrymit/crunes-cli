@@ -101,7 +101,7 @@ beforeEach(async () => {
   process.env.CRUNES_STORE = store
   rmSync(log, { force: true })
   rmSync(join(store, 'marketplaces.json'), { force: true })
-  write(join(libraryDir, 'crunes.json'), MANIFEST)
+  write(join(libraryDir, '.crunes-package', 'manifest.json'), MANIFEST)
   write(join(libraryDir, 'index.d.ts'), '/** Notebooks */\nexport const notes: { open(title: string): Promise<Note> }\n')
   write(join(libraryDir, 'src', 'index.js'), MAIN)
   write(join(libraryDir, 'src', 'transaction.js'), TRANSACTION)
@@ -147,7 +147,7 @@ describe('a rune that imports a library', () => {
 
   it('works with a library that has no native half, and needs no trust for it', async () => {
     const plain = join(root, 'plain')
-    write(join(plain, 'crunes.json'), { format: '1', kind: 'library', main: 'index.js' })
+    write(join(plain, '.crunes-package', 'manifest.json'), { format: '1', kind: 'library', main: 'index.js' })
     write(join(plain, 'index.js'), 'export const twice = n => n * 2')
     register({ 'mkt@notes': entryOf(plain) })
     expect(await rune('return String(twice(21))', { imports: `import { twice } from '@lib/notes'` })).toBe('42')
@@ -280,7 +280,7 @@ describe('which library is meant', () => {
   it('says how to install it when a marketplace has it, and when none has', async () => {
     register({})
     await expect(rune(`return 'ran'`)).rejects.toThrow('The library "notes" is not installed. No marketplace you added offers it.')
-    write(join(root, 'market', 'marketplace.json'), { format: '1', name: 'shop', libraries: [{ name: 'notes', version: '1.0.0', source: './notes' }] })
+    write(join(root, 'market', '.crunes-package', 'marketplace.json'), { format: '1', name: 'shop', libraries: [{ name: 'notes', version: '1.0.0', source: './notes' }] })
     write(join(store, 'marketplaces.json'), { format: '1', marketplaces: { shop: { source: join(root, 'market') } } })
     await expect(rune(`return 'ran'`)).rejects.toThrow('Install it with: crunes library install shop@notes')
   })
@@ -295,7 +295,7 @@ describe('which library is meant', () => {
 describe('a package that names the libraries it needs', () => {
   const pluginDir = join(root, 'plugin')
   const runPlugin = async libraries => {
-    write(join(pluginDir, 'crunes.json'), { format: '1', kind: 'plugin', libraries, runes: { own: { run: { command: 'own.rune.js', permissions: { allow: ['notes.open:own'] } } } } })
+    write(join(pluginDir, '.crunes-package', 'manifest.json'), { format: '1', kind: 'plugin', libraries, runes: { own: { run: { command: 'own.rune.js', permissions: { allow: ['notes.open:own'] } } } } })
     write(join(pluginDir, 'own.rune.js'), `import { notes } from '@lib/notes'\nexport async function run() { await notes.open('own'); return 'own' }\n`)
     const [section] = await runRune(without, { plugins: { 'mkt@plug': true } }, 'plug:own', [])
     return section.data.content
@@ -311,7 +311,7 @@ describe('a package that names the libraries it needs', () => {
   })
 
   it('may use no others', async () => {
-    await expect(runPlugin([])).rejects.toThrow('"@lib/notes" is not listed under "libraries" in the crunes.json of this package.')
+    await expect(runPlugin([])).rejects.toThrow('"@lib/notes" is not listed under "libraries" in the .crunes-package/manifest.json of this package.')
   })
 
   it('says how to install one that is missing', async () => {
@@ -320,7 +320,7 @@ describe('a package that names the libraries it needs', () => {
 
   it('can be a library itself', async () => {
     const outer = join(root, 'outer')
-    write(join(outer, 'crunes.json'), { format: '1', kind: 'library', main: 'index.js', libraries: ['notes'] })
+    write(join(outer, '.crunes-package', 'manifest.json'), { format: '1', kind: 'library', main: 'index.js', libraries: ['notes'] })
     write(join(outer, 'index.js'), `import { notes } from '@lib/notes'\nexport const outer = () => notes.where()`)
     register({ 'mkt@notes': entryOf(libraryDir), 'mkt@outer': entryOf(outer) })
     await trust()

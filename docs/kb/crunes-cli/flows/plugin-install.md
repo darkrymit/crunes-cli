@@ -17,7 +17,7 @@ flowchart TD
     resolve_source --> classify{source type}
     classify -->|local| stage_local[use the source directory in place]
     classify -->|remote| stage_remote[download into a temp directory]
-    stage_local --> load_manifest[read and validate crunes.json]
+    stage_local --> load_manifest[read and validate .crunes-package/manifest.json]
     stage_remote --> load_manifest
     load_manifest --> consent[show every declared permission<br/>and the native code]
     consent --> agreed{accepted?}

@@ -34,7 +34,7 @@ describe('run', () => {
   it('suggests the rune that was meant, and names those of plugins too', () => {
     project = greeter()
     project.writeStore({
-      'tools/crunes.json': { format: '1', kind: 'plugin', name: 'tools', runes: { show: { run: { command: 'show.rune.js' } } } },
+      'tools/.crunes-package/manifest.json': { format: '1', kind: 'plugin', name: 'tools', runes: { show: { run: { command: 'show.rune.js' } } } },
       'packages.json': { format: '1', plugins: { 'mkt@tools': { version: '1.0.0', path: path.join(project.dir, '../store/tools'), local: true } } },
     })
     const config = JSON.parse(readFileSync(path.join(project.dir, '.crunes/config.json'), 'utf8'))

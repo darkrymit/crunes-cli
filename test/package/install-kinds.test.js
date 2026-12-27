@@ -32,17 +32,17 @@ beforeEach(() => {
   process.stdout.isTTY = true
   write(join(project, '.crunes', 'config.json'), {})
   write(join(process.env.CRUNES_STORE, 'marketplaces.json'), { format: '1', marketplaces: { mkt: { source: market } } })
-  write(join(market, 'marketplace.json'), {
+  write(join(market, '.crunes-package', 'marketplace.json'), {
     format: '1', name: 'mkt',
     plugins: [{ name: 'tool', version: '1.0.0', source: './tool' }],
     libraries: [{ name: 'notes', version: '2.0.0', source: './notes', description: 'Notebooks' }, { name: 'plain', version: '1.0.0', source: './plain' }, { name: 'fs', version: '1.0.0', source: './plain' }],
   })
-  write(join(market, 'tool', 'crunes.json'), { format: '1', kind: 'plugin', libraries: ['notes'], runes: { tool: { run: { command: 'src/index.rune.js', permissions: { allow: ['notes.open:*'] } } } } })
+  write(join(market, 'tool', '.crunes-package', 'manifest.json'), { format: '1', kind: 'plugin', libraries: ['notes'], runes: { tool: { run: { command: 'src/index.rune.js', permissions: { allow: ['notes.open:*'] } } } } })
   write(join(market, 'tool', 'src', 'index.rune.js'), 'export const run = () => "x"')
-  write(join(market, 'notes', 'crunes.json'), { format: '1', kind: 'library', main: 'src/index.js', native: 'native/index.js' })
+  write(join(market, 'notes', '.crunes-package', 'manifest.json'), { format: '1', kind: 'library', main: 'src/index.js', native: 'native/index.js' })
   write(join(market, 'notes', 'src', 'index.js'), 'export const notes = 1')
   write(join(market, 'notes', 'native', 'index.js'), 'export default () => ({})')
-  write(join(market, 'plain', 'crunes.json'), { format: '1', kind: 'library', main: 'index.js' })
+  write(join(market, 'plain', '.crunes-package', 'manifest.json'), { format: '1', kind: 'library', main: 'index.js' })
   write(join(market, 'plain', 'index.js'), 'export const one = 1')
 })
 afterEach(() => { process.stdout.isTTY = terminal })
@@ -93,7 +93,7 @@ describe('installing a library', () => {
   })
 
   it('refuses a package of the other kind', async () => {
-    write(join(market, 'plain', 'crunes.json'), { format: '1', kind: 'plugin', runes: {} })
+    write(join(market, 'plain', '.crunes-package', 'manifest.json'), { format: '1', kind: 'plugin', runes: {} })
     await expect(add('library', 'plain')).rejects.toThrow('this is a plugin, not a library')
     await expect(resolve('mkt', 'notes', 'plugin')).rejects.toThrow('No plugin "notes" in marketplace')
   })
@@ -128,7 +128,7 @@ describe('a plugin that needs a library', () => {
   })
 
   it('is installed all the same when the library cannot be, and says so', async () => {
-    write(join(market, 'marketplace.json'), { format: '1', name: 'mkt', plugins: [{ name: 'tool', version: '1.0.0', source: './tool' }] })
+    write(join(market, '.crunes-package', 'marketplace.json'), { format: '1', name: 'mkt', plugins: [{ name: 'tool', version: '1.0.0', source: './tool' }] })
     const result = await add('plugin', 'tool')
     expect(result).toMatchObject({ installed: true, libraries: [{ installed: false, name: 'mkt@notes', error: expect.stringContaining('No library "notes"') }] })
   })

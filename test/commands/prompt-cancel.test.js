@@ -74,9 +74,9 @@ describe('cancelling a prompt writes nothing', () => {
 
   it('create stops when choosing between plugin and project', async () => {
     write('.crunes/config.json', '{"runes":{}}')
-    write('crunes.json', '{"format":"1","kind":"plugin","runes":{}}')
+    write('.crunes-package/manifest.json', '{"format":"1","kind":"plugin","runes":{}}')
     await createRune({ key: 'k', format: 'markdown', path: 'k.rune.js', name: 'K', description: 'd', projectRoot: tmp, configRoot: tmp })
-    expect(readdirSync(tmp).sort()).toEqual(['.crunes', 'crunes.json'])
+    expect(readdirSync(tmp).sort()).toEqual(['.crunes', '.crunes-package'])
   })
 
   it.each([

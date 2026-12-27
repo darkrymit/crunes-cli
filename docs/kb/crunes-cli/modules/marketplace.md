@@ -40,4 +40,4 @@ The registry key is the `name` field inside the downloaded index, not the source
 
 **A rename breaks every external reference.** The registry re-keys itself, but scripts, config and documentation naming the old marketplace fail with *marketplace not found*, and nothing rewrites them.
 
-**Relative paths resolve against the folder `marketplace.json` is in**, so `./plugins/kb` in the index of a repository means a folder of that repository.
+**Relative paths resolve against the marketplace root (the parent of `.crunes-package/marketplace.json`)**, so `./plugins/kb` in the index of a repository means a folder of that repository.

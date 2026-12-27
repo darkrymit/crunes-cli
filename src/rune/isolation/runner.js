@@ -1510,7 +1510,7 @@ export async function runRuneInIsolate(runeFile, effective, args, projectDir, {
   nested = null,
   // Where the config is that says which plugins are on, when it is not the project's.
   configDir = projectDir,
-  // The libraries a plugin's crunes.json names; null for a rune of a project, whose config decides.
+  // The libraries a plugin's .crunes-package/manifest.json names; null for a rune of a project, whose config decides.
   libraries = null,
 } = {}) {
   const wrappedOnEvent = onEvent ? (event) => onEvent({ ...event, instanceId, rune: runeKey }) : null
@@ -1842,7 +1842,7 @@ export async function runRuneInRepl(runeFile, effective, args, projectDir, {
   instanceId = '1',
   runtime = null,
   configDir = projectDir,
-  // The libraries a plugin's crunes.json names; null for a rune of a project, whose config decides.
+  // The libraries a plugin's .crunes-package/manifest.json names; null for a rune of a project, whose config decides.
   libraries = null,
 } = {}) {
   const wrappedOnEvent = onEvent ? (event) => onEvent({ ...event, instanceId, rune: runeKey }) : null

@@ -7,6 +7,8 @@ description: "A package of functions that runes import as @lib/<name>, sandboxed
 
 ## The manifest
 
+Saved at `.crunes-package/manifest.json`:
+
 ```json
 {
   "format": "1",
@@ -21,7 +23,7 @@ description: "A package of functions that runes import as @lib/<name>, sandboxed
 - `main` runs in the rune's sandbox, and its exports are what runes import. It may use its own files, `@utils` and its `dependencies`.
 - `native` is optional. Leave it out unless the sandbox cannot do the job: without it, users have nothing to trust.
 - `types` is its documentation. `crunes docs library <name>` makes a page with a section for each member from it, so give each a comment, and name the permission in it: ``Requires `notes.open:<title>` permission.``
-- Offer it under `libraries` in `marketplace.json`. The name there is the name to import.
+- Offer it under `libraries` in `.crunes-package/marketplace.json`. The name there is the name to import. If published on npm, list `".crunes-package/"` in `package.json`'s `"files"`.
 - A plugin or library that needs others lists them: `"libraries": ["db"]`.
 
 ## The part that uses Node

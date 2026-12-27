@@ -96,7 +96,7 @@ describe('handler (non-interactive)', () => {
       const infoSpy = vi.spyOn(output, 'info').mockImplementation(() => {})
       try {
         await handler({ name: 'my-plugin', out, yes: true })
-        const mj = JSON.parse(readFileSync(join(out, 'marketplace.json'), 'utf8'))
+        const mj = JSON.parse(readFileSync(join(out, '.crunes-package', 'marketplace.json'), 'utf8'))
         expect(mj.description).toBe('my-plugin — a crunes plugin')
         expect(mj.plugins[0].description).toBe('my-plugin — a crunes plugin')
         const readme = readFileSync(join(out, 'README.md'), 'utf8')
@@ -150,8 +150,8 @@ describe('handler (non-interactive)', () => {
     it('creates all 8 expected files (default 1-rune {src,test} layout)', async () => {
       await handler({ ...BASE_OPTS, out, yes: true })
       for (const rel of [
-        'crunes.json',
-        'marketplace.json',
+        '.crunes-package/manifest.json',
+        '.crunes-package/marketplace.json',
         'src/index.rune.js',
         'test/my-plugin.test.js',
         'templates/example-template/src/index.rune.js',
@@ -167,29 +167,29 @@ describe('handler (non-interactive)', () => {
       await handler({ ...BASE_OPTS, out, multi: true, yes: true })
       expect(existsSync(join(out, 'runes/example/src/index.rune.js'))).toBe(true)
       expect(existsSync(join(out, 'runes/example/test/example.test.js'))).toBe(true)
-      const pj = JSON.parse(readFileSync(join(out, 'crunes.json'), 'utf8'))
+      const pj = JSON.parse(readFileSync(join(out, '.crunes-package', 'manifest.json'), 'utf8'))
       expect(pj.runes.example.run.command).toBe('runes/example/src/index.rune.js')
     })
 
-    it('writes valid crunes.json and marketplace.json with correct name', async () => {
+    it('writes valid manifest.json and marketplace.json with correct name', async () => {
       await handler({ ...BASE_OPTS, out, yes: true })
-      const pj = JSON.parse(readFileSync(join(out, 'crunes.json'), 'utf8'))
-      const mj = JSON.parse(readFileSync(join(out, 'marketplace.json'), 'utf8'))
+      const pj = JSON.parse(readFileSync(join(out, '.crunes-package', 'manifest.json'), 'utf8'))
+      const mj = JSON.parse(readFileSync(join(out, '.crunes-package', 'marketplace.json'), 'utf8'))
       expect(pj.name).toBeUndefined()
       expect(pj.format).toBe('1')
       expect(mj.plugins[0].name).toBe('my-plugin')
     })
 
-    it('generates a format 1 crunes.json that names the module and its grants in a run block', async () => {
+    it('generates a format 1 manifest.json that names the module and its grants in a run block', async () => {
       await handler({ ...BASE_OPTS, out, yes: true })
-      const pj = JSON.parse(readFileSync(join(out, 'crunes.json'), 'utf8'))
+      const pj = JSON.parse(readFileSync(join(out, '.crunes-package', 'manifest.json'), 'utf8'))
       expect(pj.runes.example.run).toEqual({ command: 'src/index.rune.js', permissions: { allow: [], deny: [] } })
       expect(() => validateManifest(pj)).not.toThrow()
     })
 
     it('defaults license to MIT when not provided in marketplace.json', async () => {
       await handler({ ...BASE_OPTS, license: undefined, out, yes: true })
-      const mj = JSON.parse(readFileSync(join(out, 'marketplace.json'), 'utf8'))
+      const mj = JSON.parse(readFileSync(join(out, '.crunes-package', 'marketplace.json'), 'utf8'))
       expect(mj.plugins[0].license).toBe('MIT')
     })
 

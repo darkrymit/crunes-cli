@@ -63,10 +63,10 @@ describe('marketplace update', () => {
     await expect(removeMarketplace('missing')).rejects.toThrow(/is not configured/)
   })
 
-  it('fetches marketplace.json via sparse git clone when GitHub raw fetch returns 404', async () => {
+  it('fetches .crunes-package/marketplace.json via sparse git clone when GitHub raw fetch returns 404', async () => {
     const srcRepo = path.join(path.dirname(localMkt), 'git-mkt')
-    mkdirSync(path.join(srcRepo), { recursive: true })
-    writeFileSync(path.join(srcRepo, 'marketplace.json'), JSON.stringify({
+    mkdirSync(path.join(srcRepo, '.crunes-package'), { recursive: true })
+    writeFileSync(path.join(srcRepo, '.crunes-package', 'marketplace.json'), JSON.stringify({
       format: '1',
       name: 'priv-mkt',
       plugins: [],
@@ -74,7 +74,7 @@ describe('marketplace update', () => {
     execFileSync('git', ['init', '-b', 'main'], { cwd: srcRepo })
     execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: srcRepo })
     execFileSync('git', ['config', 'user.name', 'Test'], { cwd: srcRepo })
-    execFileSync('git', ['add', 'marketplace.json'], { cwd: srcRepo })
+    execFileSync('git', ['add', '.crunes-package/marketplace.json'], { cwd: srcRepo })
     execFileSync('git', ['commit', '-m', 'init'], { cwd: srcRepo })
 
     const parsed = await fetchMarketplaceViaGit(srcRepo)
