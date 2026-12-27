@@ -382,3 +382,38 @@ describe('doctor', () => {
     expect(() => JSON.parse(ran.stdout)).not.toThrow()
   })
 })
+
+describe('bare crunes and short aliases', () => {
+  it('shows project runes and common commands on bare crunes, while --help keeps full help', () => {
+    project = greeter()
+    const bare = project.run([])
+    expect(bare.code, bare.report).toBe(0)
+    expect(bare.stdout).toContain('Runes here')
+    expect(bare.stdout).toContain('greet')
+    expect(bare.stdout).toContain('Common commands')
+
+    const help = project.run(['--help'])
+    expect(help.code, help.report).toBe(0)
+    expect(help.stdout).toContain('Usage: crunes')
+    expect(help.stdout).toContain('permissions|perms')
+
+    const unknown = project.run(['definitely-not-a-command'])
+    expect(unknown.code, unknown.report).toBe(2)
+  })
+
+  it('shows quickstart when run bare outside any project', () => {
+    project = makeProject({})
+    const bare = project.run([])
+    expect(bare.code, bare.report).toBe(0)
+    expect(bare.stdout).toContain('crunes init')
+    expect(bare.stdout).toContain('recipes/first-rune')
+  })
+
+  it('supports consistent short aliases across levels (ls, perms, config ls, plugin ls)', () => {
+    project = greeter()
+    expect(project.run(['ls']).stdout).toContain('greet')
+    expect(project.run(['perms', 'show', 'greet']).stdout).toContain('greet (run)')
+    expect(project.run(['config', 'ls']).code).toBe(0)
+    expect(project.run(['plugin', 'ls']).code).toBe(0)
+  })
+})

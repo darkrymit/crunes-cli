@@ -58,6 +58,10 @@ export function buildProgram() {
     .option('--cwd <path>', 'project root to use instead of the current working directory')
     .option('--ccd <path>', 'config directory — where .crunes/config.json and local rune files live (default: --cwd)')
     .option('--verbose', 'print full error stack traces and other verbose output')
+    .action(async () => {
+      const { homeHandler } = await import('./commands/home.js')
+      await homeHandler({ projectRoot: projectRoot(), configRoot: configRoot() })
+    })
 
   program.hook('preAction', (_thisCommand, actionCommand) => {
     const opts = { ...program.opts(), ...actionCommand.opts() }
@@ -144,6 +148,7 @@ Start with:
 
   docs
     .command('list [references...]')
+    .alias('ls')
     .description('Show the index, or one level below what is named')
     .addOption(jsonOption())
     .action(async (references, opts) => {
@@ -230,6 +235,7 @@ Start with:
 
   program
     .command('list')
+    .alias('ls')
     .description('List all registered runes')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .option('-p, --plain', 'plain output: no colors, no box-drawing, plain symbols — optimised for AI/pipe use')
@@ -247,6 +253,7 @@ Start with:
 
   history
     .command('list')
+    .alias('ls')
     .description('Show the latest runs: when, how long and how they ended')
     .argument('[rune]', 'only runs of this rune')
     .option('-a, --all', 'runs of every folder, not only this one')
@@ -281,6 +288,7 @@ Start with:
 
   jobs
     .command('list')
+    .alias('ls')
     .description('List the running background jobs of this folder')
     .option('-a, --all', 'jobs of every folder, not only this one')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
@@ -325,6 +333,7 @@ Start with:
 
   cache
     .command('list')
+    .alias('ls')
     .description('List cache buckets of this project, and those plugins keep for every project')
     .option('--plugin [pluginId]', 'filter to plugin-related buckets; pass a value to match a specific plugin')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
@@ -344,6 +353,7 @@ Start with:
 
   cache
     .command('delete <id>')
+    .alias('rm')
     .description('Delete a cache bucket directory')
     .option('--plugin [pluginId]', 'filter to plugin-related buckets')
     .action(async (id, opts) => {
@@ -365,6 +375,7 @@ Start with:
 
   sqlite
     .command('list')
+    .alias('ls')
     .description('List SQLite databases of this project, and those plugins keep for every project')
     .option('--plugin [pluginId]', 'filter to plugin-related databases; pass a value to match a specific plugin')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
@@ -375,6 +386,7 @@ Start with:
 
   sqlite
     .command('delete <id>')
+    .alias('rm')
     .description('Delete a SQLite database file')
     .option('--plugin [pluginId]', 'filter to plugin-related databases')
     .action(async (id, opts) => {
@@ -424,6 +436,7 @@ Start with:
 
   configCmd
     .command('list')
+    .alias('ls')
     .description('List config entries')
     .option('--layer <layer>', 'config layer: global, project, or local')
     .option('--show-origin', 'show layer file paths')
@@ -433,7 +446,7 @@ Start with:
       await listHandler({ layer: opts.layer, showOrigin: !!opts.showOrigin, format: opts.format, configRoot: configRoot() })
     })
 
-  const permissionsCmd = program.command('permissions').description('Show and update rune permissions')
+  const permissionsCmd = program.command('permissions').alias('perms').description('Show and update rune permissions')
 
   permissionsCmd
     .command('show [rune]')
@@ -479,6 +492,7 @@ Start with:
 
   program
     .command('create [new-rune]')
+    .alias('new')
     .description('Scaffold a new rune and register it in config')
     .addOption(new Option('--format <format>', 'rune output format').choices(['tree', 'markdown']))
     .option('--path <path>', 'file path for the rune (default: .crunes/runes/<key>/src/index.rune.js)')
@@ -514,14 +528,17 @@ Start with:
     }
     const all = kind === 'library' ? 'libraries' : 'plugins'
     command.command('install <source>')
+      .alias('i')
       .description(`Install a ${kind} from a configured marketplace in the format <marketplace>@<name>`)
       .option('-g, --global', 'enable in the global config (~/.crunes/config.json) instead of the project')
       .action((source, opts) => load('install', { source, global: !!opts.global }))
     command.command(`uninstall <${kind}>`)
+      .alias('rm')
       .description(`Uninstall an installed ${kind}`)
       .option('-g, --global', `also drop the ${kind} from the global config (~/.crunes/config.json)`)
       .action((name, opts) => load('uninstall', { name, global: !!opts.global }))
     command.command('list')
+      .alias('ls')
       .description(`List installed ${all}`)
       .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
       .option('-p, --plain', 'plain output: no colors, no box-drawing, plain symbols — optimised for AI/pipe use')
@@ -547,6 +564,7 @@ Start with:
 
   plugin
     .command('create [new-plugin]')
+    .alias('new')
     .description('Scaffold a new plugin directory with all required files')
     .option('--description <text>', 'short description for .crunes-package/manifest.json and marketplace.json')
     .option('--author <name>', 'author name (default: git config user.name)')
@@ -563,6 +581,7 @@ Start with:
 
   template
     .command('list [template-source]')
+    .alias('ls')
     .description('List available templates. [template-source] can be "project" (project config only) or a plugin name; omit to list all.')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (source, opts) => {
@@ -590,6 +609,7 @@ Start with:
 
   template
     .command('create [new-template]')
+    .alias('new')
     .description('Scaffold a new template folder and register it in config')
     .option('--path <path>', 'folder for the template (default: .crunes/templates/<name>)')
     .addOption(new Option('--lang <lang>', 'scaffold a script template instead of a sandboxed JS one').choices(['python', 'bash', 'node']))
@@ -614,6 +634,7 @@ Start with:
 
   marketplace
     .command('remove <url>')
+    .alias('rm')
     .description('Remove a marketplace, given its name or source URL')
     .action(async (url) => {
       const { handler } = await import('../marketplace/commands/remove.js')
@@ -622,6 +643,7 @@ Start with:
 
   marketplace
     .command('list')
+    .alias('ls')
     .description('List configured marketplace sources')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .option('-p, --plain', 'plain output: no colors, no box-drawing, plain symbols — optimised for AI/pipe use')
