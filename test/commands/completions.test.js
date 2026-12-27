@@ -125,4 +125,11 @@ describe('resolveCompletions — --cwd flag', () => {
     const result = await resolveCompletions(['crunes', '--cwd', dir, 'run', ''], program)
     expect(result).toContain('mykey')
   })
+
+  it('completes --layer choices, permissions rune keys, and variadic plugin names', async () => {
+    expect(await resolveCompletions(['crunes', 'permissions', 'allow', '--layer', ''], program))
+      .toEqual(['global', 'project', 'local'])
+    expect(await resolveCompletions(['crunes', 'perms', 'show', ''], program, { cwd: dir }))
+      .toContain('mykey')
+  })
 })

@@ -19,25 +19,42 @@ export function reportInstalled(kind, { name, version, needsTrust, libraries = [
   }
 }
 
-export async function handler({ kind = 'plugin', source, projectRoot, configRoot, yes, global = false }) {
-  const parts = parseInstallArg(source)
-  if (!parts) {
-    fail('Use <marketplace>@<name> format (e.g. crunes@db)', { status: 2 })
+export async function handler({ kind = 'plugin', source, sources, projectRoot, configRoot, yes, global = false }) {
+  const list = sources?.length ? sources : (source ? [source] : [])
+  const parsed = list.map(s => ({ source: s, parts: parseInstallArg(s) }))
+  const bad = parsed.find(p => !p.parts)
+  if (bad) {
+    fail(`Use <marketplace>@<name> format (e.g. crunes@db) — got "${bad.source}"`, { status: 2 })
   }
 
-  output.intro(`Installing ${kind}…`)
+  output.intro(list.length > 1 ? `Installing ${list.length} ${kind === 'library' ? 'libraries' : 'plugins'}…` : `Installing ${kind}…`)
 
-  let result
-  try {
-    const { resolvedSource, ...offered } = await resolveFromMarketplace(...parts, kind)
-    result = await installPackage(resolvedSource, configRoot ?? projectRoot, offered, { yes, global })
-  } catch (err) {
-    fail(`Installation failed: ${err.message}`)
+  let failed = 0
+  for (const { source: src, parts } of parsed) {
+    let result
+    try {
+      const { resolvedSource, ...offered } = await resolveFromMarketplace(...parts, kind)
+      result = await installPackage(resolvedSource, configRoot ?? projectRoot, offered, { yes, global })
+    } catch (err) {
+      if (list.length === 1) fail(`Installation failed: ${err.message}`)
+      output.error(`Failed to install ${src}: ${err.message}`)
+      failed++
+      continue
+    }
+
+    if (!result.installed) {
+      if (list.length === 1) {
+        output.cancel('Installation cancelled.')
+        process.exit(0)
+      }
+      output.warn(`Installation of ${src} cancelled.`)
+      continue
+    }
+    reportInstalled(kind, result, what => (list.length === 1 ? output.outro(`Installed ${what}`) : output.success(`Installed ${what}`)))
   }
 
-  if (!result.installed) {
-    output.cancel('Installation cancelled.')
-    process.exit(0)
+  if (list.length > 1) {
+    if (failed > 0) process.exit(1)
+    output.outro('Done.')
   }
-  reportInstalled(kind, result, what => output.outro(`Installed ${what}`))
 }

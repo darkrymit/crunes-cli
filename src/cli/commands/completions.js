@@ -253,11 +253,11 @@ export async function resolveCompletions(tokens, program, { cwd } = {}) {
     const argName = argDef.name()
 
     if (argName === 'references') (await docsCandidates(currentCmd.name(), partialWord, { projectRoot, configRoot })).forEach(c => candidates.add(c))
-    else if (argName === 'rune') loadRuneKeys(configRoot).forEach(k => candidates.add(k))
+    else if (argName === 'rune') (await allRuneKeys(configRoot)).forEach(k => candidates.add(k))
     else if (positionalArgs.length === 0 && argName === 'args' && ['run', 'repl'].includes(currentCmd.name())) {
       (await allRuneKeys(configRoot)).forEach(k => candidates.add(k))
-    } else if (argName === 'plugin') loadPackageNames('plugins').forEach(p => candidates.add(p))
-    else if (argName === 'library') loadPackageNames('libraries').forEach(p => candidates.add(p))
+    } else if (argName === 'plugin' || argName === 'plugins') loadPackageNames('plugins').forEach(p => candidates.add(p))
+    else if (argName === 'library' || argName === 'libraries') loadPackageNames('libraries').forEach(p => candidates.add(p))
     else if (argName === 'template-source') {
       candidates.add('local')
       loadPackageNames('plugins').forEach(p => candidates.add(p))

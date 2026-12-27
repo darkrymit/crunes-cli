@@ -5,24 +5,29 @@ import { installPackage } from '../install.js'
 import { listOf, shortName } from '../kinds.js'
 import { reportInstalled } from './install.js'
 
-export async function handler({ kind = 'plugin', name, projectRoot, configRoot }) {
+export async function handler({ kind = 'plugin', name, names, projectRoot, configRoot }) {
   const registry = await loadRegistry()
   const installed = registry[listOf(kind)]
+  const requested = names?.length ? names : (name ? [name] : [])
 
   let keys = Object.keys(installed)
-  if (name) {
-    const key = resolvePackageKey(name, registry, kind)
-    if (!installed[key]) {
-      fail(`The ${kind} "${name}" is not installed. Run: crunes ${kind} list`)
+  if (requested.length > 0) {
+    keys = []
+    for (const target of requested) {
+      const key = resolvePackageKey(target, registry, kind)
+      if (!installed[key]) {
+        fail(`The ${kind} "${target}" is not installed. Run: crunes ${kind} list`)
+      }
+      if (!keys.includes(key)) keys.push(key)
     }
-    keys = [key]
   }
   if (keys.length === 0) {
     console.log(`No ${listOf(kind)} installed.`)
     return
   }
 
-  output.intro(name ? `Updating ${name}…` : `Updating all ${listOf(kind)}…`)
+  output.intro(requested.length > 0 ? `Updating ${requested.join(', ')}…` : `Updating all ${listOf(kind)}…`)
+  let failed = 0
   for (const key of keys) {
     try {
       const { resolvedSource, ...offered } = await resolveFromMarketplace(key.slice(0, key.indexOf('@')), shortName(key), kind)
@@ -31,7 +36,9 @@ export async function handler({ kind = 'plugin', name, projectRoot, configRoot }
       else output.log.warn(`Update of ${key} cancelled.`)
     } catch (err) {
       output.log.error(`Failed to update ${key}: ${err.message}`)
+      failed++
     }
   }
   output.outro('Done.')
+  if (failed > 0) process.exit(1)
 }

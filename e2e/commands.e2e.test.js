@@ -417,3 +417,39 @@ describe('bare crunes and short aliases', () => {
     expect(project.run(['plugin', 'ls']).code).toBe(0)
   })
 })
+
+describe('multi-target package commands', () => {
+  it('installs, disables, enables, and uninstalls multiple plugins in one command', () => {
+    project = makeProject({
+      '.crunes/config.json': { format: '1', runes: {} },
+      'mkt/.crunes-package/marketplace.json': {
+        format: '1', name: 'mkt',
+        plugins: [
+          { name: 'alpha', version: '1.0.0', source: './alpha' },
+          { name: 'beta', version: '1.0.0', source: './beta' },
+        ],
+      },
+      'mkt/alpha/.crunes-package/manifest.json': { format: '1', kind: 'plugin', runes: { a: { run: 'a.rune.js' } } },
+      'mkt/alpha/a.rune.js': 'export const run = () => "a"',
+      'mkt/beta/.crunes-package/manifest.json': { format: '1', kind: 'plugin', runes: { b: { run: 'b.rune.js' } } },
+      'mkt/beta/b.rune.js': 'export const run = () => "b"',
+    })
+
+    expect(project.run(['-y', 'marketplace', 'add', './mkt']).code).toBe(0)
+    const installed = project.run(['-y', 'plugin', 'install', 'mkt@alpha', 'mkt@beta'])
+    expect(installed.code, installed.report).toBe(0)
+    expect(project.run(['run', 'alpha:a']).stdout).toContain('a')
+    expect(project.run(['run', 'beta:b']).stdout).toContain('b')
+
+    expect(project.run(['plugin', 'disable', 'alpha', 'beta']).code).toBe(0)
+    const cfgAfterDisable = JSON.parse(readFileSync(path.join(project.dir, '.crunes/config.json'), 'utf8'))
+    expect(cfgAfterDisable.plugins).toEqual({ 'mkt@alpha': false, 'mkt@beta': false })
+
+    expect(project.run(['plugin', 'enable', 'alpha', 'beta']).code).toBe(0)
+    const cfgAfterEnable = JSON.parse(readFileSync(path.join(project.dir, '.crunes/config.json'), 'utf8'))
+    expect(cfgAfterEnable.plugins).toEqual({ 'mkt@alpha': true, 'mkt@beta': true })
+
+    expect(project.run(['-y', 'plugin', 'uninstall', 'alpha', 'beta']).code).toBe(0)
+    expect(project.run(['plugin', 'list', '--format', 'json']).stdout.trim()).toBe('{}')
+  })
+})

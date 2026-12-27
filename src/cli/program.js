@@ -405,10 +405,15 @@ Start with:
 
   const configCmd = program.command('config').description('Read and update crunes configuration')
 
+  const layerOption = (desc, def) => {
+    const opt = new Option('--layer <layer>', desc).choices(['global', 'project', 'local'])
+    return def ? opt.default(def) : opt
+  }
+
   configCmd
     .command('get <path>')
     .description('Read a config value by dotted path')
-    .option('--layer <layer>', 'config layer: global, project, or local')
+    .addOption(layerOption('config layer: global, project, or local'))
     .option('--show-origin', 'show the layer and file each value came from')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (dotPath, opts) => {
@@ -419,7 +424,7 @@ Start with:
   configCmd
     .command('set <path> <value>')
     .description('Set a config value (JSON or string) at a dotted path')
-    .option('--layer <layer>', 'config layer: global, project, or local', 'project')
+    .addOption(layerOption('config layer: global, project, or local', 'project'))
     .action(async (dotPath, value, opts) => {
       const { setHandler } = await import('../core/commands/config.js')
       await setHandler({ path: dotPath, value, layer: opts.layer, configRoot: configRoot() })
@@ -428,7 +433,7 @@ Start with:
   configCmd
     .command('unset <path>')
     .description('Remove a config key by dotted path')
-    .option('--layer <layer>', 'config layer: global, project, or local', 'project')
+    .addOption(layerOption('config layer: global, project, or local', 'project'))
     .action(async (dotPath, opts) => {
       const { unsetHandler } = await import('../core/commands/config.js')
       await unsetHandler({ path: dotPath, layer: opts.layer, configRoot: configRoot() })
@@ -438,7 +443,7 @@ Start with:
     .command('list')
     .alias('ls')
     .description('List config entries')
-    .option('--layer <layer>', 'config layer: global, project, or local')
+    .addOption(layerOption('config layer: global, project, or local'))
     .option('--show-origin', 'show layer file paths')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (opts) => {
@@ -452,7 +457,7 @@ Start with:
     .command('show [rune]')
     .description('Show effective permissions for one or all runes')
     .option('--repl', 'inspect the repl block instead of run')
-    .option('--layer <layer>', 'inspect one config layer: global, project, or local')
+    .addOption(layerOption('inspect one config layer: global, project, or local'))
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
     .action(async (rune, opts) => {
       const { showPermissionsHandler } = await import('../core/commands/permissions.js')
@@ -464,7 +469,7 @@ Start with:
     .description('Add (or --remove) permission grants for a rune')
     .option('--remove', 'remove matching grants from this layer instead of adding them')
     .option('--repl', 'target the repl block instead of run')
-    .option('--layer <layer>', 'config layer: global, project, or local', 'project')
+    .addOption(layerOption('config layer: global, project, or local', 'project'))
     .action(async (rune, grants, opts) => {
       const { modifyPermissionsHandler } = await import('../core/commands/permissions.js')
       await modifyPermissionsHandler({ rune, grants, kind: 'allow', remove: !!opts.remove, repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
@@ -475,7 +480,7 @@ Start with:
     .description('Add (or --remove) permission deny rules for a rune')
     .option('--remove', 'remove matching deny rules from this layer instead of adding them')
     .option('--repl', 'target the repl block instead of run')
-    .option('--layer <layer>', 'config layer: global, project, or local', 'project')
+    .addOption(layerOption('config layer: global, project, or local', 'project'))
     .action(async (rune, grants, opts) => {
       const { modifyPermissionsHandler } = await import('../core/commands/permissions.js')
       await modifyPermissionsHandler({ rune, grants, kind: 'deny', remove: !!opts.remove, repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
@@ -527,36 +532,36 @@ Start with:
       await handler({ kind, projectRoot: projectRoot(), configRoot: configRoot(), yes: !!program.opts().yes, ...options })
     }
     const all = kind === 'library' ? 'libraries' : 'plugins'
-    command.command('install <source>')
+    command.command('install <sources...>')
       .alias('i')
-      .description(`Install a ${kind} from a configured marketplace in the format <marketplace>@<name>`)
+      .description(`Install one or more ${all} from a configured marketplace in the format <marketplace>@<name>`)
       .option('-g, --global', 'enable in the global config (~/.crunes/config.json) instead of the project')
-      .action((source, opts) => load('install', { source, global: !!opts.global }))
-    command.command(`uninstall <${kind}>`)
+      .action((sources, opts) => load('install', { sources, global: !!opts.global }))
+    command.command(`uninstall <${all}...>`)
       .alias('rm')
-      .description(`Uninstall an installed ${kind}`)
-      .option('-g, --global', `also drop the ${kind} from the global config (~/.crunes/config.json)`)
-      .action((name, opts) => load('uninstall', { name, global: !!opts.global }))
+      .description(`Uninstall one or more installed ${all}`)
+      .option('-g, --global', `also drop from the global config (~/.crunes/config.json)`)
+      .action((names, opts) => load('uninstall', { names, global: !!opts.global }))
     command.command('list')
       .alias('ls')
       .description(`List installed ${all}`)
       .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
       .option('-p, --plain', 'plain output: no colors, no box-drawing, plain symbols — optimised for AI/pipe use')
       .action(opts => load('list', { format: opts.format }))
-    command.command(`update [${kind}]`)
-      .description(`Update one or all installed ${all}`)
-      .action(name => load('update', { name }))
+    command.command(`update [${all}...]`)
+      .description(`Update one, several, or all installed ${all}`)
+      .action(names => load('update', { names }))
     command.command(`trust <${kind}>`)
       .description(`Review the code of a ${kind} that runs outside the sandbox, and trust it to run`)
       .action(name => load('trust', { name }))
-    command.command(`enable <${kind}>`)
-      .description(`Turn a ${kind} on in this project`)
+    command.command(`enable <${all}...>`)
+      .description(`Turn one or more ${all} on in this project`)
       .option('-g, --global', 'enable in the global config (~/.crunes/config.json), for every directory')
-      .action((name, opts) => load('enable', { name, global: !!opts.global }))
-    command.command(`disable <${kind}>`)
-      .description(`Turn a ${kind} off for this project, including one enabled globally`)
+      .action((names, opts) => load('enable', { names, global: !!opts.global }))
+    command.command(`disable <${all}...>`)
+      .description(`Turn one or more ${all} off for this project, including ones enabled globally`)
       .option('-g, --global', 'disable in the global config (~/.crunes/config.json) instead of the project')
-      .action((name, opts) => load('disable', { name, global: !!opts.global }))
+      .action((names, opts) => load('disable', { names, global: !!opts.global }))
     return command
   }
   const plugin = packageCommands('plugin', 'Manage plugins: packages that give you runes')

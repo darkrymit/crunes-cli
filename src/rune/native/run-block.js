@@ -167,15 +167,17 @@ export async function runRunBlock({ dir, key, args, entry, opts = {}, configDir,
     }
     own = ownRunOf(schema, parsed)
     const mapped = own !== null || desc.pass === 'mapped'
-    if (mapped) assertCommand(schema, parsed, key, { always: entry.run == null })
-    validateParsed(schema, parsed, key)
-    // Mapped: the schema is the rune's whole surface. Nothing it does not declare reaches the
-    // program, and what it does declare is rewritten into the program's own arguments.
     if (mapped) {
+      assertCommand(schema, parsed, key, { always: entry.run == null })
       const undeclared = undeclaredArgs(schema, parsed, args)
       if (undeclared.length) {
         throw new UsageError(`Invalid arguments for "${key}":\n  ${undeclared.join('\n  ')}\nRun \`crunes run ${name} --help\` for usage.`)
       }
+    }
+    validateParsed(schema, parsed, key)
+    // Mapped: the schema is the rune's whole surface. Nothing it does not declare reaches the
+    // program, and what it does declare is rewritten into the program's own arguments.
+    if (mapped) {
       callArgs = [...(own ? [] : fixedArgs), ...mapToArgv(schema, parsed)]
     }
   }

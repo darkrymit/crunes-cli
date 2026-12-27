@@ -55,5 +55,6 @@ crunes shell explain "git log --oneline | head -3 > out.txt"
 - `run` and `repl` have separate permissions. `--repl` allows it for the REPL.
 - For a rune of a plugin use its full name, `marketplace@plugin:rune`. The command in the refusal has it already.
 - A script rune has no permissions: it runs with your full access.
+- To prevent AI agents from granting permissions through the CLI, set `"settings": { "lockPermissions": true }` in `~/.crunes/config.json` or export `CRUNES_LOCK_PERMISSIONS=1`.
 
 The grammar of all this is in [permissions](/reference/permissions.md).

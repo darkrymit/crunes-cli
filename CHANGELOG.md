@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster start**: The program is one file, and large libraries load on first use
 
 ### Added
+- **Multi-target package commands**: `plugin` and `library` `install`, `uninstall`, `enable`, `disable`, and `update` accept several packages in one command (`trust` stays single-package so each native package is reviewed on its own)
 - **Bare `crunes` overview and short aliases**: Running `crunes` with no arguments shows this project's runes and common commands (`--help` keeps full help); consistent short aliases (`ls`, `new`, `perms`, `i`, `rm`) work across command groups
 - **Misspelled permissions reported**: `crunes doctor` and `crunes run`/`repl` warn on unknown or malformed permission rules (such as `fs.raed:src/**`) with a closest-match suggestion
 - **Recipes**: From a first rune to a plugin, a blocked permission or a failed run, with this project's permissions, config files and failures filled in: `crunes docs list recipes/`
