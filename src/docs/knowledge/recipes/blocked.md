@@ -25,8 +25,9 @@ It names exactly what was missing, such as `'fs.read:notes.txt' is not permitted
 The commands are ready to run, but the question is yours: should this rune be able to do that? Allow what was refused, or the folder the rune is for. A wide rule such as `fs.read:**` or `*` makes the refusal go away and with it the protection.
 
 ```bash
-crunes config allow <rune> 'fs.read:docs/**'
-crunes config deny <rune> 'fs.write:.env*'
+crunes permissions allow <rune> 'fs.read:docs/**'
+crunes permissions deny <rune> 'fs.write:.env*'
+crunes permissions show <rune>
 ```
 
 A `deny` wins over any `allow`. What a function needs is in its page: `crunes docs read fs.glob`.
@@ -49,7 +50,7 @@ crunes shell explain "git log --oneline | head -3 > out.txt"
 - {{{name}}}: `{{{file}}}`{{{^exists}}} (not there yet){{{/exists}}}
 {{{/layers}}}
 
-`crunes config allow` writes to the project, `--layer local` to the file only you have, `--layer global` to the one for every folder. **A global permission counts in every folder** the rune is started in, so keep `fs.write` and `shell.run` out of it.
+`crunes permissions allow` writes to the project, `--layer local` to the file only you have, `--layer global` to the one for every folder. Pass `--remove` to delete a grant from that layer. **A global permission counts in every folder** the rune is started in, so keep `fs.write` and `shell.run` out of it.
 
 - `run` and `repl` have separate permissions. `--repl` allows it for the REPL.
 - For a rune of a plugin use its full name, `marketplace@plugin:rune`. The command in the refusal has it already.

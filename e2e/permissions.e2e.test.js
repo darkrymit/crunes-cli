@@ -25,7 +25,7 @@ describe('a rune that writes a file', () => {
 
     expect(result.code, result.report).toBe(77)
     expect(existsSync(path.join(project.dir, 'out')), result.report).toBe(false)
-    expect(result.stderr).toContain("crunes config allow writer 'fs.write:out/result.txt'")
+    expect(result.stderr).toContain("crunes permissions allow writer 'fs.write:out/result.txt'")
   })
 
   it('tells a program what was denied and the one command that allows it', () => {
@@ -37,7 +37,7 @@ describe('a rune that writes a file', () => {
         type: 'error',
         code: 'PERMISSION_DENIED',
         message: `Rune "writer" failed: \n'fs.write:out/result.txt' is not permitted.`,
-        hint: "crunes config allow writer 'fs.write:out/result.txt'",
+        hint: "crunes permissions allow writer 'fs.write:out/result.txt'",
       })
     }
   })
@@ -51,7 +51,7 @@ describe('a rune that writes a file', () => {
       const result = project.run(['repl', '--format', 'jsonl', 'shell'], { input })
       const events = result.stdout.trim().split('\n').map(line => JSON.parse(line))
       expect(events, result.report).toContainEqual(expect.objectContaining({
-        type: 'error', code: 'PERMISSION_DENIED', hint: "crunes config allow shell 'fs.write:a.txt' --repl",
+        type: 'error', code: 'PERMISSION_DENIED', hint: "crunes permissions allow shell 'fs.write:a.txt' --repl",
       }))
       // Without its start there is no session; a denied input is reported and the session goes on.
       expect(result.code, result.report).toBe(input ? 0 : 77)
@@ -81,8 +81,8 @@ describe('a rune that writes a file', () => {
     })
 
     const denied = project.run(['run', '--format', 'json', key])
-    const [, target, grant] = /^crunes config allow (\S+) '(.+)'$/.exec(JSON.parse(denied.stdout).hint)
-    const allowed = project.run(['config', 'allow', target, grant])
+    const [, target, grant] = /^crunes permissions allow (\S+) '(.+)'$/.exec(JSON.parse(denied.stdout).hint)
+    const allowed = project.run(['permissions', 'allow', target, grant])
     expect(allowed.code, allowed.report).toBe(0)
 
     const result = project.run(['run', key])
@@ -97,5 +97,23 @@ describe('a rune that writes a file', () => {
 
     expect(result.code, result.report).toBe(0)
     expect(readFileSync(path.join(project.dir, 'out/result.txt'), 'utf8')).toBe('written')
+  })
+
+  it('shows, removes, and locks permissions through crunes permissions', () => {
+    project = projectWith(['fs.write:out/**'])
+
+    const shown = project.run(['permissions', 'show', 'writer', '--format', 'json'])
+    expect(shown.code, shown.report).toBe(0)
+    expect(JSON.parse(shown.stdout)).toEqual({
+      key: 'writer', lifecycle: 'run', native: false, allow: ['fs.write:./out/**'], deny: [],
+    })
+
+    const locked = project.run(['permissions', 'allow', 'writer', 'fs.read:**'], { env: { CRUNES_LOCK_PERMISSIONS: '1' } })
+    expect(locked.code, locked.report).toBe(1)
+    expect(locked.stderr).toContain('Permissions are locked')
+
+    const removed = project.run(['permissions', 'allow', '--remove', 'writer', 'fs.write:out/**'])
+    expect(removed.code, removed.report).toBe(0)
+    expect(JSON.parse(project.run(['permissions', 'show', 'writer', '--format', 'json']).stdout).allow).toEqual([])
   })
 })

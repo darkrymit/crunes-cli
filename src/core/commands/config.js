@@ -1,12 +1,12 @@
 import { getConfigPath, readRawConfig, writeRawConfig } from '../config-writer.js'
 import { validateConfig, mergeConfigs, loadConfig } from '../config.js'
 import { fail, output } from '../../shared/output.js'
-import { grantWarnings } from '../../rune/permissions/grant-advice.js'
 import { closestMatch } from '../../shared/closest-match.js'
+import { assertPermissionsUnlocked, isLockedConfigPath } from './permissions.js'
 
 const VALID_LAYERS = new Set(['global', 'project', 'local'])
 
-function assertLayer(layer) {
+export function assertLayer(layer) {
   if (layer && !VALID_LAYERS.has(layer)) {
     fail(`Invalid layer "${layer}". Expected: global, project, local.`, { status: 2 })
   }
@@ -77,7 +77,7 @@ function unsetByPath(obj, dotPath) {
   return true
 }
 
-function loadLayers({ configRoot, layer }) {
+export function loadLayers({ configRoot, layer }) {
   const order = layer ? [layer] : ['global', 'project', 'local']
   const loaded = []
   for (const l of order) {
@@ -99,7 +99,7 @@ function findOrigin(loaded, dotPath) {
   return origin
 }
 
-function readLayerForWrite(configRoot, layer) {
+export function readLayerForWrite(configRoot, layer) {
   const filePath = getConfigPath({ configRoot, layer })
   const raw = readRawConfig(filePath)
   if (raw === null) {
@@ -125,7 +125,7 @@ function problemWith({ filePath, raw, configRoot }) {
  * Write a layer, unless that would leave a config crunes cannot read: every rune would fail, not
  * only the one that was changed. A config that is broken already may be repaired step by step.
  */
-async function save({ filePath, raw, configRoot }) {
+export async function save({ filePath, raw, configRoot }) {
   const problem = problemWith({ filePath, raw, configRoot })
   if (problem && !problemWith({ filePath, raw: readRawConfig(filePath) ?? {}, configRoot })) {
     throw new Error(`Not saved, because crunes could not read the config any more: ${problem}`)
@@ -153,8 +153,9 @@ export async function getHandler({ path: dotPath, layer, showOrigin = false, for
 
 export async function setHandler({ path: dotPath, value, layer = 'project', configRoot = process.cwd() }) {
   assertLayer(layer)
-  const { filePath, raw } = readLayerForWrite(configRoot, layer)
   const parsed = parseJsonValue(value)
+  if (isLockedConfigPath(dotPath, parsed)) assertPermissionsUnlocked()
+  const { filePath, raw } = readLayerForWrite(configRoot, layer)
   setByPath(raw, dotPath, parsed)
   await save({ filePath, raw, configRoot })
   output.success(`Set ${dotPath} in ${layer} (${filePath})`)
@@ -162,6 +163,7 @@ export async function setHandler({ path: dotPath, value, layer = 'project', conf
 
 export async function unsetHandler({ path: dotPath, layer = 'project', configRoot = process.cwd() }) {
   assertLayer(layer)
+  if (isLockedConfigPath(dotPath)) assertPermissionsUnlocked()
   const { filePath, raw } = readLayerForWrite(configRoot, layer)
   const removed = unsetByPath(raw, dotPath)
   if (!removed) {
@@ -188,7 +190,7 @@ export async function listHandler({ layer, showOrigin = false, format = 'text', 
 }
 
 /** A mistyped name would only be reported as an entry without a run block. */
-async function assertRuneExists(rune, configRoot) {
+export async function assertRuneExists(rune, configRoot) {
   let config
   try {
     config = loadConfig(configRoot)
@@ -200,30 +202,4 @@ async function assertRuneExists(rune, configRoot) {
   const full = await grantKey(config, rune)
   const meant = full === rune ? closestMatch(rune, Object.keys(config.runes ?? {})) : full
   throw new Error(`Not saved: there is no rune "${rune}" in this config.${meant ? ` Did you mean "${meant}"?` : ' See: crunes list'}`)
-}
-
-export async function grantHandler({ rune, grant, kind, repl = false, layer = 'project', configRoot = process.cwd() }) {
-  assertLayer(layer)
-  const { filePath, raw } = readLayerForWrite(configRoot, layer)
-  await assertRuneExists(rune, configRoot)
-  const block = repl ? 'repl' : 'run'
-  raw.runes ??= {}
-  raw.runes[rune] ??= {}
-  const entry = raw.runes[rune]
-  if (typeof entry[block] === 'string') {
-    entry[block] = { command: entry[block] }
-  }
-  entry[block] ??= {}
-  entry[block].permissions ??= {}
-  // Extend what is inherited — a plain list would replace the grants a plugin ships.
-  const list = kind in entry[block].permissions ? kind : `${kind}+`
-  entry[block].permissions[list] ??= []
-  if (!entry[block].permissions[list].includes(grant)) {
-    entry[block].permissions[list].push(grant)
-  }
-  await save({ filePath, raw, configRoot })
-  output.success(`Added ${list} "${grant}" to ${rune}.${block} in ${layer} (${filePath})`)
-  const [{ loadRegistry }, { shortName }] = await Promise.all([import('../../package/registry.js'), import('../../package/kinds.js')])
-  const { libraries } = await loadRegistry()
-  for (const warning of grantWarnings(grant, kind, Object.keys(libraries).map(shortName))) output.warn(warning)
 }

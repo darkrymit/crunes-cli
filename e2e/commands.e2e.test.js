@@ -280,16 +280,16 @@ describe('config writes', () => {
   const config = () => readFileSync(path.join(project.dir, '.crunes/config.json'), 'utf8')
 
   it.each([
-    [['set', 'runes.echo', '{"repl":"echo.rune.js"}'], 'has no run block'],
-    [['set', 'runes.greet.bogus', '1'], 'unknown key "bogus"'],
-    [['set', 'runes.greet.run.timeout', '"soon"'], 'must be a number'],
-    [['unset', 'runes.greet.run'], 'has no run block'],
-    [['allow', 'gret', 'fs.read:x'], 'Not saved: there is no rune "gret" in this config. Did you mean "greet"?'],
-    [['deny', 'zzzzzzz', 'fs.read:x'], 'Not saved: there is no rune "zzzzzzz" in this config.'],
+    [['config', 'set', 'runes.echo', '{"repl":"echo.rune.js"}'], 'has no run block'],
+    [['config', 'set', 'runes.greet.bogus', '1'], 'unknown key "bogus"'],
+    [['config', 'set', 'runes.greet.run.timeout', '"soon"'], 'must be a number'],
+    [['config', 'unset', 'runes.greet.run'], 'has no run block'],
+    [['permissions', 'allow', 'gret', 'fs.read:x'], 'Not saved: there is no rune "gret" in this config. Did you mean "greet"?'],
+    [['permissions', 'deny', 'zzzzzzz', 'fs.read:x'], 'Not saved: there is no rune "zzzzzzz" in this config.'],
   ])('that would break the config are refused in plain words, and change nothing: %j', (args, message) => {
     project = greeter()
     const before = config()
-    const result = project.run(['config', ...args])
+    const result = project.run(args)
     expect(result.code, result.report).toBe(1)
     expect(result.stderr).toContain('Not saved')
     expect(result.stderr).toContain(message)
@@ -320,20 +320,20 @@ describe('config writes', () => {
   })
 })
 
-describe('config allow', () => {
+describe('permissions allow', () => {
   it('adds a very wide or misspelled permission, and warns about it', () => {
     project = greeter()
     const allowed = () => JSON.parse(readFileSync(path.join(project.dir, '.crunes/config.json'), 'utf8')).runes.greet.run.permissions.allow
 
-    const wide = project.run(['config', 'allow', 'greet', 'shell.run:*'])
+    const wide = project.run(['permissions', 'allow', 'greet', 'shell.run:*'])
     expect(wide.code, wide.report).toBe(0)
     expect(wide.stderr).toContain('lets this rune run any command on this computer')
 
-    const misspelled = project.run(['config', 'allow', 'greet', 'fs.raed:src/**'])
+    const misspelled = project.run(['permissions', 'allow', 'greet', 'fs.raed:src/**'])
     expect(misspelled.code, misspelled.report).toBe(0)
     expect(misspelled.stderr).toContain('Did you mean "fs.read"?')
 
-    const narrow = project.run(['config', 'allow', 'greet', 'fs.read:src/**'])
+    const narrow = project.run(['permissions', 'allow', 'greet', 'fs.read:src/**'])
     expect(narrow.stderr).toBe('')
     expect(allowed()).toEqual(['shell.run:*', 'fs.raed:src/**', 'fs.read:src/**'])
   })

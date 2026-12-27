@@ -39,7 +39,7 @@ A plain list replaces the one it inherits, also the permissions a plugin comes w
 { "permissions": { "allow+": ["fs.read:docs/**"], "deny+": ["fs.write:.env*"] } }
 ```
 
-`allow-` is not a `deny`: a wider rule that is still in the list may allow the same. `crunes config allow` and `deny` do the right one of these for you.
+`allow-` is not a `deny`: a wider rule that is still in the list may allow the same. `crunes permissions allow` and `deny` do the right one of these for you.
 
 ## Check it
 

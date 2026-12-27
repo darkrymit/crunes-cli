@@ -160,7 +160,7 @@ function normalizeFsPath(raw) {
     : v
 }
 
-function normalizePattern(perm) {
+export function normalizePattern(perm) {
   if (perm === '*' || perm === '*:*') return '*'
   if (perm.startsWith('fs.glob:')) {
     const rest = perm.slice('fs.glob:'.length)

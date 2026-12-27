@@ -57,7 +57,7 @@ A rune may do nothing until its entry in the config says so. Run it, and the ref
 
 ```bash
 crunes run lines README.md # ends with status 77
-crunes config allow lines 'fs.read:**/*.md'
+crunes permissions allow lines 'fs.read:**/*.md'
 crunes run lines README.md
 ```
 

@@ -21,7 +21,7 @@ function grantCommands(text, { key, lifecycle }) {
   if (!m) return null
   const [, capability, value] = m
   const folder = capability.startsWith('fs.') ? folderOf(value) : null
-  const allow = scope => `crunes config allow ${key} ${quoted(`${capability}:${scope}`)}${lifecycle === 'repl' ? ' --repl' : ''}`
+  const allow = scope => `crunes permissions allow ${key} ${quoted(`${capability}:${scope}`)}${lifecycle === 'repl' ? ' --repl' : ''}`
   return { capability, commands: [allow(value), ...(folder ? [allow(`${folder}/**`)] : [])] }
 }
 

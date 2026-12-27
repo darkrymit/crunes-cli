@@ -81,7 +81,7 @@ export async function resolveRuneFromPlugins(config, runeKey) {
 }
 
 /**
- * The config entry that `crunes config allow` has to name for `key`: a plugin rune is configured under
+ * The config entry that `crunes permissions allow` has to name for `key`: a plugin rune is configured under
  * its full name only. Follows the order runRune resolves a key in.
  */
 export async function grantKey(config, key) {

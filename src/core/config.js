@@ -362,9 +362,12 @@ export function validateMergedRunBlocks(config, label = 'config') {
 /** How crunes itself behaves for one person, on this computer. */
 function validateSettings(settings, fileName) {
   if (!isObject(settings)) throw new Error(`${fileName}: settings must be an object`)
-  assertKnownKeys(settings, ['history'], 'settings', fileName)
+  assertKnownKeys(settings, ['history', 'lockPermissions'], 'settings', fileName)
   if (settings.history !== undefined && typeof settings.history !== 'boolean') {
     throw new Error(`${fileName}: settings.history must be true or false, got ${JSON.stringify(settings.history)}`)
+  }
+  if (settings.lockPermissions !== undefined && typeof settings.lockPermissions !== 'boolean') {
+    throw new Error(`${fileName}: settings.lockPermissions must be true or false, got ${JSON.stringify(settings.lockPermissions)}`)
   }
 }
 

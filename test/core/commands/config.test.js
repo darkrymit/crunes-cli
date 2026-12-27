@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { getHandler, setHandler, unsetHandler, listHandler, grantHandler } from '../../../src/core/commands/config.js'
+import { getHandler, setHandler, unsetHandler, listHandler } from '../../../src/core/commands/config.js'
+import { modifyPermissionsHandler } from '../../../src/core/commands/permissions.js'
 import { computeEffectivePermissions } from '../../../src/rune/permissions/permissions.js'
 import { scopedPermissions } from '../../../src/core/rune-entry.js'
 
@@ -57,9 +58,9 @@ describe('crunes config command handlers', () => {
 
   it('allow appends without replacing existing grants and supports --repl', async () => {
     await setHandler({ path: 'runes.m.repl', value: 'm.rune.js', configRoot: tmpDir })
-    await grantHandler({ rune: 'm', grant: 'fs.read:*', kind: 'allow', configRoot: tmpDir })
-    await grantHandler({ rune: 'm', grant: 'shell.run:git', kind: 'allow', configRoot: tmpDir })
-    await grantHandler({ rune: 'm', grant: 'fs.read:a', kind: 'allow', repl: true, configRoot: tmpDir })
+    await modifyPermissionsHandler({ rune: 'm', grants: ['fs.read:*'], kind: 'allow', configRoot: tmpDir })
+    await modifyPermissionsHandler({ rune: 'm', grants: ['shell.run:git'], kind: 'allow', configRoot: tmpDir })
+    await modifyPermissionsHandler({ rune: 'm', grants: ['fs.read:a'], kind: 'allow', repl: true, configRoot: tmpDir })
 
     const saved = JSON.parse(await fs.readFile(path.join(tmpDir, '.crunes', 'config.json'), 'utf8'))
     expect(saved.runes.m.run.permissions).toEqual({ 'allow+': ['fs.read:*', 'shell.run:git'] })
@@ -69,14 +70,14 @@ describe('crunes config command handlers', () => {
   it('allow and deny append to a plain list the file already has', async () => {
     const file = path.join(tmpDir, '.crunes', 'config.json')
     await fs.writeFile(file, JSON.stringify({ runes: { m: { run: { command: 'm.rune.js', permissions: { allow: ['fs.read:a'], deny: ['fs.read:b'] } } } } }))
-    await grantHandler({ rune: 'm', grant: 'fs.read:c', kind: 'allow', configRoot: tmpDir })
-    await grantHandler({ rune: 'm', grant: 'fs.read:d', kind: 'deny', configRoot: tmpDir })
+    await modifyPermissionsHandler({ rune: 'm', grants: ['fs.read:c'], kind: 'allow', configRoot: tmpDir })
+    await modifyPermissionsHandler({ rune: 'm', grants: ['fs.read:d'], kind: 'deny', configRoot: tmpDir })
     const saved = JSON.parse(await fs.readFile(file, 'utf8'))
     expect(saved.runes.m.run.permissions).toEqual({ allow: ['fs.read:a', 'fs.read:c'], deny: ['fs.read:b', 'fs.read:d'] })
   })
 
   it('allowing one rule on a plugin rune keeps the grants the plugin ships', async () => {
-    await grantHandler({ rune: 'mp@p:r', grant: 'fs.read:x/**', kind: 'allow', configRoot: tmpDir })
+    await modifyPermissionsHandler({ rune: 'mp@p:r', grants: ['fs.read:x/**'], kind: 'allow', configRoot: tmpDir })
     const saved = JSON.parse(await fs.readFile(path.join(tmpDir, '.crunes', 'config.json'), 'utf8'))
     const effective = computeEffectivePermissions({ run: { allow: ['shell.run:node *'] } }, scopedPermissions(saved.runes['mp@p:r']), 'run')
     expect(effective.allow).toEqual(['shell.run:node *', 'fs.read:./x/**'])

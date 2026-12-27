@@ -433,24 +433,39 @@ Start with:
       await listHandler({ layer: opts.layer, showOrigin: !!opts.showOrigin, format: opts.format, configRoot: configRoot() })
     })
 
-  configCmd
-    .command('allow <rune> <grant>')
-    .description('Append a permission grant to a rune')
-    .option('--repl', 'target the repl block instead of run')
-    .option('--layer <layer>', 'config layer: global, project, or local', 'project')
-    .action(async (rune, grant, opts) => {
-      const { grantHandler } = await import('../core/commands/config.js')
-      await grantHandler({ rune, grant, kind: 'allow', repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
+  const permissionsCmd = program.command('permissions').description('Show and update rune permissions')
+
+  permissionsCmd
+    .command('show [rune]')
+    .description('Show effective permissions for one or all runes')
+    .option('--repl', 'inspect the repl block instead of run')
+    .option('--layer <layer>', 'inspect one config layer: global, project, or local')
+    .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
+    .action(async (rune, opts) => {
+      const { showPermissionsHandler } = await import('../core/commands/permissions.js')
+      await showPermissionsHandler({ rune, repl: !!opts.repl, layer: opts.layer, format: opts.format, configRoot: configRoot() })
     })
 
-  configCmd
-    .command('deny <rune> <grant>')
-    .description('Append a permission deny rule to a rune')
+  permissionsCmd
+    .command('allow <rune> <grants...>')
+    .description('Add (or --remove) permission grants for a rune')
+    .option('--remove', 'remove matching grants from this layer instead of adding them')
     .option('--repl', 'target the repl block instead of run')
     .option('--layer <layer>', 'config layer: global, project, or local', 'project')
-    .action(async (rune, grant, opts) => {
-      const { grantHandler } = await import('../core/commands/config.js')
-      await grantHandler({ rune, grant, kind: 'deny', repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
+    .action(async (rune, grants, opts) => {
+      const { modifyPermissionsHandler } = await import('../core/commands/permissions.js')
+      await modifyPermissionsHandler({ rune, grants, kind: 'allow', remove: !!opts.remove, repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
+    })
+
+  permissionsCmd
+    .command('deny <rune> <grants...>')
+    .description('Add (or --remove) permission deny rules for a rune')
+    .option('--remove', 'remove matching deny rules from this layer instead of adding them')
+    .option('--repl', 'target the repl block instead of run')
+    .option('--layer <layer>', 'config layer: global, project, or local', 'project')
+    .action(async (rune, grants, opts) => {
+      const { modifyPermissionsHandler } = await import('../core/commands/permissions.js')
+      await modifyPermissionsHandler({ rune, grants, kind: 'deny', remove: !!opts.remove, repl: !!opts.repl, layer: opts.layer, configRoot: configRoot() })
     })
 
   program

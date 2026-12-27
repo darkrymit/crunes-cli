@@ -7,7 +7,7 @@ import { buildProgram } from '../../src/cli/program.js'
 import { getPackagesJsonPath } from '../../src/store/index.js'
 
 const program = buildProgram()
-const TOP = ['run','repl','docs','version','doctor','list','history','job','shell','cache','sqlite','config','init','create','add','plugin','library','template','marketplace','completions']
+const TOP = ['run','repl','docs','version','doctor','list','history','job','shell','cache','sqlite','config','permissions','init','create','add','plugin','library','template','marketplace','completions']
 
 describe('resolveCompletions — top level', () => {
   it('returns all subcommands when only crunes typed', async () => {

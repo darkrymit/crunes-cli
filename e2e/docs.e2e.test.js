@@ -227,7 +227,7 @@ describe('the knowledge base of a plugin', () => {
 
   it('counts what the config adds for its rune', () => {
     withPlugin({ 'index.md': ROOT })
-    project.run(['config', 'allow', 'mkt@kit:tool', 'fs.read:notes.txt'])
+    project.run(['permissions', 'allow', 'mkt@kit:tool', 'fs.read:notes.txt'])
     expect(text('read', 'utils/fs#allowed-here')).toContain('- `mkt@kit:tool`: `fs.read:notes.txt`')
     project.write({ '.crunes/config.json': { runes: { r: runeEntry('r', ['*']) } } })
     expect(text('read', 'utils/http#allowed-here')).toContain('- `r`: `*`')

@@ -101,10 +101,10 @@ describe('a library', () => {
     clearLog()
     const result = project.run(['run', 'denied'], { env: env() })
     expect(result.code, result.report).toBe(77)
-    expect(result.stderr).toContain(`crunes config allow denied 'notes.open:b'`)
+    expect(result.stderr).toContain(`crunes permissions allow denied 'notes.open:b'`)
     expect(logged()).toEqual([''])
 
-    const allowed = project.run(['config', 'allow', 'denied', 'notes.open:b'])
+    const allowed = project.run(['permissions', 'allow', 'denied', 'notes.open:b'])
     expect(allowed.stdout + allowed.stderr, allowed.report).not.toContain('no effect')
     const again = project.run(['run', 'denied'], { env: env() })
     expect(again.code, again.report).toBe(0)

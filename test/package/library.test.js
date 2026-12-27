@@ -182,7 +182,7 @@ describe('permissions of a library', () => {
 
   it('prints the command that allows it', async () => {
     const { denialFields } = await import('../../src/rune/commands/denial-hint.js')
-    expect(denialFields(`'my-notes.openAll:x' is not permitted.`, { key: 'r' }).hint).toBe(`crunes config allow r 'my-notes.openAll:x'`)
+    expect(denialFields(`'my-notes.openAll:x' is not permitted.`, { key: 'r' }).hint).toBe(`crunes permissions allow r 'my-notes.openAll:x'`)
   })
 
   it('refuses a library that asks for a permission of another name', async () => {
