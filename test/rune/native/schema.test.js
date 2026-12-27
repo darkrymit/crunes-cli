@@ -168,4 +168,13 @@ describe('undeclaredArgs — what a mapped rune will not pass on', () => {
   it('names unknown options and extra positionals', () => {
     expect(check(['src', 'more', '--force', '-x'])).toEqual(['unknown option --force', 'unknown option -x', 'unexpected argument "more"'])
   })
+
+  it('validateParsed refuses extra positional words when schema declares fewer, and allows variadic', () => {
+    const fixed = normaliseJsonSchema({ positionals: [{ spec: '<file>' }] })
+    expect(() => validateParsed(fixed, parseArgs(['a', 'b'], fixed), 'tool')).toThrow(/too many arguments "b"/)
+    const none = normaliseJsonSchema({ options: [{ flags: '--quiet' }] })
+    expect(() => validateParsed(none, parseArgs(['extra'], none), 'tool')).toThrow(/unexpected argument "extra"/)
+    const variadic = normaliseJsonSchema({ positionals: [{ spec: '<files...>' }] })
+    expect(() => validateParsed(variadic, parseArgs(['a', 'b', 'c'], variadic), 'tool')).not.toThrow()
+  })
 })

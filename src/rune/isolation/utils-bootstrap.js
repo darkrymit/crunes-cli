@@ -1609,6 +1609,21 @@ function __checkCommand(args) {
     ].join('\n'),
   }, __usageError)
 }
+/** Extra positional words beyond what the matched command/rune declared. */
+function __checkExtraArgs(args) {
+  if (!args.$rest?.length) return null
+  const { node } = __resolveSchemaNode(__runeArgsSchema, args.$commands)
+  const at = [__runeKey ?? 'rune', ...(args.$commands ?? [])].join(' ')
+  const declared = node?.positionals ?? []
+  const extra = args.$rest.map(String).join(' ')
+  const head = declared.length === 0
+    ? `Unexpected argument${args.$rest.length === 1 ? '' : 's'}: ${extra} — "${at}" takes no positional arguments.`
+    : `Too many arguments: ${extra} — "${at}" takes at most ${declared.length} positional argument${declared.length === 1 ? '' : 's'} (${declared.map(p => p.spec).join(' ')}).`
+  return globalThis.utils.section.create(__errorSectionName(), {
+    type: 'markdown',
+    content: `${head}\n\nRun \`${at} --help\` for usage.`,
+  }, __usageError)
+}
 globalThis.__crunes_checkOptions = (args) => {
   if (!__runeArgsSchema) return null
   let level = __runeArgsSchema
@@ -1622,9 +1637,13 @@ globalThis.__crunes_checkOptions = (args) => {
   const given = k => args[k] !== undefined && args[k] !== false
   // Before --help, which cannot tell anything about a command that does not exist.
   const noCommand = __checkCommand(args)
-  if (noCommand || open) return noCommand
+  if (noCommand) return noCommand
   if (['help', 'h'].some(k => given(k) && !declared.has(k))) return __helpSection(args.$command)
-  return __unknownOptions(args)
+  if (!open) {
+    const badOpts = __unknownOptions(args)
+    if (badOpts) return badOpts
+  }
+  return __checkExtraArgs(args)
 }
 
 globalThis.utils.rune.guard = (args, opts = {}) => {

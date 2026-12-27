@@ -136,3 +136,45 @@ export async function args(b) {
     expect(project.run(['schema', 'list']).code).toBe(2)
   })
 })
+
+describe('extra positional arguments', () => {
+  it('stops with status 2 when a rune declares no or fewer positionals, while allowing variadic and no-args runes', () => {
+    project = makeProject({
+      '.crunes/config.json': {
+        runes: {
+          hello: runeEntry('hello'),
+          add: runeEntry('add'),
+          many: runeEntry('many'),
+          raw: runeEntry('raw'),
+        },
+      },
+      [runePath('hello')]: `export const args = b => b.option('--loud', 'Shout', false)\nexport const run = () => 'hi'`,
+      [runePath('add')]: `export const args = b => b.positional('<title>', 'Title')\nexport const run = a => a.title`,
+      [runePath('many')]: `export const args = b => b.positional('<items...>', 'Items')\nexport const run = a => a.items.join(',')`,
+      [runePath('raw')]: `export const run = a => a._.join(',')`,
+    })
+
+    const extraNone = project.run(['run', 'hello', 'extra', 'words'])
+    expect(extraNone.code, extraNone.report).toBe(2)
+    expect(extraNone.stdout + extraNone.stderr).toContain('Unexpected arguments: extra words')
+
+    const helpStillWorks = project.run(['run', 'hello', 'extra', '--help'])
+    expect(helpStillWorks.code, helpStillWorks.report).toBe(0)
+
+    const tooMany = project.run(['run', 'add', 'one', 'two'])
+    expect(tooMany.code, tooMany.report).toBe(2)
+    expect(tooMany.stdout + tooMany.stderr).toContain('Too many arguments: two')
+
+    const okOne = project.run(['run', 'add', 'one'])
+    expect(okOne.code, okOne.report).toBe(0)
+    expect(okOne.stdout).toContain('one')
+
+    const okMany = project.run(['run', 'many', 'a', 'b', 'c'])
+    expect(okMany.code, okMany.report).toBe(0)
+    expect(okMany.stdout).toContain('a,b,c')
+
+    const okRaw = project.run(['run', 'raw', 'a', 'b'])
+    expect(okRaw.code, okRaw.report).toBe(0)
+    expect(okRaw.stdout).toContain('a,b')
+  })
+})

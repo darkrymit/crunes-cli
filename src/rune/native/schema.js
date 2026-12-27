@@ -199,6 +199,14 @@ export function validateParsed(schema, parsed, key) {
     }
   }
 
+  if (parsed.$rest?.length) {
+    const declared = node.positionals ?? []
+    const extra = parsed.$rest.map(String).join(' ')
+    problems.push(declared.length === 0
+      ? `unexpected argument${parsed.$rest.length === 1 ? '' : 's'} "${extra}" — takes no positional arguments`
+      : `too many arguments "${extra}" — takes at most ${declared.length} positional argument${declared.length === 1 ? '' : 's'} (${declared.map(p => p.spec).join(' ')})`)
+  }
+
   if (problems.length) throw new UsageError(`Invalid arguments for "${key}":\n  ${problems.join('\n  ')}\n${usage}`)
 }
 
