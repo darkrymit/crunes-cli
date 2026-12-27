@@ -217,9 +217,8 @@ export class URLSearchParams {
     replacePairs = (params, query) => { params.#pairs = parseQuery(query) }
   }
 
-  constructor(init) {
-    init ??= ''
-    if (typeof init === 'object' || typeof init === 'function') {
+  constructor(init = '') {
+    if (init !== null && (typeof init === 'object' || typeof init === 'function')) {
       const list = typeof init[Symbol.iterator] === 'function'
       this.#pairs = Array.from(list ? init : Object.entries(init), pair => {
         const [name, value, ...rest] = pair

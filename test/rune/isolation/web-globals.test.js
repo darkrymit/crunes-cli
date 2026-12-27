@@ -165,8 +165,12 @@ describe('URL', () => {
 describe('URLSearchParams', () => {
   it('reads and writes like Node', async () => {
     await sameAsNode(`
-      const inputs = ['a=1&b=2&a=3', '?x=a+b%20c', '%', 'a=%ff&b=%zz%41', 'a=%EF%BB%BFx', '=v', 'k', 'a==b', '&&', '', '??a', { a: 1, b: 'ü' }, [['a', 'b'], ['a', 'c']], new Map([['m', 1]]), undefined, null, 12, new URLSearchParams('z=1'), [['a']], [['a', 'b', 'c']], 'e=🙂\\ud800']
+      const inputs = ['a=1&b=2&a=3', '?x=a+b%20c', '%', 'a=%ff&b=%zz%41', 'a=%EF%BB%BFx', '=v', 'k', 'a==b', '&&', '', '??a', { a: 1, b: 'ü' }, [['a', 'b'], ['a', 'c']], new Map([['m', 1]]), undefined, 12, new URLSearchParams('z=1'), [['a']], [['a', 'b', 'c']], 'e=🙂\\ud800']
       return inputs.map(i => attempt(() => { const p = new URLSearchParams(i); return [String(p), [...p], p.size] }))`)
+  })
+
+  it('treats null as the string "null" per WHATWG', async () => {
+    expect(await inSandbox(`const p = new URLSearchParams(null); return JSON.stringify([String(p), [...p], p.size])`)).toBe('["null=",[["null",""]],1]')
   })
 
   it('changes and looks up like Node', async () => {
