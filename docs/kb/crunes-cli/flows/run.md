@@ -32,7 +32,7 @@ Tried in order, first match wins:
 
 | Key form | Path taken |
 |---|---|
-| `local:key` | project config only |
+| `project:key` | project config only |
 | `plugin:name` | the named plugin, directly |
 | bare key with a `plugin` field in config | alias, re-dispatched to that plugin rune |
 | bare key with no config entry | every enabled plugin, refusing if two claim it |

@@ -47,7 +47,8 @@ export async function run(args) {
 }
 ```
 
-- [args](/exports/args.md) says what the rune takes. Its help, Tab and the check for misspelled options come from there.
+- [args](/exports/args.md) says what the rune takes (`crunes docs exports` lists all lifecycle exports). Its help, Tab and the check for misspelled options come from there.
+- Run `crunes types` once in the project to sync `.crunes/types/` and `.crunes/jsconfig.json` for `@utils`, lifecycle JSDoc types, and installed `@lib/*` editor autocompletion.
 - `rune.guard(args)` comes first. It answers `--help` and a call without the files, before anything is read or changed.
 - A [section](/utils/section.md) of the type that fits the data, here a table, gives people columns and programs values.
 

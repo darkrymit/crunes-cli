@@ -7,7 +7,7 @@ description: "The fields of .crunes/config.json, its three layers, and working w
 
 Configuration properties in `.crunes/config.json` control permissions, default variables, mappings, and plugin registration.
 
-`crunes init` also scaffolds a `.crunes/.gitignore` covering local-only files (`config.local.json`, `project.local.json`) and generated directories (`logs/`, `caches/`, `sqlite/`, `jobs/`) — only `config.json` and your rune `.rune.js` files need to be committed.
+`crunes init` also scaffolds a `.crunes/.gitignore` covering local-only files (`config.local.json`, `project.local.json`) and generated directories (`logs/`, `types/`, `caches/`, `sqlite/`, `jobs/`) — only `config.json` and your rune `.rune.js` files need to be committed. Run `crunes types` to sync `.crunes/types/` (`@utils`, lifecycle types, and installed `@lib/*` libraries) and `.crunes/jsconfig.json` for editor autocompletion.
 
 ## Config File Fields Reference
 

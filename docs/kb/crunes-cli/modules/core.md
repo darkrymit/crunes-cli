@@ -8,7 +8,7 @@ resource: src/core/
 
 # core
 
-The minimum `rune/`, `plugin/`, `template/` and `docs/` all need in order not to import one another. It is intentionally close to empty and contains no domain logic — content arriving here wanting some belongs in a feature instead, per [the feature-first layout](/patterns/feature-first-layout.md).
+The minimum `rune/`, `package/`, `template/` and `docs/` all need in order not to import one another. It is intentionally close to empty and contains no domain logic — content arriving here wanting some belongs in a feature instead, per [the feature-first layout](/patterns/feature-first-layout.md).
 
 ## Three layers
 
@@ -31,14 +31,14 @@ There is no `<store>/config.local.json`: the global layer is already machine-loc
 | top-level primitives | higher layer wins | no meaningful merge exists |
 | `runes`, `templates` | merged by name, then field by field | a layer adds an entry or changes one field without erasing the one beneath |
 | `vars`, and `allow` and `deny` in a block's `permissions` | each key replaced, or extended with `key+` and `key-` | a layer that wants one more entry does not restate, and later fall behind, the list beneath it |
-| `plugins` | boolean map, merged | `false` must be able to override `true` |
+| `plugins`, `libraries` | boolean map, merged | `false` must be able to override `true` |
 | `settings` | global layer only, refused elsewhere | how crunes behaves for a person is not for a shared project to decide |
 
 **`src/core/extend.js` is the only code that extends a value.** `key` replaces, `key-` removes exact entries or those a `/regex/` matches, `key+` adds; within a layer removal runs first. An object value is extended by its fields. `key` beside `key+` or `key-` in one file is refused. The rule is stated for authors in the [Permission concept](kb:crunes/concepts/permission.md).
 
 **A plugin rune's operations stay pending after `loadConfig`.** The plugin's own defaults lie beneath every config layer and are read later, so a merged entry for a plugin rune can still hold `allow+` or `allow-`; `overlay` applies it to the manifest's values. A project's own rune comes out settled, with plain keys only.
 
-**`plugins` is a map, not a union array.** An array structurally cannot express *off*: with a global layer beneath it, a project could never disable something the layer above enabled. Legacy arrays are read and coerced to all-`true`, and the first write converts the file. `enabledPluginKeys(config)` is the only correct way to read the set, because a key set to `false` must not count.
+**`plugins` and `libraries` are maps, not union arrays.** An array structurally cannot express *off*: with a global layer beneath it, a project could never disable something the layer above enabled. `enabledKeys(config, list)` is the only correct way to read an enabled set, because a key set to `false` must not count.
 
 ## Absolutization runs before the merge
 

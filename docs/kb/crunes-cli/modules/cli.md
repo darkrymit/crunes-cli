@@ -10,7 +10,7 @@ resource: src/cli/
 
 The entry point. `cli.js` rewrites the argument list and installs the global error handlers, and `program.js` registers every command with a lazily-imported handler.
 
-**Submodules:** `commands/` — `version`, `doctor`, `completions`.
+**Submodules:** `commands/` — `version`, `doctor`, `completions`, `home`.
 
 ## `-v` depends on where it stands
 

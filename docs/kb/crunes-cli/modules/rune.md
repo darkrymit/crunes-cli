@@ -18,7 +18,7 @@ Three tiers, first match wins:
 
 | Form | Behaviour |
 |---|---|
-| `local:key` | project config only, plugin lookup skipped entirely |
+| `project:key` | project config only, plugin lookup skipped entirely |
 | `plugin:name` | resolved directly against the global registry |
 | `key` | project config first, then every enabled plugin |
 
@@ -109,8 +109,8 @@ A `run` block whose command is not a `*.rune.js` module never touches the isolat
 The lifecycle exports a rune may declare — `args`, `run`, `repl`, `argsRepl`, `inputRepl`, `bannerRepl`, `commandsRepl`, `completeInputRepl`, `disposeRepl` — are documented by the CLI itself and are deliberately not restated here:
 
 ```
-crunes docs list exports/        # each export
-crunes docs read exports/run     # one of them
+crunes docs exports              # each export
+crunes docs exports run          # one of them
 crunes docs list utils/          # every @utils namespace
 ```
 

@@ -22,7 +22,7 @@ A value is found out only when a page names it, because some cost a sandbox. **A
 
 ## One source, two forms
 
-`docs utils`, `library`, `globals` and `rune` give the same facts as `docs read` or, with `--format json`, as data. Both come from `dist/knowledge/`: the pages, and `api.json` with the parameters, types and permissions they were made from. A permission is read from the description, `` Requires `fs.read:<path>` ``; a test fails when a function asks for one that is not found.
+`docs utils`, `library`, `globals`, `exports` and `rune` give the same facts as `docs read` or, with `--format json`, as data. Both come from `dist/knowledge/`: the pages, and `api.json` with the parameters, types and permissions they were made from. A permission is read from the description, `` Requires `fs.read:<path>` ``; a test fails when a function asks for one that is not found.
 
 Libraries are read when they are opened. `library-types.js` finds the members of a type file without the TypeScript compiler, which users do not have, so parameters stay inside the signature. A file it does not understand is shown whole.
 
