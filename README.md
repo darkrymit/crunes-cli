@@ -51,17 +51,28 @@ crunes run fetch-status
 
 ```bash
 # Core Operations
+crunes                               # Project overview: runes here and common commands
 crunes init                          # Create .crunes/config.json in current project
-crunes create [key]                  # Scaffold a new rune and register it in config
+crunes types                         # Sync editor .d.ts types (.crunes/types/) for @utils and installed @lib/*
+crunes create [key]                  # Scaffold a new rune and register it in config (alias: new)
 crunes run <key> [args...]           # Run a rune
 crunes repl <key> [args...]          # Run a rune in interactive REPL mode
 crunes run --time <key>              # Run a rune and say how long it took, start-up included
-crunes list                          # List all registered local and plugin runes
+crunes list                          # List all registered local and plugin runes (alias: ls)
+
+# Permissions (alias: perms)
+crunes permissions show [rune]       # Inspect effective allow/deny grants
+crunes permissions allow <rune> <g>  # Grant one or more permissions (or --remove to revoke)
+crunes permissions deny <rune> <g>   # Deny one or more permissions (or --remove to clear)
 
 # Documentation (comes with crunes, its plugins and libraries)
 crunes docs list                     # What there is: recipes, reference, functions
 crunes docs search <words>           # Find a function or page by what it does
 crunes docs read <references...>     # Pages, outlines and sections, several at once
+crunes docs utils [refs...]          # @utils API reference (--format json supported)
+crunes docs library [refs...]        # Installed @lib/* API reference (alias: lib)
+crunes docs globals [refs...]        # Sandbox web-standard globals
+crunes docs exports [refs...]        # Rune lifecycle exports (args, run, repl, ...)
 crunes docs rune [key[.command]...]  # How the runes of this project are called
 
 # Run History (kept on this computer)
@@ -79,14 +90,24 @@ crunes job clear                     # Remove finished jobs and their output; --
 crunes cache list                    # Caches of this project
 crunes cache clear [id]              # Remove expired keys from one cache, or from all of them
 
-# Templates, Plugins, and Markets
+# Templates, Plugins, Libraries, and Marketplaces
 crunes template list                 # List available rune templates
 crunes template create <name>        # Scaffold a new rune template
 crunes template apply <name>         # Copy a template as a new local rune
-crunes plugin install <pkg>          # Install a secure plugin from marketplace
-crunes plugin list                   # List active marketplace plugins
+crunes plugin install <pkg...>       # Install one or more plugins from a marketplace (alias: i)
+crunes plugin list                   # List installed plugins (alias: ls)
+crunes library install <pkg...>      # Install one or more @lib/* libraries (alias: lib i)
+crunes library list                  # List installed libraries (alias: lib ls)
 crunes marketplace add <url>         # Register a marketplace source
 ```
+
+---
+
+## Editor Types & Autocompletion
+
+Run `crunes types` in any project (Node or non-Node) to sync `.crunes/types/crunes.d.ts` (`@utils`, lifecycle types, `logger`), `.crunes/types/libraries.d.ts` (all installed `@lib/*` libraries), and `.crunes/jsconfig.json`.
+
+Projects that install `@darkrymit/crunes-cli` locally also get TypeScript declarations directly via package exports (`@darkrymit/crunes-cli/types`, `@darkrymit/crunes-cli/test`, and `@darkrymit/crunes-cli/test/register`).
 
 ---
 

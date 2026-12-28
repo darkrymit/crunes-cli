@@ -102,7 +102,7 @@ describe('resolveCompletions — other subcommands', () => {
 describe('resolveCompletions — docs subcommands', () => {
   it('completes docs subcommands ', async () => {
     expect(await resolveCompletions(['crunes', 'docs', ''], program)).toEqual([
-      'list', 'read', 'search', 'utils', 'library', 'globals', 'rune',
+      'list', 'read', 'search', 'utils', 'library', 'globals', 'exports', 'rune',
     ])
   })
 })

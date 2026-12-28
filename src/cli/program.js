@@ -206,6 +206,15 @@ Start with:
     })
 
   docs
+    .command('exports [references...]')
+    .description('Rune lifecycle exports: args, run, repl, inputRepl')
+    .addOption(jsonOption())
+    .action(async (references, opts) => {
+      const { handler } = await import('../docs/commands/exports.js')
+      await handler({ references, format: opts.format, ...roots() })
+    })
+
+  docs
     .command('rune [references...]')
     .description('How a rune is called: kb, kb.read, \'kb.*\'; without one, every rune of this project')
     .addOption(jsonOption())
