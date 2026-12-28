@@ -496,6 +496,14 @@ Start with:
     })
 
   program
+    .command('types')
+    .description('Sync editor .d.ts types (.crunes/types/) for @utils, lifecycle, and installed @lib/* libraries')
+    .action(async () => {
+      const { handler } = await import('../core/commands/types.js')
+      await handler({ projectRoot: projectRoot(), configRoot: configRoot() })
+    })
+
+  program
     .command('create [new-rune]')
     .alias('new')
     .description('Scaffold a new rune and register it in config')

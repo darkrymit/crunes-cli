@@ -3,6 +3,7 @@ import { chmodSync, copyFileSync, cpSync, mkdirSync, rmSync, writeFileSync } fro
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { buildKnowledge } from './src/docs/build-knowledge.js'
+import { buildCrunesTypes } from './src/types/build-types.js'
 import { CAPABILITIES } from './src/rune/permissions/grant-advice.js'
 
 const inputs = new Set()
@@ -79,9 +80,15 @@ for (const file of await readdir(API_DIR)) {
   if (CREATE_REQUIRE_LINE.test(source)) for (const [, spec] of source.matchAll(LAZY_REQUIRE)) lazyLibraries.add(spec)
 }
 
-for (const dir of ['dist/chunks', 'dist/vendor', 'dist/knowledge', 'src/docs/generated/knowledge']) {
+for (const dir of ['dist/chunks', 'dist/vendor', 'dist/knowledge', 'dist/types', 'src/docs/generated/knowledge']) {
   try { rmSync(dir, { recursive: true, force: true }) } catch {}
 }
+
+// Editor .d.ts types shipped in the npm package and synced by `crunes types`.
+mkdirSync('dist/types/test', { recursive: true })
+writeFileSync('dist/types/crunes.d.ts', buildCrunesTypes(process.cwd()))
+copyFileSync('src/test/index.d.ts', 'dist/types/test/index.d.ts')
+copyFileSync('src/test/register.d.ts', 'dist/types/test/register.d.ts')
 
 // The knowledge base behind `crunes docs`. The copy in src/ is for running from a checkout.
 const { files, api } = buildKnowledge({ capabilities: CAPABILITIES })

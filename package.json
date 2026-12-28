@@ -69,7 +69,16 @@
   },
   "exports": {
     ".": "./dist/cli.js",
-    "./test": "./dist/test/index.js",
-    "./test/register": "./dist/test/register.js"
+    "./types": {
+      "types": "./dist/types/crunes.d.ts"
+    },
+    "./test": {
+      "types": "./dist/types/test/index.d.ts",
+      "default": "./dist/test/index.js"
+    },
+    "./test/register": {
+      "types": "./dist/types/test/register.d.ts",
+      "default": "./dist/test/register.js"
+    }
   }
 }
