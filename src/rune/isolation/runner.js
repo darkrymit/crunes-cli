@@ -994,7 +994,10 @@ async function injectUtils(isolate, context, utils, callChain, vars, projectDir,
     status: res.status, statusText: res.statusText, url: res.url, redirected: res.redirected,
     headers: [...res.headers],
   })
-  const withSystemCode = err => Object.assign(new Error(err.message), { code: systemCode(err) })
+  const withSystemCode = err => {
+    const Ctor = err instanceof TypeError ? TypeError : Error
+    return Object.assign(new Ctor(err.message), { code: systemCode(err) })
+  }
   // A 204, 205 or 304 response, or a HEAD request, has a null body.
   const answer = (res, ended) => {
     const bodyId = res.body ? utils.http._openDownload(res.body, err => err ? ended(null, err) : ended(res)) : null

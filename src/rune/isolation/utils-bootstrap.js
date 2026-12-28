@@ -18,8 +18,8 @@ function __restoreCode(err) {
   return err
 }
 
-function __failure(message, code) {
-  return Object.assign(new Error(message), code && { code })
+function __failure(message, code, isTypeError = false) {
+  return Object.assign(isTypeError ? new TypeError(message) : new Error(message), code && { code })
 }
 
 function __withErrorCodes(ref) {
@@ -724,7 +724,7 @@ globalThis.utils = {
       signal?.throwIfAborted()
       const body = takeSource(request)
       const opts = { method: request.method, headers: Object.fromEntries(request.headers), redirect: request.redirect }
-      const failure = (msg, code) => signal?.aborted ? signal.reason : __failure(msg, code)
+      const failure = (msg, code, isTypeError) => signal?.aborted ? signal.reason : __failure(msg, code, isTypeError)
       const signalArgs = signal
         ? [(abortCb) => {
             const abort = () => abortCb.applyIgnored(undefined, [])
@@ -743,7 +743,7 @@ globalThis.utils = {
         }
         return $__utils_http_body_reader.apply(undefined, [address, opts, pullChunk, ...signalArgs], options)
       }
-      const orFail = promise => promise.catch(err => { throw failure(err.message, err.code) })
+      const orFail = promise => promise.catch(err => { throw failure(err.message, err.code, err instanceof TypeError || err.name === 'TypeError') })
 
       const { bodyId, headers, ...meta } = await orFail(send())
       const stream = bodyId === null ? null : new ReadableStream({

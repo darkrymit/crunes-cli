@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { openDownload } from './download.js'
 import { noteRequest } from '../../shared/exit.js'
 
-export class FetchError extends Error {
+export class FetchError extends TypeError {
   constructor(message, { cause } = {}) {
     super(message)
     this.name = 'FetchError'

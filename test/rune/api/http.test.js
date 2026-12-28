@@ -32,10 +32,13 @@ describe('createHttpUtils', () => {
     expect(res.status).toBe(200)
   })
 
-  it('throws FetchError on network failure', async () => {
+  it('throws FetchError (a TypeError) on network failure', async () => {
     globalThis.fetch.mockRejectedValue(new TypeError('fetch failed'))
     const { fetch } = createHttpUtils(null)
-    await expect(fetch('https://example.com')).rejects.toThrow(FetchError)
+    let err
+    try { await fetch('https://example.com') } catch (e) { err = e }
+    expect(err).toBeInstanceOf(FetchError)
+    expect(err).toBeInstanceOf(TypeError)
   })
 
   describe('a server that does not answer', () => {

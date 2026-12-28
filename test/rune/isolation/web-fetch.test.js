@@ -162,6 +162,21 @@ describe('fetch', () => {
     expect(await inSandbox(`return String((await fetch('${url}')).status + (await fetch(new Request('${url}'))).status)`, { permissions })).toBe('400')
     await expect(inSandbox(`return fetch('${url}/other')`, { permissions })).rejects.toThrow('not permitted')
   })
+
+  it('rejects failed fetch with TypeError (preserving code) while keeping permission errors distinct', async () => {
+    const redirectErr = await inSandbox(`try { await fetch('${url}/moved', { redirect: 'error' }); return 'ok' } catch (e) { return JSON.stringify([e instanceof TypeError, e.name]) }`)
+    expect(JSON.parse(redirectErr)).toEqual([true, 'TypeError'])
+
+    const closed = createServer().listen(0, '127.0.0.1')
+    await new Promise(resolve => closed.once('listening', resolve))
+    const closedPort = closed.address().port
+    await new Promise(resolve => closed.close(resolve))
+    const netErr = await inSandbox(`try { await fetch('http://127.0.0.1:${closedPort}/'); return 'ok' } catch (e) { return JSON.stringify([e instanceof TypeError, e.code]) }`)
+    expect(JSON.parse(netErr)).toEqual([true, 'ECONNREFUSED'])
+
+    const permErr = await inSandbox(`try { await fetch('${url}/other'); return 'ok' } catch (e) { return JSON.stringify([e instanceof TypeError, e.message.includes('not permitted')]) }`, { permissions: [`http.fetch:GET::${url}`] })
+    expect(JSON.parse(permErr)).toEqual([false, true])
+  })
 })
 
 describe('Request and Response', () => {
