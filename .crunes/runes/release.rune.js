@@ -10,7 +10,7 @@ export async function args(b) {
         .option('-a, --added <value>', 'Feature(s) added (repeatable option)')
         .option('-f, --fixed <value>', 'Bug(s) fixed (repeatable option)')
         .option('-c, --changed <value>', 'Improvement(s)/change(s) made (repeatable option)')
-        .option('-d, --date', 'Changelog release date override (YYYY-MM-DD, defaults to today)', '')
+        .option('-d, --date <date>', 'Changelog release date override (YYYY-MM-DD, defaults to today)', '')
     })
     .command('git', 'Automatically stage, commit, and tag the current version in Git')
 }
