@@ -146,4 +146,18 @@ describe('editor .d.ts types', () => {
     }
     expect(dts).toContain("declare module '@utils'")
   })
+
+  it('writes types and jsconfig into configRoot when configRoot differs from projectRoot', async () => {
+    const projectDir = path.join(tmp, 'proj')
+    const configDir = path.join(tmp, 'cfg')
+    mkdirSync(path.join(configDir, '.crunes'), { recursive: true })
+    mkdirSync(projectDir, { recursive: true })
+    writeFileSync(path.join(configDir, '.crunes/config.json'), JSON.stringify({ runes: {} }))
+
+    const result = await syncTypes({ projectRoot: projectDir, configRoot: configDir })
+    expect(result.typesDir).toBe(path.join(configDir, '.crunes', 'types'))
+    expect(existsSync(path.join(configDir, '.crunes/types/crunes.d.ts'))).toBe(true)
+    expect(existsSync(path.join(configDir, '.crunes/jsconfig.json'))).toBe(true)
+    expect(existsSync(path.join(projectDir, '.crunes'))).toBe(false)
+  })
 })

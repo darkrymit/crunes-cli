@@ -10,9 +10,10 @@ const GITIGNORE_CONTENT = '# local overrides (machine-specific, never commit)\nc
 export async function handler({
   yes = false,
   projectRoot = process.cwd(),
+  configRoot = projectRoot,
   global = false,
 } = {}) {
-  const configPath = getConfigPath({ configRoot: projectRoot, global });
+  const configPath = getConfigPath({ configRoot, global });
   const configDir = dirname(configPath);
   const isNonInteractive = yes || !process.stdout.isTTY;
 

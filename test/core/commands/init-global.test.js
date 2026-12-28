@@ -20,6 +20,16 @@ describe('init -g', () => {
     expect(existsSync(path.join(process.env.CRUNES_STORE, 'config.json'))).toBe(true)
     expect(existsSync(path.join(process.env.CRUNES_STORE, '.crunes'))).toBe(false)
   })
+
+  it('writes project config into configRoot when --ccd differs from projectRoot', async () => {
+    const projectDir = path.join(dir, 'project')
+    const configDir = path.join(dir, 'config-root')
+    mkdirSync(projectDir, { recursive: true })
+    mkdirSync(configDir, { recursive: true })
+    await initHandler({ yes: true, projectRoot: projectDir, configRoot: configDir })
+    expect(existsSync(path.join(configDir, '.crunes', 'config.json'))).toBe(true)
+    expect(existsSync(path.join(projectDir, '.crunes', 'config.json'))).toBe(false)
+  })
 })
 
 describe('create -g', () => {

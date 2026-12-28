@@ -6,10 +6,11 @@ import { describeRunBlock, toolsOf } from '../../rune/native/run-block.js'
 import { assertSyntax } from '../../rune/isolation/syntax.js'
 import { existsSync } from 'node:fs'
 import { loadJsonSchema } from '../../rune/native/schema.js'
-import { relative, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { resolveInterpreter } from '../../rune/native/runtime.js'
 import { findProgram } from '../../rune/native/program.js'
 import { loadRegistry } from '../../package/registry.js'
+import { getPackagesJsonPath, getStorePath } from '../../store/index.js'
 import { loadManifest } from '../../package/manifest.js'
 import { KINDS, shortName } from '../../package/kinds.js'
 import { trustOf } from '../../package/trust.js'
@@ -18,6 +19,26 @@ import { collectEffectiveMistakes } from '../../rune/permissions/grant-advice.js
 import { blockOf, commandRuns, runBlocks } from '../../core/rune-entry.js'
 import { overlay, settle, unmatchedRemovals } from '../../core/extend.js'
 import { expandRules, expandVars } from '../../core/placeholders.js'
+
+/** Warn when a 0.14 store or missing installed packages would silently hide enabled runes. */
+export async function collectRegistryWarnings(config) {
+  const warnings = []
+  const legacyPluginsPath = join(getStorePath(), 'plugins.json')
+  if (existsSync(legacyPluginsPath) && !existsSync(getPackagesJsonPath())) {
+    warnings.push('Legacy 0.14 store detected (plugins.json without packages.json) — 0.15 uses a clean-cut registry; run `crunes marketplace add darkrymit/crunes-marketplace` and reinstall plugins')
+  }
+  if (!config) return warnings
+  let registry
+  try { registry = await loadRegistry() } catch { return warnings }
+  for (const [kind, { list }] of Object.entries(KINDS)) {
+    for (const key of enabledKeys(config, list)) {
+      if (!registry[list]?.[key]) {
+        warnings.push(`Enabled ${kind} "${key}" is not installed in packages.json (run \`crunes ${kind} install ${key}\` or remove it from config)`)
+      }
+    }
+  }
+  return warnings
+}
 
 /** The packages a config turns on that have code outside the sandbox, and whether it is trusted. */
 export async function checkTrust(config) {
@@ -306,6 +327,7 @@ export async function handler({ format = 'text', projectRoot = process.cwd() } =
     const localRaw = projectRaw && readRawConfig(getConfigPath({ configRoot: projectRoot, local: true }))
     let libraries = []
     try { libraries = Object.keys((await loadRegistry()).libraries ?? {}).map(shortName) } catch { /* ignore */ }
+    extendWarnings.push(...await collectRegistryWarnings(config))
     extendWarnings.push(...collectPermissionWarnings(config, pluginRunes, libraries))
     extendWarnings.push(...collectExtendWarnings([
       { name: 'global config.json', raw: process.env.CRUNES_NO_GLOBAL === '1' ? null : globalRaw },

@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.15.0] - Unreleased
+## [0.15.0] - 2026-12-28
+
+> **Clean cut release:** 0.15 replaces the package manifest layout (`.crunes-package/`) and store registry. Remove old marketplaces/plugins and install again (`crunes marketplace add darkrymit/crunes-marketplace`, then `crunes plugin install` / `crunes library install`).
 
 ### Changed
 - **BREAKING — one rune per run**: `-b`, `+`, `--fail-fast` and the `batch` config block are gone; chain runes in your shell (`crunes run a && crunes run b`). A config that still has `batch` is refused
@@ -48,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster start**: The program is one file, and large libraries load on first use
 
 ### Added
+- **Editor `.d.ts` types and `crunes types`**: `@darkrymit/crunes-cli` now ships TypeScript declarations (`./types`, `./test`, `./test/register`), and `crunes types` syncs `.crunes/types/crunes.d.ts`, installed `@lib/*` declarations (`libraries.d.ts`), and `.crunes/jsconfig.json` into any project
+- **`crunes docs exports`**: Shortcut (with `--format json` and camelCase lookup like `argsRepl`) for the 8 rune lifecycle export pages
 - **Multi-target package commands**: `plugin` and `library` `install`, `uninstall`, `enable`, `disable`, and `update` accept several packages in one command (`trust` stays single-package so each native package is reviewed on its own)
 - **Bare `crunes` overview and short aliases**: Running `crunes` with no arguments shows this project's runes and common commands (`--help` keeps full help); consistent short aliases (`ls`, `new`, `perms`, `i`, `rm`) work across command groups
 - **Misspelled permissions reported**: `crunes doctor` and `crunes run`/`repl` warn on unknown or malformed permission rules (such as `fs.raed:src/**`) with a closest-match suggestion
@@ -65,7 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`cwd` and `env` in `run`**: The folder and the variables a script or program starts with
 - **`crunes job clear`**: Removes finished jobs and their output, for this folder or `--all`. Finished jobs whose output is older than 7 days also go away by themselves
 - **`crunes cache clear` without a name** removes the expired keys of every bucket `cache list` shows
-- **`crunes config`**: `get`, `set`, `unset`, `list`, `allow` and `deny`, with `--layer` and `--show-origin`. A change that would leave the config unreadable is not saved. A denied permission prints the command that allows it, with the full name of a plugin rune, and `allow` warns about very wide and misspelled rules
+- **`crunes config`**: `get`, `set`, `unset`, and `list`, with `--layer` and `--show-origin`. A change that would leave the config unreadable is not saved. Permission changes moved to `crunes permissions allow|deny`
 - **Extending inherited lists**: `allow+`, `allow-`, `deny+`, `deny-`, and `key+` / `key-` in `vars`
 - **Placeholders**: `${env:NAME}`, `${env:NAME:-default}` and `${vars:name}` in permissions and `run.argv`, and the `env` forms in `vars`
 - **REPL**: A terminal interface with saved history, search, completion with descriptions and cancelling; `repl.timeout`; one `done` or `error` event for every JSONL input
@@ -82,6 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`rune.context()`**: The lifecycle, output format, plain mode and terminal a rune runs in
 
 ### Fixed
+- **Sandbox `console` object formatting**: `console.log`, `warn`, and `error` now format objects, arrays, Maps, Sets, Errors (with stacks), Dates, RegExps, TypedArrays, and circular references readably instead of printing `[object Object]`
+- **Failed `fetch` rejects with `TypeError`**: Network and redirect failures in sandboxed `fetch` now reject with `TypeError` (preserving `.code`) while keeping `PermissionError` and `AbortSignal` reasons distinct
 - Security: **Global denies** no longer disappear when a project entry sets only `allow` for the same rune
 - **Input a program does not read** no longer stops crunes with `EPIPE`
 - **A rune that runs out of memory** says so instead of "Isolate is already disposed"

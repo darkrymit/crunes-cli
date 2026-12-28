@@ -74,7 +74,7 @@ export async function collectLibraryTypes(configRoot) {
 }
 
 export async function syncTypes({ projectRoot = process.cwd(), configRoot = projectRoot } = {}) {
-  const crunesDir = path.join(projectRoot, '.crunes')
+  const crunesDir = path.join(configRoot, '.crunes')
   const typesDir = path.join(crunesDir, 'types')
   mkdirSync(typesDir, { recursive: true })
 

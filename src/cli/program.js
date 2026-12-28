@@ -34,7 +34,7 @@ export function buildProgram() {
   program
     .name('crunes')
     .description('CLI tool for managing context runes')
-    .version('0.14.10', '-v, --version')
+    .version('0.15.0', '-v, --version')
     .enablePositionalOptions()
     .showSuggestionAfterError(true)
     .configureOutput({ outputError: text => output.error(plainMessage(text)) })
@@ -501,7 +501,7 @@ Start with:
     .option('-g, --global', 'operate on the global config (~/.crunes/config.json) instead of the project')
     .action(async (opts) => {
       const { handler } = await import('../core/commands/init.js')
-      await handler({ yes: !!program.opts().yes, projectRoot: projectRoot(), global: !!opts.global })
+      await handler({ yes: !!program.opts().yes, projectRoot: projectRoot(), configRoot: configRoot(), global: !!opts.global })
     })
 
   program
