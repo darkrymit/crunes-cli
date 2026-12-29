@@ -20,9 +20,9 @@ import { isPathCommand, resolveInterpreter } from '../../rune/native/runtime.js'
 
 /**
  * Resolve a rune key to everything the docs pages need. Returns null when unknown. `only` leaves the
- * schema of the other lifecycle ('run' or 'repl') out.
+ * schema of the other lifecycle ('run' or 'repl') out, and `signal` stops an args() that is still running.
  */
-export async function resolveRuneDocs(config, key, projectRoot, configRoot, { only } = {}) {
+export async function resolveRuneDocs(config, key, projectRoot, configRoot, { only, signal } = {}) {
   const pluginMatch = await resolvePluginRune(config, key)
   const localEntry = pluginMatch ? null : getRune(config, key)
 
@@ -106,15 +106,15 @@ export async function resolveRuneDocs(config, key, projectRoot, configRoot, { on
   let schemaError = null
   if (only !== 'repl') try {
     schema = native
-      ? await getRunBlockSchema(native, projectRoot, { vars, runeKey: key })
-      : await getArgsSchema(runeFile, runEffective, projectRoot, { ...isolateOpts, vars })
+      ? await getRunBlockSchema(native, projectRoot, { vars, runeKey: key, signal })
+      : await getArgsSchema(runeFile, runEffective, projectRoot, { ...isolateOpts, vars, signal })
   } catch (err) {
     schemaError = err.message
   }
 
   let repl = null
-  if (replFile && only !== 'run') try {
-    const { argsSchema, commandsSchema } = await getReplSchema(replFile, replEffective, [], projectRoot, { ...isolateOpts, vars })
+  if (replFile && only !== 'run' && !signal?.aborted) try {
+    const { argsSchema, commandsSchema } = await getReplSchema(replFile, replEffective, [], projectRoot, { ...isolateOpts, vars, signal })
     if (argsSchema !== null || commandsSchema !== null) repl = { argsSchema, commandsSchema }
   } catch (err) {
     output.warn(`Could not load REPL schema for "${key}": ${err.message}`)

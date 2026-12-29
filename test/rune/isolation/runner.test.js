@@ -261,6 +261,17 @@ describe('getArgsSchema', () => {
   beforeEach(async () => { tmp = await mkdtemp(join(tmpdir(), 'crunes-runner-schema-')) })
   afterEach(async () => { await rm(tmp, { recursive: true, force: true }) })
 
+  it.each([
+    ['at once', 'export function args(b) { while (true) {} }'],
+    ['after an await', 'export async function args(b) { await null; while (true) {} }'],
+  ])('stops an args() that computes without end %s when its signal says so', async (_, source) => {
+    const runeFile = join(tmp, 'rune.js')
+    await writeFile(runeFile, source)
+    const began = performance.now()
+    await expect(getArgsSchema(runeFile, { allow: [], deny: [] }, tmp, { signal: AbortSignal.timeout(500) })).rejects.toThrow()
+    expect(performance.now() - began).toBeLessThan(5000)
+  })
+
   it('returns null when rune has no args export', async () => {
     const runeFile = join(tmp, 'rune.js')
     await writeFile(runeFile, [

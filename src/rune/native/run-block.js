@@ -72,7 +72,7 @@ export function describeRunBlock(entry, configDir) {
  * The schema a native run block is documented and parsed with, or null without an args block:
  * written inline, read from a .json file, or built by a *.rune.js module in the isolate.
  */
-export async function getRunBlockSchema(desc, projectDir, { vars = {}, runeKey = null } = {}) {
+export async function getRunBlockSchema(desc, projectDir, { vars = {}, runeKey = null, signal = null } = {}) {
   if (desc.argsInline) return normaliseJsonSchema(desc.argsInline, `runes["${runeKey}"].args`, { ownRuns: true })
   // Which of several programs would an argument be for? So such a rune takes none.
   if (!desc.argsModule) return desc.runtime === SEVERAL ? normaliseJsonSchema({}) : null
@@ -80,7 +80,7 @@ export async function getRunBlockSchema(desc, projectDir, { vars = {}, runeKey =
     return loadJsonSchema(desc.argsModule, relative(projectDir, desc.argsModule).replace(/\\/g, '/') || desc.argsModule)
   }
   const { getArgsSchema } = await import('../isolation/runner.js')
-  return getArgsSchema(desc.argsModule, blockGrants({ permissions: desc.argsPermissions }, vars), projectDir, { vars })
+  return getArgsSchema(desc.argsModule, blockGrants({ permissions: desc.argsPermissions }, vars), projectDir, { vars, signal })
 }
 
 /**

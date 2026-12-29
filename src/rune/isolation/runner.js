@@ -1696,6 +1696,7 @@ export async function getArgsSchema(runeFile, effective, projectDir, {
   isolateTimeoutMs = 30_000,
   vars = {},
   libraries = null,
+  signal = null,
 } = {}) {
   const augmented = {
     allow: [...effective.allow, ...getAutoPermits({ pluginId: null, pluginDir })],
@@ -1704,7 +1705,7 @@ export async function getArgsSchema(runeFile, effective, projectDir, {
   const checkPermission = makePermissionChecker(augmented, { dir: projectDir })
   const { utils, dispose } = createUtils(projectDir, checkPermission, pluginDir ?? null, augmented, vars, null, null, undefined, { allowStdin: false })
   const isolate = new ivm.Isolate({ memoryLimit: isolateMemoryMb })
-  try {
+  const load = async () => {
     const context = await isolate.createContext()
     await context.global.set('$__hostRequire', new ivm.Reference((spec) => {
       const msg = DENY_BUILTINS.get(spec) ?? `Sandbox escape blocked. Cannot require '${spec}' on host.`
@@ -1735,7 +1736,10 @@ export async function getArgsSchema(runeFile, effective, projectDir, {
     await runeMod.evaluate({ timeout: isolateTimeoutMs })
     await context.eval('delete globalThis.$__hostRequire')
 
-    return await extractSchema(context, 'args', { timeout: isolateTimeoutMs })
+    return extractSchema(context, 'args', { timeout: isolateTimeoutMs })
+  }
+  try {
+    return await withTimeLimit(load, { isolate, signal })
   } catch (err) {
     throw explainMissingBuffer(err)
   } finally {
@@ -1752,6 +1756,7 @@ export async function getReplSchema(runeFile, effective, args, projectDir, {
   isolateTimeoutMs = 30_000,
   vars = {},
   libraries = null,
+  signal = null,
 } = {}) {
   const augmented = {
     allow: [...effective.allow, ...getAutoPermits({ pluginId: null, pluginDir })],
@@ -1760,7 +1765,7 @@ export async function getReplSchema(runeFile, effective, args, projectDir, {
   const checkPermission = makePermissionChecker(augmented, { dir: projectDir })
   const { utils, dispose } = createUtils(projectDir, checkPermission, pluginDir ?? null, augmented, vars, null, null, undefined, { allowStdin: false })
   const isolate = new ivm.Isolate({ memoryLimit: isolateMemoryMb })
-  try {
+  const load = async () => {
     const context = await isolate.createContext()
     await context.global.set('$__hostRequire', new ivm.Reference((spec) => {
       const msg = DENY_BUILTINS.get(spec) ?? `Sandbox escape blocked. Cannot require '${spec}' on host.`
@@ -1798,6 +1803,9 @@ export async function getReplSchema(runeFile, effective, args, projectDir, {
     const commandsSchema = await extractSchema(context, 'commandsRepl', { timeout: isolateTimeoutMs })
 
     return { argsSchema, commandsSchema }
+  }
+  try {
+    return await withTimeLimit(load, { isolate, signal })
   } finally {
     await dispose()
     isolate.dispose()

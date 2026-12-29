@@ -51,6 +51,7 @@ const makeApp = () => {
           positionals: [{ spec: '<where>', choices: ['dev', 'prod'] }],
         } },
         slow: runeEntry('slow'),
+        later: runeEntry('later'),
         broken: runeEntry('broken'),
         talk: { repl: { command: './.crunes/runes/talk/src/index.rune.js' }, run: './s.mjs' },
       },
@@ -59,6 +60,7 @@ const makeApp = () => {
     's.mjs': '',
     [runePath('app')]: RUNE,
     [runePath('slow')]: `export function args(b) { while (true) {} }\nexport async function run() {}`,
+    [runePath('later')]: `export async function args(b) { await null; while (true) {} }\nexport async function run() {}`,
     [runePath('broken')]: `export function args(b) { throw new Error('no') }\nexport async function run() {}`,
     [runePath('talk')]: `export const argsRepl = b => b.option('--deep', 'Deep')\nexport const inputRepl = async () => null`,
     'kit/.crunes-package/manifest.json': { format: '1', kind: 'plugin', name: 'kit', version: '1.0.0', runes: { tool: { run: 'tool.rune.js' } } },
@@ -163,9 +165,11 @@ export const run = async args => args.$command`
     makeApp()
     expect(tab('zsh', 'run', 'broken', '')).toEqual([])
     expect(tab('zsh', 'run', 'nowhere', '')).toEqual([])
-    const began = performance.now()
-    expect(tab('zsh', 'run', 'slow', '')).toEqual([])
-    expect(performance.now() - began).toBeLessThan(5000)
+    for (const endless of ['slow', 'later']) {
+      const began = performance.now()
+      expect(tab('zsh', 'run', endless, '')).toEqual([])
+      expect(performance.now() - began).toBeLessThan(5000)
+    }
   })
 
   it('works in a real bash with the installed hook', ctx => {

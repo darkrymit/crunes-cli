@@ -91,19 +91,19 @@ async function runeCandidates(command, key, words, roots) {
   return schemaCandidates(lifecycle === 'repl' ? docs?.repl?.argsSchema : docs?.schema, words)
 }
 
-async function runeDocs(key, { projectRoot, configRoot }, lifecycle = 'run') {
+async function runeDocs(key, { projectRoot, configRoot, signal }, lifecycle = 'run') {
   const { resolveRuneDocs } = await import('../../docs/commands/rune.js')
-  return resolveRuneDocs(loadConfig(configRoot), key.replace(/^project:/, ''), projectRoot, configRoot, { only: lifecycle })
+  return resolveRuneDocs(loadConfig(configRoot), key.replace(/^project:/, ''), projectRoot, configRoot, { only: lifecycle, signal })
 }
 
 /** References for `docs`: folders first, then what is in the one being typed, sections after `#` or a dot. */
-async function docsCandidates(command, partial, { projectRoot, configRoot }) {
+async function docsCandidates(command, partial, { projectRoot, configRoot, signal }) {
   if (command === 'rune') {
     const keys = await allRuneKeys(configRoot)
     const key = keys.filter(k => partial.startsWith(`${k}.`)).sort((a, b) => b.length - a.length)[0]
     if (!key) return keys
     const { flattenCommands } = await import('../../docs/help-render.js')
-    const docs = await runeDocs(key, { projectRoot, configRoot })
+    const docs = await runeDocs(key, { projectRoot, configRoot, signal })
     return flattenCommands(docs?.schema?.commands).map(c => `${key}.${c.path.replaceAll(' ', '.')}`)
   }
   const { openCatalog, readSections } = await import('../../docs/catalog.js')
@@ -142,7 +142,7 @@ function findRuneWords(args) {
   return position === -1 ? null : { command, key: rest[position], words: rest.slice(position + 1) }
 }
 
-export async function resolveCompletions(tokens, program, { cwd } = {}) {
+export async function resolveCompletions(tokens, program, { cwd, signal } = {}) {
   const args = tokens.slice(1) // Remove 'crunes'
   const partialWord = args.length > 0 ? args[args.length - 1] : ''
   const prevWord = args.length > 1 ? args[args.length - 2] : ''
@@ -151,7 +151,7 @@ export async function resolveCompletions(tokens, program, { cwd } = {}) {
   const ownWords = runes ? args.slice(0, args.length - runes.words.length) : args
   const projectRoot = cwd ?? folderOption(ownWords, '--cwd') ?? process.cwd()
   const configRoot = folderOption(ownWords, '--ccd') ?? projectRoot
-  if (runes) return runeCandidates(runes.command, runes.key, runes.words, { projectRoot, configRoot })
+  if (runes) return runeCandidates(runes.command, runes.key, runes.words, { projectRoot, configRoot, signal })
 
   let currentCmd = program
   const positionalArgs = []
@@ -252,7 +252,7 @@ export async function resolveCompletions(tokens, program, { cwd } = {}) {
   if (argDef) {
     const argName = argDef.name()
 
-    if (argName === 'references') (await docsCandidates(currentCmd.name(), partialWord, { projectRoot, configRoot })).forEach(c => candidates.add(c))
+    if (argName === 'references') (await docsCandidates(currentCmd.name(), partialWord, { projectRoot, configRoot, signal })).forEach(c => candidates.add(c))
     else if (argName === 'rune') (await allRuneKeys(configRoot)).forEach(k => candidates.add(k))
     else if (positionalArgs.length === 0 && argName === 'args' && ['run', 'repl'].includes(currentCmd.name())) {
       (await allRuneKeys(configRoot)).forEach(k => candidates.add(k))
@@ -280,17 +280,22 @@ export async function resolveCompletions(tokens, program, { cwd } = {}) {
 /**
  * Print what `resolve()` finds, and end. A terminal waits for this at every Tab, so nothing else may
  * appear, such as what args() logs, and it ends after the limit however long args() still takes.
+ * The signal given to `resolve` stops such an args(): Node crashes when it is ended while one computes.
  */
 async function answer(resolve) {
   const write = process.stdout.write.bind(process.stdout)
   process.stdout.write = process.stderr.write = () => true
+  const stop = new AbortController()
   let timer
   const limit = new Promise(done => { timer = setTimeout(done, TAB_LIMIT_MS, null) })
-  const found = await Promise.race([Promise.resolve().then(resolve).catch(err => { logDebug(err); return [] }), limit])
+  const found = await Promise.race([Promise.resolve(stop.signal).then(resolve).catch(err => { logDebug(err); return [] }), limit])
   clearTimeout(timer)
   process.stdout.write = write
   if (found?.length) write(found.join('\n') + '\n')
-  if (found === null) noteIsolateStillEnding()
+  if (found === null) {
+    noteIsolateStillEnding()
+    stop.abort()
+  }
   exitAfterRune(0)
 }
 
@@ -303,7 +308,7 @@ function wordsUntil(line, point) {
 }
 
 export function wordsHandler(words, program) {
-  return answer(() => resolveCompletions(words, program))
+  return answer(signal => resolveCompletions(words, program, { signal }))
 }
 
 export function powershellHandler(elements, program) {
@@ -311,14 +316,14 @@ export function powershellHandler(elements, program) {
   const point = parseInt(process.env.CRUNES_COMP_POINT ?? elements[1] ?? String(line.length), 10)
   const words = wordsUntil(line, point)
   if (words[0] === '&') words.shift() // & crunes run …
-  return answer(() => resolveCompletions(words, program))
+  return answer(signal => resolveCompletions(words, program, { signal }))
 }
 
 export function bashHandler(program) {
   const line = process.env.COMP_LINE ?? ''
   const tokens = wordsUntil(line, parseInt(process.env.COMP_POINT ?? String(line.length), 10))
-  return answer(async () => {
-    const candidates = await resolveCompletions(tokens, program)
+  return answer(async signal => {
+    const candidates = await resolveCompletions(tokens, program, { signal })
     // bash also splits words at '=' and ':' (COMP_WORDBREAKS), so it replaces only what follows the
     // last one, and what stands before it must not be printed again.
     const kept = /^.*[=:]/.exec(tokens.at(-1) ?? '')?.[0].length ?? 0
