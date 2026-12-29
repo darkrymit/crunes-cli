@@ -43,8 +43,8 @@ describe('plugin manifest', () => {
 describe('effective permissions', () => {
   it('fill a plugin rule from the vars the project sets, before normalizing', () => {
     const plugin = { run: { allow: ['fs.glob:${vars:roots}/**/*.md', 'fs.read:${vars:roots}/**'] } }
-    expect(computeEffectivePermissions(plugin, undefined, 'run', { roots: ['docs/kb', 'b'] }).allow)
-      .toEqual(['fs.glob:.::docs/kb/**/*.md', 'fs.glob:.::b/**/*.md', 'fs.read:./docs/kb/**', 'fs.read:./b/**'])
+    expect(computeEffectivePermissions(plugin, undefined, 'run', { roots: ['docs/knowledge-bases', 'b'] }).allow)
+      .toEqual(['fs.glob:.::docs/knowledge-bases/**/*.md', 'fs.glob:.::b/**/*.md', 'fs.read:./docs/knowledge-bases/**', 'fs.read:./b/**'])
   })
 
   it('let a project remove a plugin rule as the plugin wrote it', () => {
@@ -76,13 +76,13 @@ describe('what a user is shown', () => {
       format: '1',
       runes: {
         r: {
-          vars: { roots: ['docs/kb'] },
+          vars: { roots: ['docs/knowledge-bases'] },
           run: { command: 'r.rune.js', permissions: { allow: ['fs.read:${vars:roots}/**', `fs.read:\${env:${UNSET}}/**`] } },
         },
       },
     })
     expect(screen).toContain('fs.read:${vars:roots}/**')
-    expect(screen).toContain('today: fs.read:docs/kb/**')
+    expect(screen).toContain('today: fs.read:docs/knowledge-bases/**')
     expect(screen).toContain(`today: nothing, ${UNSET} is not set`)
   })
 

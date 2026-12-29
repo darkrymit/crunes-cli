@@ -25,12 +25,12 @@ export const run = async () => 'ran'`,
   project.writeStore({ 'packages.json': { format: '1', plugins: { [`mkt@${name}`]: { version: '1.0.0', description: 'A kit', path: path.join(project.env.CRUNES_STORE, 'kit') } }, libraries: {} } })
 }
 
-const ROOT = '---\nkb_version: "0.2"\nkb: kit-kb\n---\n# Kit\n\nHow to use the kit. More of it.\n\n* [Shipping](/recipes/shipping.md) - How to ship.\n'
+const ROOT = '---\nknowledge_base_version: "0.1"\nknowledge_base: kit-kb\n---\n# Kit\n\nHow to use the kit. More of it.\n\n* [Shipping](/recipes/shipping.md) - How to ship.\n'
 const SHIPPING = `---
 type: recipe
 title: Shipping
 description: How to ship.
-kb_template: mustache
+knowledge_base_template: mustache
 ---
 # Shipping
 
@@ -39,7 +39,7 @@ With {{rune.tool.key}} in {{rune.tool.vars.root}}, allowed:{{#rune.tool.allow}} 
 {{#rune.tool.commands.ship}}
 ## Ship it
 
-Run \`crunes run {{usage}}\` with {{version}}: {{description}}. See [the kit](/index.md), [again](kb:kit-kb/recipes/shipping.md) and [reading](kb:crunes/utils/fs.md#read).
+Run \`crunes run {{usage}}\` with {{version}}: {{description}}. See [the kit](/index.md), [again](knowledge-base:kit-kb/recipes/shipping.md) and [reading](knowledge-base:crunes/utils/fs.md#read).
 {{/rune.tool.commands.ship}}
 {{#rune.tool.commands.build}}
 ## Build it
@@ -76,7 +76,7 @@ describe('crunes docs', () => {
     expect(text('read', 'utils/fs#read*').match(/^--- .*$/gm)).toEqual(['read', 'readBytes', 'readBytesStream', 'readLinesStream', 'readStream'].map(n => `--- utils/fs#${n}`))
     expect(text('globals', 'web.fetch')).toBe(text('read', 'globals.fetch'))
     expect(text('read', 'reference/permissions#grammar')).toContain('fs.read:src/**')
-    expect(text('read', 'shell.job.start', 'globals.fetch', 'kb:utils/time.md').match(/^--- .*$/gm)).toEqual(['--- utils/shell#job.start', '--- globals/web#fetch', '--- utils/time'])
+    expect(text('read', 'shell.job.start', 'globals.fetch', 'knowledge-base:utils/time.md').match(/^--- .*$/gm)).toEqual(['--- utils/shell#job.start', '--- globals/web#fetch', '--- utils/time'])
   })
 
   it('gives the good ones beside an unknown one, and names what was meant', () => {
@@ -197,7 +197,7 @@ describe('the knowledge base of a plugin', () => {
     const page = text('read', 'kit/recipes/shipping')
     expect(page).toContain('With kit:tool in src, allowed: fs.read:./src/**')
     expect(page).toMatch(/Run `crunes run kit:tool ship <what>` with \d+\.\d+\.\d+: Do ship\. See \[the kit\]\(kit\/\), \[again\]\(kit\/recipes\/shipping\) and \[reading\]\(utils\/fs#read\)\./)
-    expect(text('read', 'kb:kit-kb/recipes/shipping')).toBe(page)
+    expect(text('read', 'knowledge-base:kit-kb/recipes/shipping')).toBe(page)
     expect(page).not.toContain('also:')
     project.write({ '.crunes/config.json': { runes: { 'mkt@kit:tool': { vars: { enable: ['build'], root: 'lib' } } }, plugins: { 'mkt@kit': true } } })
     const now = text('read', 'kit/recipes/shipping')
@@ -208,7 +208,7 @@ describe('the knowledge base of a plugin', () => {
   })
 
   it('has no page about a command that is turned off', () => {
-    const only = '---\ntitle: Ship\ndescription: All about shipping.\nkb_template: mustache\n---\n{{#rune.tool.commands.ship}}\n# Ship\n\nHow.\n{{/rune.tool.commands.ship}}\n'
+    const only = '---\ntitle: Ship\ndescription: All about shipping.\nknowledge_base_template: mustache\n---\n{{#rune.tool.commands.ship}}\n# Ship\n\nHow.\n{{/rune.tool.commands.ship}}\n'
     withPlugin({ 'index.md': ROOT, 'recipes/ship.md': only, 'recipes/other.md': '# Other\n\nx' })
     expect(text('list', 'kit/recipes/')).toContain('All about shipping.')
     project.write({ '.crunes/config.json': { runes: { 'mkt@kit:tool': { vars: { enable: ['build'] } } }, plugins: { 'mkt@kit': true } } })
@@ -234,7 +234,7 @@ describe('the knowledge base of a plugin', () => {
   })
 
   it('does not end a search when one page cannot be filled in', () => {
-    withPlugin({ 'index.md': ROOT, 'a.md': '---\nkb_template: mustache\n---\n# A\n\n## zebra\n\n{{rune.tool.colour}}', 'b.md': '# B\n\n## zebra\n\nx' })
+    withPlugin({ 'index.md': ROOT, 'a.md': '---\nknowledge_base_template: mustache\n---\n# A\n\n## zebra\n\n{{rune.tool.colour}}', 'b.md': '# B\n\n## zebra\n\nx' })
     const result = docs('search', 'zebra', '--format', 'json')
     expect(result.code, result.report).toBe(0)
     expect(JSON.parse(result.stdout).map(r => r.reference)).toContain('kit/b#zebra')
@@ -242,7 +242,7 @@ describe('the knowledge base of a plugin', () => {
   })
 
   it('needs only the runes a page names', () => {
-    withPlugin({ 'index.md': ROOT, 'a.md': '---\nkb_template: mustache\n---\n# A\n\n{{rune.tool.key}}' })
+    withPlugin({ 'index.md': ROOT, 'a.md': '---\nknowledge_base_template: mustache\n---\n# A\n\n{{rune.tool.key}}' })
     const store = path.join(project.env.CRUNES_STORE, 'kit')
     project.writeStore({ 'kit/.crunes-package/manifest.json': { format: '1', kind: 'plugin', runes: { tool: { run: { command: 'src/index.rune.js' }, vars: { enable: [] } }, bad: { run: { command: 'src/bad.rune.js' } } } }, 'kit/src/bad.rune.js': "export const args = () => { throw new Error('bad args') }; export const run = () => 1" })
     expect(store).toBeTruthy()
@@ -253,7 +253,7 @@ describe('the knowledge base of a plugin', () => {
   })
 
   it('says so when a page asks for what nobody knows, and gives the others', () => {
-    withPlugin({ 'index.md': ROOT, 'a.md': '---\nkb_template: mustache\n---\n# A\n\n{{rune.tool.colour}}', 'b.md': '# B\n\nPlain {{text}}.' })
+    withPlugin({ 'index.md': ROOT, 'a.md': '---\nknowledge_base_template: mustache\n---\n# A\n\n{{rune.tool.colour}}', 'b.md': '# B\n\nPlain {{text}}.' })
     const result = docs('read', 'kit/a', 'kit/b')
     expect(result.code, result.report).toBe(1)
     expect(result.stderr).toContain('"kit/a" cannot be filled in for this project: no value for {{rune.tool.colour}}')
@@ -283,7 +283,7 @@ describe('a library', () => {
       'notes/.crunes-package/manifest.json': { format: '1', kind: 'library', main: 'index.js', types: 'index.d.ts' },
       'notes/index.js': 'export const notes = {}',
       'notes/index.d.ts': '/** Notebooks. */\nexport const notes: {\n  /** Open one. Requires `notes.open:<title>` permission.\n   * @param title its title */\n  open(title: string): Promise<Note>\n}\nexport interface Note {\n  /** Add a line. */\n  add(line: string): void\n}\n',
-      'notes/docs/index.md': '---\nkb_version: "0.2"\nkb: notes\n---\n# Notes\n\nWorking with notebooks.\n',
+      'notes/docs/index.md': '---\nknowledge_base_version: "0.1"\nknowledge_base: notes\n---\n# Notes\n\nWorking with notebooks.\n',
       'notes/docs/recipes/sort.md': '---\ntitle: Sort\ndescription: How to sort.\n---\n# Sort\n\nBy hand.\n',
       'packages.json': { format: '1', plugins: {}, libraries: { 'mkt@notes': { version: '1.0.0', description: 'Notebooks', path: path.join(project.env.CRUNES_STORE, 'notes') } } },
     })

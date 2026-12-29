@@ -56,10 +56,10 @@ export const shown = text => withFences(text)
   .filter((at, i, all) => !isAlso(at) && !(at.line === '' && i > 0 && isAlso(all[i - 1])))
   .map(({ line }) => line).join('\n').trim()
 
-const LINK = /\]\((kb:|\/)([^)\s#]*?)(?:\.md)?(#[^)\s]*)?\)/g
+const LINK = /\]\((knowledge-base:|\/)([^)\s#]*?)(?:\.md)?(#[^)\s]*)?\)/g
 const CODE = /(`+[^`]*`+)/
 
-/** What the references of a knowledge base begin with, by the name it gives itself in `kb:` links. */
+/** What the references of a knowledge base begin with, by the name it gives itself in `knowledge-base:` links. */
 export const prefixOf = (id, prefixes) => prefixes.get(id) ?? `${id}/`
 
 /** Links to other pages, written as the references that open them. */

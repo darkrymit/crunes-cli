@@ -1,6 +1,6 @@
 # package
 
-Installing, enabling, updating and trusting packages: plugins, which give runes, and libraries, which runes import from. Full docs: `docs/kb/crunes-cli/modules/package.md`
+Installing, enabling, updating and trusting packages: plugins, which give runes, and libraries, which runes import from. Full docs: `docs/knowledge-bases/crunes-cli/modules/package.md`
 
 ## Files
 

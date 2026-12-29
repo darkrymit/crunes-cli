@@ -8,7 +8,7 @@ resource: src/marketplace/
 
 # marketplace
 
-Registers sources and caches the plugin indexes they publish, so that installing a plugin reaches no network. The model is [a shared concept](kb:crunes/concepts/marketplace.md); this covers the implementation.
+Registers sources and caches the plugin indexes they publish, so that installing a plugin reaches no network. The model is [a shared concept](knowledge-base:crunes/concepts/marketplace.md); this covers the implementation.
 
 **Submodules:** `commands/` — `add`, `remove`, `list`, `search`, `update`, `browse`.
 
@@ -40,4 +40,4 @@ The registry key is the `name` field inside the downloaded index, not the source
 
 **A rename breaks every external reference.** The registry re-keys itself, but scripts, config and documentation naming the old marketplace fail with *marketplace not found*, and nothing rewrites them.
 
-**Relative paths resolve against the marketplace root (the parent of `.crunes-package/marketplace.json`)**, so `./plugins/kb` in the index of a repository means a folder of that repository.
+**Relative paths resolve against the marketplace root (the parent of `.crunes-package/marketplace.json`)**, so `./plugins/knowledge-base` in the index of a repository means a folder of that repository.

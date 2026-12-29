@@ -28,7 +28,7 @@ A config entry carrying a `plugin` field instead of a `run` block is an alias: i
 
 ## Permissions
 
-Effective permissions are the merge of plugin declarations, project overrides and auto-grants, flattened into allow and deny sets. The model itself is [a shared concept](kb:crunes/concepts/permission.md); what this module owns is how the set is computed and checked.
+Effective permissions are the merge of plugin declarations, project overrides and auto-grants, flattened into allow and deny sets. The model itself is [a shared concept](knowledge-base:crunes/concepts/permission.md); what this module owns is how the set is computed and checked.
 
 **Patterns are expanded into sibling forms at checker build time.** For `fs.*`, `cache.*` and `sqlite.*`, one written pattern becomes every equivalent spelling — relative, bare, absolute, `@project/`-prefixed, virtual-token — so a runtime value matches regardless of which form the rune author passed. Raw values then go straight to `checkPermission` with no normalisation at the call site, which is what keeps every call cheap and every check identical.
 
@@ -40,7 +40,7 @@ The expansion has one deliberate exception: a `./**` pattern does not emit its b
 
 ## Web standards inside the isolate
 
-A V8 isolate has the JavaScript language and nothing else; `URL`, `fetch` and the rest are crunes's own, in `isolation/web-*.js`. What they must do is a [shared concept](kb:crunes/concepts/sandbox.md).
+A V8 isolate has the JavaScript language and nothing else; `URL`, `fetch` and the rest are crunes's own, in `isolation/web-*.js`. What they must do is a [shared concept](knowledge-base:crunes/concepts/sandbox.md).
 
 **The hard parts are borrowed from Node across the boundary**: parsing addresses, decoding text, cloning, compression, cryptography. Rewriting them would add code to every sandbox and mistakes to every rune. A call across costs some 60 µs, so what is short and frequent, such as ordinary UTF-8 text and query strings, is done inside.
 
@@ -94,7 +94,7 @@ A `run` block whose command is not a `*.rune.js` module never touches the isolat
 
 **`repl` does not inherit from `run`.** A rune doing the same work in both modes declares the grant twice.
 
-**Shell grants are per command position.** `git log | head -20` needs two grants, redirects need `fs.*` grants, and unscannable constructs are refused outright with no grant that overrides it. `crunes shell explain '<cmd>'` is the intended first move on a denial — the full rule is in [the permission concept](kb:crunes/concepts/permission.md).
+**Shell grants are per command position.** `git log | head -20` needs two grants, redirects need `fs.*` grants, and unscannable constructs are refused outright with no grant that overrides it. `crunes shell explain '<cmd>'` is the intended first move on a denial — the full rule is in [the permission concept](knowledge-base:crunes/concepts/permission.md).
 
 **A denial names the grant and where to put it.** `run` and `repl` append the config entry that resolves it, scoped to the lifecycle actually invoked. Before that existed, the error gave an exact token and no indication of which file, rune entry or lifecycle block it belonged in, which was a dead end for anyone who did not already know the config shape.
 
@@ -114,4 +114,4 @@ crunes docs exports run          # one of them
 crunes docs list utils/          # every @utils namespace
 ```
 
-Those pages are generated from the TypeScript declarations, so they describe the installed version. A copy here would describe whichever version it was written against — the same reasoning as [skills state no API surface](kb:crunes/decisions/skills-state-no-api.md).
+Those pages are generated from the TypeScript declarations, so they describe the installed version. A copy here would describe whichever version it was written against — the same reasoning as [skills state no API surface](knowledge-base:crunes/decisions/skills-state-no-api.md).

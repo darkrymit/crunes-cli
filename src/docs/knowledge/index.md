@@ -1,7 +1,7 @@
 ---
 okf_version: "0.2"
-kb_version: "0.2"
-kb: crunes
+knowledge_base_version: "0.1"
+knowledge_base: crunes
 ---
 # crunes
 

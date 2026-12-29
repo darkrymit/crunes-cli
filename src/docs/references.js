@@ -14,7 +14,7 @@ const SHORT = /^([\w-]+)[.#]([^/#]*)$/
 
 /** The long form: `fs.stat` is `utils/fs#stat`, and `globals.fetch` stands on the page that has it. */
 function long(reference, { pages, prefixes }) {
-  const clean = reference.replace(/^kb:([^/#]+)\/?/, (_, id) => prefixOf(id, prefixes)).replace(/^\.?\//, '').replace(/\.md(?=#|$)/, '').replace(/^lib\//, '@lib/')
+  const clean = reference.replace(/^knowledge-base:([^/#]+)\/?/, (_, id) => prefixOf(id, prefixes)).replace(/^\.?\//, '').replace(/\.md(?=#|$)/, '').replace(/^lib\//, '@lib/')
   const [, name, part] = SHORT.exec(clean) ?? []
   if (name === 'globals') return `globals/*#${part}`
   const lib = /^(@lib\/[\w-]+)\.([^/#]+)$/.exec(clean)

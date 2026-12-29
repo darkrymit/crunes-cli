@@ -2,7 +2,7 @@
 type: recipe
 title: Find out why a run failed
 description: "What the exit status and the error object say, and how to look at earlier runs."
-kb_template: mustache
+knowledge_base_template: mustache
 ---
 # Find out why a run failed
 

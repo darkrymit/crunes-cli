@@ -9,20 +9,20 @@ Plugins and libraries can bring pages of their own, in a folder `docs/`. `crunes
 
 ## Format
 
-It is the format of the `kb` plugin, Markdown files with a few lines of YAML before them:
+It is the format of the `knowledge-base` plugin, Markdown files with a few lines of YAML before them:
 
-- `docs/index.md` makes the folder a knowledge base, with `kb_version` and `kb`, the name that `kb:` links to it use. References begin with the name of the plugin. The text under its heading says what is in it.
+- `docs/index.md` makes the folder a knowledge base, with `knowledge_base: <name>`, the name that `knowledge-base:` links to it use. References begin with the name of the plugin. The text under its heading says what is in it.
 - Every other file is a page: `type`, `title` and a `description` of one sentence. `tags` are words a search should also find it by.
 - An `index.md` in a folder describes that folder.
 - `##` starts a section, which a reader can open alone. A short heading makes a short reference: `demo/recipes/start#setup`.
 - `<!-- also: words -->` on a line under a heading holds words to find that section by. Readers do not see it.
-- Links to other pages are `/recipes/start.md` within the same knowledge base and `kb:other/recipes/start` to another one. Readers see them as references.
+- Links to other pages are `/recipes/start.md` within the same knowledge base and `knowledge-base:other/recipes/start` to another one. Readers see them as references.
 
-`crunes run kb broken` and `kb dead` find links to nowhere and pages nobody links to.
+`crunes run knowledge-base broken` and `crunes run knowledge-base dead` find links to nowhere and pages nobody links to.
 
 ## Pages that follow the project
 
-With `kb_template: mustache` a page is filled in each time it is read, by [Mustache](https://mustache.github.io/mustache.5.html). A name with two braces is replaced by its value, `#` repeats a part for each entry or leaves it out when there is nothing, and `^` is the opposite.
+With `knowledge_base_template: mustache` a page is filled in each time it is read, by [Mustache](https://mustache.github.io/mustache.5.html). A name with two braces is replaced by its value, `#` repeats a part for each entry or leaves it out when there is nothing, and `^` is the opposite.
 
 | Name | What it is |
 |---|---|

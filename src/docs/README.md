@@ -1,6 +1,6 @@
 # docs
 
-What `crunes docs` shows: the knowledge that ships with crunes and its packages, and the help of runes. Full docs: `docs/kb/crunes-cli/modules/docs.md`
+What `crunes docs` shows: the knowledge that ships with crunes and its packages, and the help of runes. Full docs: `docs/knowledge-bases/crunes-cli/modules/docs.md`
 
 ## Files
 

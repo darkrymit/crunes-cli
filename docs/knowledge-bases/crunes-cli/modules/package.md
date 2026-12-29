@@ -8,7 +8,7 @@ resource: src/package/
 
 # package
 
-Install, uninstall, enable, disable, update and trust, the same for each kind of package: `kinds.js` says which kinds there are and which list each is kept in. Plugins can also be scaffolded. The model — composite keys, consent snapshots, install-once-enable-per-project — is [a shared concept](kb:crunes/concepts/plugin.md); this document covers how the module implements it.
+Install, uninstall, enable, disable, update and trust, the same for each kind of package: `kinds.js` says which kinds there are and which list each is kept in. Plugins can also be scaffolded. The model — composite keys, consent snapshots, install-once-enable-per-project — is [a shared concept](knowledge-base:crunes/concepts/plugin.md); this document covers how the module implements it.
 
 ## Two layers
 

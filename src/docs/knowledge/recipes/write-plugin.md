@@ -31,8 +31,8 @@ A folder `docs/` with an `index.md` comes with the plugin, and `crunes docs` sho
 
 ```md
 ---
-kb_version: "0.2"
-kb: demo
+knowledge_base_version: "0.1"
+knowledge_base: demo
 ---
 # Demo
 
@@ -46,7 +46,7 @@ How to get the most out of the demo.
 type: recipe
 title: Start with the demo
 description: What to do first.
-kb_template: mustache
+knowledge_base_template: mustache
 ---
 # Start with the demo
 

@@ -46,24 +46,16 @@
         }
       }
     },
-    "crunes-plugins@kb:kb": {
+    "crunes@knowledge-base:knowledge-base": {
       "vars": {
         "roots": [
-          "docs/kb/crunes-cli"
+          "docs/knowledge-bases/crunes-cli"
         ]
-      },
-      "run": {
-        "permissions": {
-          "allow": [
-            "fs.glob:docs/kb/crunes-cli/**/*.md",
-            "fs.read:docs/kb/crunes-cli/**"
-          ]
-        }
       }
     },
     "test": {
       "name": "Tests",
-      "description": "Run vitest on the given files or directories \u2014 a narrow surface over npx vitest run.",
+      "description": "Run vitest on the given files or directories — a narrow surface over npx vitest run.",
       "run": {
         "command": "npx",
         "argv": [
@@ -107,6 +99,6 @@
     }
   },
   "plugins": {
-    "crunes-plugins@kb": true
+    "crunes@knowledge-base": true
   }
 }

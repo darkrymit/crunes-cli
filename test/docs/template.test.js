@@ -16,8 +16,8 @@ describe('render', () => {
   })
 
   it('leaves out a section about something this project does not have', () => {
-    const values = { commands: open({ list: { usage: 'kb list' } }) }
-    expect(render('{{#commands.list}}{{usage}}{{/commands.list}}{{#commands.broken}}broken{{/commands.broken}}', values)).toBe('kb list')
+    const values = { commands: open({ list: { usage: 'knowledge-base list' } }) }
+    expect(render('{{#commands.list}}{{usage}}{{/commands.list}}{{#commands.broken}}broken{{/commands.broken}}', values)).toBe('knowledge-base list')
     expect(render('{{^commands.broken}}none{{/commands.broken}}', values)).toBe('none')
     expect(() => render('{{commands.broken}}', values)).toThrow('no value for {{commands.broken}}')
     expect(() => render('{{#commands.list.nope}}x{{/commands.list.nope}}', values)).toThrow('no value')

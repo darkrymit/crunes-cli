@@ -8,8 +8,8 @@
 
 Before brainstorming, planning, or touching any code:
 
-1. **Get Live Codebase Context via Context Runes** — Scope the `m` rune to the modules relevant to the task and the `kb` rune to matching entries; avoid loading all modules unless the task spans the full codebase. Re-run crunes at any point if exploration reveals additional dependencies.
-   * *Structural map + KB in one shot:* `crunes -p run m rune && crunes -p run kb rune`
+1. **Get Live Codebase Context via Context Runes** — Scope the `m` rune to the modules relevant to the task and the `knowledge-base` rune to matching entries; avoid loading all modules unless the task spans the full codebase. Re-run crunes at any point if exploration reveals additional dependencies.
+   * *Structural map + knowledge base in one shot:* `crunes -p run m rune && crunes -p run knowledge-base rune`
    * *`@utils` API reference (always prefer over reading source):* `node dist/cli.js -p docs utils <ns>` e.g. `node dist/cli.js -p docs utils ws http.fetch`
    * *Recipes and reference (for broad context):* `node dist/cli.js -p docs list`, then `docs read <references>`
 2. **Read the Self-Contained CLI Instructions** — Familiarize yourself with the sandboxed environment constraints, module mapping, and local testing workflows described in this file.
@@ -24,7 +24,7 @@ Before brainstorming, planning, or touching any code:
 - **RUNES AND SRC ARE STRICT ESM** — All files under `.crunes/runes/` and `src/` must use ES module imports and exports. Never use `require()`.
 - **LOCAL RUNES RUN INSIDE `isolated-vm`** — Local runes run in a sandboxed V8 isolate and cannot access standard Node.js built-ins directly. All I/O operations must go through `import { fs, shell, section, ... } from '@utils'`. Run `node dist/cli.js -p docs utils <ns>` for the full namespace reference.
 - **TEST RUNES BEFORE COMMITTING** — Verify rune output by running `node dist/cli.js -p run <rune>` before staging any changes.
-- **PREFER CONTEXT RUNES OVER FS TOOLS** — Use context runes like `m` and `kb` to search and understand the codebase. Only fall back to `grep` or `ls` when crunes is unable to answer the question.
+- **PREFER CONTEXT RUNES OVER FS TOOLS** — Use context runes like `m` and `knowledge-base` to search and understand the codebase. Only fall back to `grep` or `ls` when crunes is unable to answer the question.
 - **ONLY READ FILES THAT IMPACT IMPLEMENTATION** — Ask "will this file's contents change my implementation approach?" before reading any file to avoid cluttering context.
 - **CHECK EXAMPLES AFTER API CHANGES** — After any change to `src/rune/isolation/utils-bootstrap.js` or `src/rune/api/*.js`, grep `examples/` for usages of the changed API and verify they still work correctly.
 
@@ -93,13 +93,13 @@ global config dir, so global rune paths are `runes/<key>/src/index.rune.js` (or 
 - `cli` • `core` • `history` • `job` • `marketplace` • `package` • `project` • `rune` • `shared` • `store` • `cache` • `sqlite` • `docs` • `template`
 
 ### Live Codebase Documentation
-Our primary documentation is the `crunes-cli` knowledge bundle at `docs/kb/crunes-cli/`, read through the `kb` plugin rune. It holds what is unguessable from the source — module boundaries, execution flows, system-wide patterns, decisions and traps.
-- **List what exists:** `crunes -p run kb list`
-- **Read a document:** `crunes -p run kb read modules/rune` (the `.md` is optional)
+Our primary documentation is the `crunes-cli` knowledge bundle at `docs/knowledge-bases/crunes-cli/`, read through the `knowledge-base` plugin rune. It holds what is unguessable from the source — module boundaries, execution flows, system-wide patterns, decisions and traps.
+- **List what exists:** `crunes -p run knowledge-base list`
+- **Read a document:** `crunes -p run knowledge-base read modules/rune` (the `.md` is optional)
 - **Retrieve structural map:** `crunes -p run m <module>` (e.g., `m rune`)
-- **Chain both context maps in one shot:** `crunes -p run m rune && crunes -p run kb read modules/rune`
-- **Audit links:** `crunes -p run kb broken --all` and `kb dead --all`
-- **Fallback (Crunes offline):** Refer to `docs/kb/crunes-cli/index.md` manually.
+- **Chain both context maps in one shot:** `crunes -p run m rune && crunes -p run knowledge-base read modules/rune`
+- **Audit links:** `crunes -p run knowledge-base broken --all` and `knowledge-base dead --all`
+- **Fallback (Crunes offline):** Refer to `docs/knowledge-bases/crunes-cli/index.md` manually.
 
 **The API surface is not in the bundle.** `crunes docs` shows it, from the TypeScript declarations, live rune schemas and the written pages in `src/docs/knowledge/`, so it describes the installed version. Never restate a signature, namespace list or command inventory in a document. What users of crunes should know belongs in `src/docs/knowledge/`, what only its developers need in the bundle.
 

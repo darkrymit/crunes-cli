@@ -1,6 +1,6 @@
 # cache
 
-Rune-visible cache store: named key/value buckets backed by individual JSON files. Full docs: `docs/kb/crunes-cli/modules/cache.md`
+Rune-visible cache store: named key/value buckets backed by individual JSON files. Full docs: `docs/knowledge-bases/crunes-cli/modules/cache.md`
 
 ## Files
 

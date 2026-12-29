@@ -8,7 +8,7 @@ resource: src/docs/
 
 # docs
 
-Everything `crunes docs` shows, for people and for programs. It is one knowledge base put together from several: crunes' own, and those of the plugins and libraries turned on in the project. Why it is one, and what the project's own knowledge base is for, is [a decision of the whole project](kb:crunes/decisions/knowledge-ships-with-the-tool.md).
+Everything `crunes docs` shows, for people and for programs. It is one knowledge base put together from several: crunes' own, and those of the plugins and libraries turned on in the project. Why it is one, and what the project's own knowledge base is for, is [a decision of the whole project](knowledge-base:crunes/decisions/knowledge-ships-with-the-tool.md).
 
 **Submodules:** `build-knowledge.js` with `ts-walker.js`, `ts-formatter.js` and `api-pages.js` (step one), `template.js` and `values.js` (step two), `catalog.js`, `references.js`, `search.js` and `show.js` (reading), `library-types.js`, `help-render.js` (help of runes), `knowledge/` (the written pages), `commands/`.
 
@@ -16,7 +16,7 @@ Everything `crunes docs` shows, for people and for programs. It is one knowledge
 
 **At build time** `build-knowledge.js` turns the written pages in `knowledge/` and the type data of the API into a knowledge base in `dist/knowledge/`: a page for each group of functions with a section for each function, and the indexes. `{{x}}` is filled in here. `{{{x}}}` becomes `{{x}}` for the second step.
 
-**When a page is read** `template.js` fills in what is true here: permissions, config files, failed runs, the commands a rune has. Only pages with `kb_template: mustache` have this step, and it is the only one that pages of packages have.
+**When a page is read** `template.js` fills in what is true here: permissions, config files, failed runs, the commands a rune has. Only pages with `knowledge_base_template: mustache` have this step, and it is the only one that pages of packages have.
 
 A value is found out only when a page names it, because some cost a sandbox. **A name nobody provides is an error on every level**, unlike in ordinary Mustache: an early version showed "no permission yet" for a rune that had one, because a missing value had become an empty list. Only names that depend on the project, such as the commands of a rune, may be missing, and only in a section. So a page can leave out a command the project turned off, and a typo is still found.
 
@@ -36,7 +36,7 @@ A plugin called like a folder of crunes, or like another plugin, is found by its
 
 **`docs rune` boots a real isolate.** To show a rune's arguments it creates a throwaway sandbox, evaluates the whole module, and calls the `args()` export. The schema shown is therefore exactly the schema the rune would use, including one built dynamically, which static AST parsing could not guarantee.
 
-It discloses in levels, so a rune with a deep command tree does not flood an agent's context: every rune with its commands, one rune (`kb`), one command (`kb.read`), or all that match (`'kb.*'`). In-rune `rune.helpText()` and `rune.helpSection()` use the same renderer, which keeps a rune's own `--help` consistent with the CLI's view of it. A rune whose schema fails to build is reported in the index and does not prevent the others from listing.
+It discloses in levels, so a rune with a deep command tree does not flood an agent's context: every rune with its commands, one rune (`knowledge-base`), one command (`knowledge-base.read`), or all that match (`'knowledge-base.*'`). In-rune `rune.helpText()` and `rune.helpSection()` use the same renderer, which keeps a rune's own `--help` consistent with the CLI's view of it. A rune whose schema fails to build is reported in the index and does not prevent the others from listing.
 
 ## Gotchas
 

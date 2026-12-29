@@ -34,7 +34,7 @@ There is no `<store>/config.local.json`: the global layer is already machine-loc
 | `plugins`, `libraries` | boolean map, merged | `false` must be able to override `true` |
 | `settings` | global layer only, refused elsewhere | how crunes behaves for a person is not for a shared project to decide |
 
-**`src/core/extend.js` is the only code that extends a value.** `key` replaces, `key-` removes exact entries or those a `/regex/` matches, `key+` adds; within a layer removal runs first. An object value is extended by its fields. `key` beside `key+` or `key-` in one file is refused. The rule is stated for authors in the [Permission concept](kb:crunes/concepts/permission.md).
+**`src/core/extend.js` is the only code that extends a value.** `key` replaces, `key-` removes exact entries or those a `/regex/` matches, `key+` adds; within a layer removal runs first. An object value is extended by its fields. `key` beside `key+` or `key-` in one file is refused. The rule is stated for authors in the [Permission concept](knowledge-base:crunes/concepts/permission.md).
 
 **A plugin rune's operations stay pending after `loadConfig`.** The plugin's own defaults lie beneath every config layer and are read later, so a merged entry for a plugin rune can still hold `allow+` or `allow-`; `overlay` applies it to the manifest's values. A project's own rune comes out settled, with plain keys only.
 

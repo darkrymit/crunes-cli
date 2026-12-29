@@ -28,7 +28,7 @@ Declaring its types is a fourth edit in practice, because `src/rune/api/types-ut
 
 ## A library needs none of the three
 
-The native half of a [library](kb:crunes/concepts/library.md) crosses through one reference, `$__utils_native`, which `libraries.js` serves for all of them. It checks the permission, refuses what is not plain data, a stream or a handle, and closes what the rune left open. `native-bridge.js` runs on both sides, so it imports nothing.
+The native half of a [library](knowledge-base:crunes/concepts/library.md) crosses through one reference, `$__utils_native`, which `libraries.js` serves for all of them. It checks the permission, refuses what is not plain data, a stream or a handle, and closes what the rune left open. `native-bridge.js` runs on both sides, so it imports nothing.
 
 The library itself is an ordinary module in the rune's isolate. It gets a module resolver of its own, which keeps to its folder and its packages and knows `@native`; the rune's resolver hands over as soon as the importing file belongs to a library. A rune without one pays nothing.
 

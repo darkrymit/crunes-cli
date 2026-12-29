@@ -11,7 +11,7 @@ describe('a page', () => {
   })
 
   it('shows its links as references, but not the samples of links in it', () => {
-    const page = 'See [a](/recipes/a.md#part), [b](kb:core/b), [c](kb:crunes/utils/fs.md), [all](/index.md), [web](https://x.y/z.md).\n`[a](/recipes/a.md)`\n```md\n[a](/recipes/a.md)\n```'
+    const page = 'See [a](/recipes/a.md#part), [b](knowledge-base:core/b), [c](knowledge-base:crunes/utils/fs.md), [all](/index.md), [web](https://x.y/z.md).\n`[a](/recipes/a.md)`\n```md\n[a](/recipes/a.md)\n```'
     expect(linksAsReferences(page, 'kit/', new Map([['crunes', '']]))).toBe('See [a](kit/recipes/a#part), [b](core/b), [c](utils/fs), [all](kit/), [web](https://x.y/z.md).\n`[a](/recipes/a.md)`\n```md\n[a](/recipes/a.md)\n```')
   })
 

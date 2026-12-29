@@ -44,7 +44,7 @@ function parseHead(head, where) {
 /** By name without the ending, so that `args` stands before `args-repl`. */
 const byName = (a, b) => a.slice(0, -3) < b.slice(0, -3) ? -1 : 1
 
-/** The pages and folders of a knowledge base. `prefix` comes before their references, such as `kb/`. */
+/** The pages and folders of a knowledge base. `prefix` comes before their references, such as `knowledge-base/`. */
 function readBundle(dir, prefix, context) {
   const pages = []
   const folders = []
@@ -52,7 +52,7 @@ function readBundle(dir, prefix, context) {
     const { head, body } = splitFrontMatter(readFileSync(path.join(dir, file), 'utf8'))
     const data = parseHead(head, path.join(dir, file))
     const title = /^\s*# (.+)/.exec(body)?.[1]
-    if (file === 'index.md' && data.kb && !context.prefixes.has(String(data.kb))) context.prefixes.set(String(data.kb), prefix)
+    if (file === 'index.md' && data.knowledge_base && !context.prefixes.has(String(data.knowledge_base))) context.prefixes.set(String(data.knowledge_base), prefix)
     const name = file.slice(0, -3)
     if (path.posix.basename(name) === 'log') continue // OKF keeps it for the history of the base
     if (path.posix.basename(name) === 'index') {
@@ -66,10 +66,10 @@ function readBundle(dir, prefix, context) {
       title: String(data.title ?? title ?? path.posix.basename(name)),
       description: String(data.description ?? ''),
       words: Array.isArray(data.tags) ? data.tags.join(' ') : '',
-      template: data.kb_template === 'mustache',
+      template: data.knowledge_base_template === 'mustache',
       raw: body,
       async text() {
-        return text ??= linksAsReferences(data.kb_template === 'mustache' ? render(body, await valuesFor(namesIn(body), context)) : body, prefix, context.prefixes).trim()
+        return text ??= linksAsReferences(data.knowledge_base_template === 'mustache' ? render(body, await valuesFor(namesIn(body), context)) : body, prefix, context.prefixes).trim()
       },
     })
   }
@@ -113,10 +113,10 @@ async function installedPackages(configRoot) {
 
 export const enabledPackages = async configRoot => (await installedPackages(configRoot)).filter(p => p.enabled)
 
-/** Whether a folder is a knowledge base: its index.md says so with `kb_version`, as for the `kb` plugin. */
+/** Whether a folder is a knowledge base: its index.md says so with `knowledge_base`, as for the plugin of that name. */
 function isBundle(dir) {
   const index = path.join(dir, 'index.md')
-  return existsSync(index) && /^kb_version:/m.test(splitFrontMatter(readFileSync(index, 'utf8')).head ?? '')
+  return existsSync(index) && /^knowledge_base:/m.test(splitFrontMatter(readFileSync(index, 'utf8')).head ?? '')
 }
 
 /** `{ pages, folders, prefixes }` of everything here. What cannot be read is reported and left out. */

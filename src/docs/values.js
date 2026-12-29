@@ -103,7 +103,7 @@ const PROVIDERS = {
  */
 export async function valuesFor(names, context) {
   const values = {}
-  /** By the first part of a name, what stands after it: `kb` for `rune.kb.key`, and nothing for `rune` alone. */
+  /** By the first part of a name, what stands after it: `knowledge-base` for `rune.knowledge-base.key`, and nothing for `rune` alone. */
   const named = Map.groupBy([...names].map(name => name.split('.')), ([first]) => first)
   for (const [name, uses] of named) {
     if (!Object.hasOwn(PROVIDERS, name)) continue

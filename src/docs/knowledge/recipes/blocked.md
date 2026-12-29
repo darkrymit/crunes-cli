@@ -2,7 +2,7 @@
 type: recipe
 title: A rune is blocked by a permission
 description: "Read the refusal, decide whether the rune should have that power, and allow just that in the right place."
-kb_template: mustache
+knowledge_base_template: mustache
 ---
 # A rune is blocked by a permission
 

@@ -1,6 +1,6 @@
 # core
 
-Shared domain logic used across multiple feature modules: config loading/merging/validation and error types. Full docs: `docs/kb/crunes-cli/modules/core.md`
+Shared domain logic used across multiple feature modules: config loading/merging/validation and error types. Full docs: `docs/knowledge-bases/crunes-cli/modules/core.md`
 
 ## Files
 

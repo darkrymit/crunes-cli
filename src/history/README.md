@@ -1,6 +1,6 @@
 # history
 
-The local record of rune runs, one file per crunes process under `<store>/history/`. Full docs: `docs/kb/crunes-cli/modules/history.md`
+The local record of rune runs, one file per crunes process under `<store>/history/`. Full docs: `docs/knowledge-bases/crunes-cli/modules/history.md`
 
 ## Files
 

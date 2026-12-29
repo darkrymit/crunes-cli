@@ -6,8 +6,8 @@ const rules = (list, vars = {}, kind = 'allow') => expandRules(list, { vars, kin
 
 describe('expandRules', () => {
   it('fills env and vars, one rule per entry of a list var', () => {
-    expect(rules(['fs.read:${vars:roots}/**', 'shell.run:git *'], { roots: ['docs/kb', 'b'] }).rules)
-      .toEqual(['fs.read:docs/kb/**', 'fs.read:b/**', 'shell.run:git *'])
+    expect(rules(['fs.read:${vars:roots}/**', 'shell.run:git *'], { roots: ['docs/knowledge-bases', 'b'] }).rules)
+      .toEqual(['fs.read:docs/knowledge-bases/**', 'fs.read:b/**', 'shell.run:git *'])
     expect(rules(['${vars:a}-${vars:b}'], { a: ['1', '2'], b: ['x', 'y'] }).rules).toEqual(['1-x', '1-y', '2-x', '2-y'])
     expect(rules(['rune.run:${vars:a.b}'], { 'a.b': 'setup' }).rules).toEqual(['rune.run:setup'])
     expect(rules(['fs.read:${vars:roots}/**'], { roots: [] }).rules).toEqual([])

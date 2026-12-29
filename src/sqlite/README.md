@@ -1,6 +1,6 @@
 # sqlite
 
-Rune-visible SQLite store: named databases, each a file. Full docs: `docs/kb/crunes-cli/modules/sqlite.md`
+Rune-visible SQLite store: named databases, each a file. Full docs: `docs/knowledge-bases/crunes-cli/modules/sqlite.md`
 
 ## Files
 

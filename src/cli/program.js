@@ -216,7 +216,7 @@ Start with:
 
   docs
     .command('rune [references...]')
-    .description('How a rune is called: kb, kb.read, \'kb.*\'; without one, every rune of this project')
+    .description('How a rune is called: knowledge-base, knowledge-base.read, \'knowledge-base.*\'; without one, every rune of this project')
     .addOption(jsonOption())
     .action(async (references, opts) => {
       const { handler } = await import('../docs/commands/rune.js')

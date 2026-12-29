@@ -2,7 +2,7 @@
 type: recipe
 title: Write a first rune
 description: "From nothing to a tested rune: create it, say what it takes, let it read files, and return results others can use."
-kb_template: mustache
+knowledge_base_template: mustache
 ---
 # Write a first rune
 

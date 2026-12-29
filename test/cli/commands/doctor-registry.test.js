@@ -29,18 +29,18 @@ describe('doctor collectRegistryWarnings', () => {
 
   it('warns when an enabled plugin is absent from packages.json', async () => {
     writeFileSync(path.join(process.env.CRUNES_STORE, 'packages.json'), JSON.stringify({ format: '1', plugins: {}, libraries: {} }))
-    const warnings = await collectRegistryWarnings({ runes: {}, plugins: { 'crunes@kb': true } })
+    const warnings = await collectRegistryWarnings({ runes: {}, plugins: { 'crunes@knowledge-base': true } })
     expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toContain('Enabled plugin "crunes@kb" is not installed')
+    expect(warnings[0]).toContain('Enabled plugin "crunes@knowledge-base" is not installed')
   })
 
   it('emits no warnings when enabled plugins are installed in packages.json', async () => {
     writeFileSync(path.join(process.env.CRUNES_STORE, 'packages.json'), JSON.stringify({
       format: '1',
-      plugins: { 'crunes@kb': { version: '1.0.0', path: '/tmp/kb' } },
+      plugins: { 'crunes@knowledge-base': { version: '1.0.0', path: '/tmp/knowledge-base' } },
       libraries: {},
     }))
-    const warnings = await collectRegistryWarnings({ runes: {}, plugins: { 'crunes@kb': true } })
+    const warnings = await collectRegistryWarnings({ runes: {}, plugins: { 'crunes@knowledge-base': true } })
     expect(warnings).toEqual([])
   })
 })

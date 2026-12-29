@@ -228,7 +228,7 @@ async function pagesFor(reference, load, keys) {
   throw new Error(`"${failedAt}" is not a command of ${matchedPath ? `"${docs.key} ${matchedPath}"` : `"${docs.key}"`}.${meant ? ` Did you mean "${meant}"?` : ''} Commands: ${candidates.join(', ') || '(none)'}`)
 }
 
-/** The help of runes and their commands: `crunes docs rune kb.read session.digest`. */
+/** The help of runes and their commands: `crunes docs rune knowledge-base.read session.digest`. */
 export async function handler({ references = [], format = 'text', projectRoot = process.cwd(), configRoot = projectRoot }) {
   let config
   try {

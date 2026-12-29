@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+> **Knowledge bases have a new name.** A knowledge base, also the `docs/` folder of a plugin or library, is only found when its first `index.md` has the new field.
+
+### Changed
+- **BREAKING — `kb` is written in full in knowledge bases**: `knowledge_base: <name>` instead of `kb`, `knowledge_base_version` instead of `kb_version`, `knowledge_base_template: mustache` instead of `kb_template`, and links to another one begin with `knowledge-base:` instead of `kb:`. The old names are not read any more
+- **`knowledge_base` alone makes a folder a knowledge base**: Before, `kb_version` did. The version now only says which layout is followed, and starts again at `0.1`
+- **The plugin `crunes@kb` is `crunes@knowledge-base`** and looks in `docs/knowledge-bases`: `crunes plugin uninstall crunes@kb`, then `crunes plugin install crunes@knowledge-base`
+
 ## [0.15.0] - 2026-12-28
 
 > **Clean cut release:** 0.15 replaces the package manifest layout (`.crunes-package/`) and store registry. Remove old marketplaces/plugins and install again (`crunes marketplace add darkrymit/crunes-marketplace`, then `crunes plugin install` / `crunes library install`).

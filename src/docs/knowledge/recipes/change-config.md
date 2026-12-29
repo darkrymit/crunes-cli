@@ -2,7 +2,7 @@
 type: recipe
 title: Change the config
 description: "Set, look up and undo a setting from the command line, in the layer it belongs to."
-kb_template: mustache
+knowledge_base_template: mustache
 ---
 # Change the config
 
@@ -29,7 +29,7 @@ A value is JSON when it can be read as JSON, and text otherwise. `--layer local`
 crunes config set runes.lines.vars.limit 20
 ```
 
-The rune reads it with `vars.read('limit', 10)`. A rune of a plugin is written with its full name: `runes.crunes@kb:kb.vars.roots`.
+The rune reads it with `vars.read('limit', 10)`. A rune of a plugin is written with its full name: `runes.crunes@knowledge-base:knowledge-base.vars.roots`.
 
 ## Add to a list
 

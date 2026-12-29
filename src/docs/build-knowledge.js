@@ -6,7 +6,7 @@ import { firstSentence, splitFrontMatter } from './markdown.js'
 import { renderFirst } from './template.js'
 
 // The first of two steps, at build time: written pages and the types of the API become one knowledge
-// base in the format of `kb`. The second, filling in what is true here, is up to the reader.
+// base in the format of `knowledge-base`. The second, filling in what is true here, is up to the reader.
 
 const SOURCE = path.join(import.meta.dirname, 'knowledge')
 const TYPES = path.join(import.meta.dirname, 'generated')
@@ -18,7 +18,7 @@ const membersOf = (file, known) => walk(JSON.parse(readFileSync(path.join(TYPES,
 const sectionsText = sections => sections.map(({ name, also, text }) => [`## ${name}`, also && `<!-- also: ${also} -->`, text].filter(Boolean).join('\n\n')).join('\n\n')
 
 function page({ type, title, description, template }, parts) {
-  const head = { type, title, description: JSON.stringify(description), ...(template && { kb_template: 'mustache' }) }
+  const head = { type, title, description: JSON.stringify(description), ...(template && { knowledge_base_template: 'mustache' }) }
   return `---\n${Object.entries(head).map(([key, value]) => `${key}: ${value}`).join('\n')}\n---\n# ${title}\n\n${parts.filter(Boolean).join('\n\n')}\n`
 }
 

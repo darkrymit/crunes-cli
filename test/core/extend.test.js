@@ -3,7 +3,7 @@ import { fold, overlay, settle, unmatchedRemovals, assertOperators } from '../..
 
 describe('overlay — one layer on top of a known value', () => {
   it('replaces with a plain key, adds with +, removes with -', () => {
-    expect(overlay({ roots: ['docs/kb'] }, { roots: ['my/docs'] })).toEqual({ roots: ['my/docs'] })
+    expect(overlay({ roots: ['docs/knowledge-bases'] }, { roots: ['my/docs'] })).toEqual({ roots: ['my/docs'] })
     expect(overlay({ enable: ['logs'] }, { 'enable+': ['server.start'] })).toEqual({ enable: ['logs', 'server.start'] })
     expect(overlay({ enable: ['logs', 'db.sql'] }, { 'enable-': ['db.sql'] })).toEqual({ enable: ['logs'] })
   })
