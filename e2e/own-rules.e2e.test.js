@@ -22,7 +22,15 @@ function expectError(result, code) {
 }
 
 describe('a group of commands without its command', () => {
-  it.each([['crunes', []], ...groups.map(({ path }) => [path.join(' '), path])])('%s shows its help and ends well', (_, path) => {
+  it('crunes itself shows an overview, and its help with --help', () => {
+    const overview = run()
+    expect(overview.code, overview.report).toBe(0)
+    expect(overview.stdout).toContain('Common commands')
+    expect(overview.stderr).toBe('')
+    expect(run('--help').stdout).toContain('Usage: crunes')
+  })
+
+  it.each(groups.map(({ path }) => [path.join(' '), path]))('%s shows its help and ends well', (_, path) => {
     const result = run(...path)
     expect(result.code, result.report).toBe(0)
     expect(result.stdout).toContain('Usage: crunes')
