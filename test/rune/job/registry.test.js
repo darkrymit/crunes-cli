@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir, uptime } from 'node:os'
 import { join } from 'node:path'
@@ -13,8 +13,11 @@ describe('job registry', () => {
     tmp        = await mkdtemp(join(tmpdir(), 'crunes-jobs-'))
     projectDir = join(tmp, 'proj')
     process.env.CRUNES_STORE = join(tmp, 'store')
+    // createJob cleans up old jobs by itself now and then, which would change what these tests count.
+    vi.spyOn(Math, 'random').mockReturnValue(1)
   })
   afterEach(async () => {
+    vi.restoreAllMocks()
     delete process.env.CRUNES_STORE
     await rm(tmp, { recursive: true, force: true })
   })
