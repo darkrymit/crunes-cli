@@ -18,7 +18,7 @@ It is the format of the `knowledge-base` plugin, Markdown files with a few lines
 - `<!-- also: words -->` on a line under a heading holds words to find that section by. Readers do not see it.
 - Links to other pages are `/recipes/start.md` within the same knowledge base and `knowledge-base:other/recipes/start` to another one. Readers see them as references.
 
-`crunes run knowledge-base broken` and `crunes run knowledge-base dead` find links to nowhere and pages nobody links to.
+`crunes run knowledge-base page broken` and `crunes run knowledge-base page dead` find links to nowhere and pages nobody links to.
 
 ## Pages that follow the project
 

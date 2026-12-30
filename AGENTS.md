@@ -95,10 +95,10 @@ global config dir, so global rune paths are `runes/<key>/src/index.rune.js` (or 
 ### Live Codebase Documentation
 Our primary documentation is the `crunes-cli` knowledge bundle at `docs/knowledge-bases/crunes-cli/`, read through the `knowledge-base` plugin rune. It holds what is unguessable from the source — module boundaries, execution flows, system-wide patterns, decisions and traps.
 - **List what exists:** `crunes -p run knowledge-base list`
-- **Read a document:** `crunes -p run knowledge-base read modules/rune` (the `.md` is optional)
+- **Read a document:** `crunes -p run knowledge-base page read modules/rune` (the `.md` is optional)
 - **Retrieve structural map:** `crunes -p run m <module>` (e.g., `m rune`)
-- **Chain both context maps in one shot:** `crunes -p run m rune && crunes -p run knowledge-base read modules/rune`
-- **Audit links:** `crunes -p run knowledge-base broken --all` and `knowledge-base dead --all`
+- **Chain both context maps in one shot:** `crunes -p run m rune && crunes -p run knowledge-base page read modules/rune`
+- **Audit links:** `crunes -p run knowledge-base page broken --all` and `knowledge-base page dead --all`
 - **Fallback (Crunes offline):** Refer to `docs/knowledge-bases/crunes-cli/index.md` manually.
 
 **The API surface is not in the bundle.** `crunes docs` shows it, from the TypeScript declarations, live rune schemas and the written pages in `src/docs/knowledge/`, so it describes the installed version. Never restate a signature, namespace list or command inventory in a document. What users of crunes should know belongs in `src/docs/knowledge/`, what only its developers need in the bundle.
