@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.2] - 2026-12-31
+
+### Fixed
+- **Tables stay aligned outside a TTY**: render aligned columns by default even when stdout is not a TTY (such as Git Bash on Windows), and emit tab-separated values only with `--plain`; avoid 80-column truncation when terminal width is unknown
+
+---
+
 ## [0.15.1] - 2026-12-29
 
 > **Knowledge bases have a new name.** A knowledge base, also the `docs/` folder of a plugin or library, is only found when its first `index.md` has the new field.

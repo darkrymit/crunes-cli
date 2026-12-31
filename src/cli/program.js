@@ -34,7 +34,7 @@ export function buildProgram() {
   program
     .name('crunes')
     .description('CLI tool for managing context runes')
-    .version('0.15.1', '-v, --version')
+    .version('0.15.2', '-v, --version')
     .enablePositionalOptions()
     .showSuggestionAfterError(true)
     .configureOutput({ outputError: text => output.error(plainMessage(text)) })
