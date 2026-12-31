@@ -21,16 +21,20 @@ describe('render', () => {
     expect(render({ type: 'tree', root }, { plain: true })).toContain('`-- child')
   })
 
-  it('renders a table as aligned columns on TTY and TSV when plain/piped', () => {
+  it('renders a table as aligned columns by default and TSV only when plain', () => {
     const data = {
       type: 'table',
       columns: ['Name', 'Status'],
       rows: [['alpha', 'ok'], ['beta-long-name', 'fail']],
     }
     expect(render(data, { plain: true })).toBe('Name\tStatus\nalpha\tok\nbeta-long-name\tfail')
-    const tty = render(data, { plain: false, piped: false, width: 20 })
-    expect(tty).toContain('Name')
-    expect(tty).toContain('…')
+    const aligned = render(data, { plain: false })
+    expect(aligned).toContain('──────────────')
+    expect(aligned).toContain('beta-long-name  fail')
+    expect(aligned).not.toContain('\t')
+    const narrow = render(data, { plain: false, width: 20 })
+    expect(narrow).toContain('Name')
+    expect(narrow).toContain('…')
   })
 
   it('renders kv with aligned keys', () => {

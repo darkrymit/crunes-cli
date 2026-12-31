@@ -7,8 +7,7 @@ import { isPlain, sym, useColor } from './output.js'
 export function render(data, opts = {}) {
   if (!data) return null
   const plain = opts.plain ?? isPlain()
-  const piped = opts.piped ?? !process.stdout.isTTY
-  const width = opts.width ?? process.stdout.columns ?? 80
+  const width = opts.width ?? process.stdout.columns ?? Infinity
 
   switch (data.type) {
     case 'markdown':
@@ -17,7 +16,7 @@ export function render(data, opts = {}) {
     case 'tree':
       return renderTree(data.root, plain)
     case 'table':
-      return renderTable(data.columns, data.rows, { plain: plain || piped, width })
+      return renderTable(data.columns, data.rows, { plain, width })
     case 'kv':
       return renderKv(data.pairs)
     case 'list':
@@ -79,7 +78,7 @@ function truncateCell(str, maxWidth) {
   return str.slice(0, maxWidth - 1) + '…'
 }
 
-function renderTable(columns = [], rows = [], { plain = false, width = 80 } = {}) {
+function renderTable(columns = [], rows = [], { plain = false, width = Infinity } = {}) {
   const cols = columns.map(c => String(c ?? ''))
   const strRows = (rows ?? []).map(r => (r ?? []).map(c => String(c ?? '')))
   if (cols.length === 0 && strRows.length === 0) return ''
@@ -102,7 +101,7 @@ function renderTable(columns = [], rows = [], { plain = false, width = 80 } = {}
 
   const gap = 2
   const totalGap = gap * Math.max(colCount - 1, 0)
-  const budget = Math.max(width - totalGap, colCount * 3)
+  const budget = Number.isFinite(width) ? Math.max(width - totalGap, colCount * 3) : Infinity
   let totalWidth = widths.reduce((a, b) => a + b, 0)
 
   // Shrink widest columns first so the table fits within terminal width.
