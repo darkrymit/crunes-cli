@@ -39,7 +39,7 @@
     "mustache": "^4.2.0",
     "picomatch": "^4.0.2",
     "readable-stream": "^3.6.2",
-    "tar": "^8.1.10",
+    "tar": "^8.2.3",
     "tinyglobby": "^0.2.17",
     "typedoc": "^0.28.19",
     "typescript": "^6.0.3",
@@ -52,7 +52,7 @@
   },
   "overrides": {
     "readdir-glob": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.31"
     }
   },
   "repository": {
